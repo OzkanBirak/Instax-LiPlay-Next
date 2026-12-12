@@ -19,6 +19,8 @@ import { qrRuns, verifyPrintQr, type QrLayout } from './soundArchive';
 import { finalizeNativeQr } from './archiveStorage';
 import Acknowledgements from './Acknowledgements';
 import AboutProject from './AboutProject';
+import Onboarding from './Onboarding';
+import { ONBOARDING_KEY, ONBOARDING_DONE, shouldShowOnboarding } from './onboardingModel';
 import FeedbackPanel from './FeedbackPanel';
 import StickerLibrary from './StickerLibrary';
 import { PhotographyTipCard, PhotographyTipsSettings, usePhotographyTips } from './PhotographyTips';
@@ -180,6 +182,9 @@ export default function App() {
   useEffect(()=>{if(incomingStickers.pending)setLibraryOpen(true);},[incomingStickers.pending]);
   const [message,setMessage]=useState('');
   const [loaded,setLoaded]=useState(false);
+  const [tourVisible,setTourVisible]=useState(false);
+  useEffect(()=>{let active=true;AsyncStorage.getItem(ONBOARDING_KEY).then(v=>{if(active)setTourVisible(shouldShowOnboarding(v));}).catch(()=>{if(active)setTourVisible(true);});return()=>{active=false;};},[]);
+  const finishTour=()=>{setTourVisible(false);AsyncStorage.setItem(ONBOARDING_KEY,ONBOARDING_DONE).catch(()=>setMessage('Could not save onboarding preference. The tour may appear again.'));};
   const previewRef=useRef<View>(null);
   const {width:viewportWidth}=useWindowDimensions();
   const small=viewportWidth<760;
@@ -425,6 +430,7 @@ export default function App() {
         <View style={styles.settingRow}><Ionicons name="desktop-outline" size={24}/><Text style={{fontWeight:'600'}}>Platform</Text><Text>{Platform.OS}</Text></View>
         <SectionHeading title="Preferences"/>
         <PhotographyTipsSettings controller={photographyTips}/>
+        <View style={{marginTop:12}}><Pill onPress={()=>setTourVisible(true)} icon="help-outline">Show onboarding</Pill></View>
         <SectionHeading title="Application Modules"/>
         <Pill onPress={()=>selectNav('devices')} icon="bluetooth-outline">Device Management</Pill>
         <View style={{marginTop:12}}><Pill onPress={()=>selectNav('frames')} icon="layers-outline">Frame Studio</Pill></View>
@@ -437,6 +443,7 @@ export default function App() {
         <SoundArchive onApply={(uri,qr)=>{setStickers([]);setSelectedSticker(null);setCaption('');setFilter('normal');setPhoto(uri);setArchiveQr(qr);setScreen('editor');show('Drive QR added to the new print composition.');}}/>
         <Acknowledgements/>
       </ScrollView>}
+      <Onboarding visible={tourVisible} onFinish={finishTour}/>
       <StickerLibrary visible={libraryOpen} ready={libraryReady} library={library} onChange={setLibrary} onClose={()=>setLibraryOpen(false)} onAdd={addLibrarySticker} inUse={stickerInUse} incoming={incomingStickers}/>
       {screen!=='connect'&&screen!=='editor'&&Navigation}
       {Boolean(message)&&<TouchableOpacity onPress={()=>setMessage('')} style={[styles.message,screen==='editor'&&{backgroundColor:'#4B4B4B'}]}><Ionicons name="information-circle-outline" color={C.neon} size={21}/><Text style={{fontSize:12,color:C.white,flex:1}}>{message}</Text><Ionicons name="close" color={C.white} size={16}/></TouchableOpacity>}

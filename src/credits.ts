@@ -181,6 +181,11 @@ export const CREDIT_GROUPS: CreditGroup[] = [
     "title": "User-supplied research and design materials",
     "entries": [
       {
+        "name": "Travel APP - Al Razi Siam",
+        "detail": "User-selected onboarding inspiration; original community template identified, editable source and preview not retrieved. No template artwork copied.",
+        "url": "https://share.google/azkURwuQViOGIe5Ik"
+      },
+      {
         "name": "Official instax mini LiPlay Android APK 5.9.0 (70)",
         "detail": "User-provided binary inspected for Bluetooth-related strings; not redistributed."
       },

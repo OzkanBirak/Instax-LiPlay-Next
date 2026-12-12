@@ -12,6 +12,10 @@ The application currently includes a 600 × 800 print-composition workspace, ele
 
 Users can find this same overview in **Settings > About Instax LiPlay Next**. The separate **Camera Specifications** and **Acknowledgements & Sources** panels provide device research, third-party credits and licenses. This project is not affiliated with or endorsed by Fujifilm, Google, or Snapseed.
 
+## First-launch onboarding
+
+Six English screens introduce the independent app, Print Studio, frames and stickers, Mini Films, Sound Archive, and experimental camera connectivity. Continue, Back, Skip and Get started work without requesting camera permissions or account authorization. Completion or Skip is saved locally using a versioned AsyncStorage key; Settings > Preferences > Show onboarding reopens the tour. The editable [Figma design](https://www.figma.com/design/CkgeXAoO2GaYFdu7bWkjHv) includes click-through navigation and an illustrative home destination. The tour is original, inspired by the user-selected Travel APP template; the source visual was not accessible.
+
 ## Installation and development
 
 Use Node.js 22 and npm. Android development requires an Android toolchain and a custom development build containing the native Bluetooth Classic module; **Expo Go does not provide that third-party module.**
@@ -146,6 +150,7 @@ Thank you to the open-source maintainers, researchers and authors listed below. 
 
 ### User-supplied research and design materials
 
+- [Travel APP - Al Razi Siam](https://share.google/azkURwuQViOGIe5Ik) - User-selected onboarding inspiration; original community template identified, editable source and preview not retrieved. No template artwork copied.
 - **Official instax mini LiPlay Android APK 5.9.0 (70)** - User-provided binary inspected for Bluetooth-related strings; not redistributed.
 - **Snapseed Android APK 2.22.0.633363672** - User-provided reference for preset inventory; proprietary binaries and LUTs are not redistributed.
 - **Snapseed 4.2.5.1041434154 APKM (APKMirror)** - User-provided archive used for preliminary native library inspection; the base APK could not be fully read. Exact original download URL was not recorded.
