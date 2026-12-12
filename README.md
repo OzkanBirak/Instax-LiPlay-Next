@@ -13,6 +13,17 @@ npm run desktop
 
 `npm run desktop` Expo web geliştirme sunucusunu açar ve Electron penceresinde gösterir. Masaüstünde gerçek Bluetooth Classic iletişimi henüz uygulanmadı.
 
+## Akıllı filtre stüdyosu
+
+Snapseed 2.22'nin 11 klasik Look adından esinlenen **bağımsız deneysel** bir filtre motoru eklendi. Editörde Portrait ve Instax Rich Mode (Accentuate referanslı) akıllı öneriler altında, diğer dokuz görünüm ise **Diğer filtreler** bölümünde bulunuyor. Web/Electron'da histogram analizi, filtre yoğunluğu %0–100, orijinal önizleme, geri alma ve PNG dışa aktarma desteklenir. Portrait + Rich birlikteliğinde ton ve detay bozulması uyarısı gösterilir.
+
+**Sınırlar:** Snapseed'in özgün sayısal preset parametreleri henüz filtre isimlerine güvenle eşleştirilmedi; filtre denklemleri orijinal Google/Nik kodu değil temiz-oda tahminidir. Android bitmap uygulaması tamamlanmadı ve fiziksel Instax renk doğrulaması yapılmadı. Teknik bulgular: [docs/SNAPSEED_RESEARCH.md](docs/SNAPSEED_RESEARCH.md).
+
+```bash
+npm run test:engine
+npm run typecheck
+```
+
 ## İlk sürümün kapsamı
 
 - Görsellerdeki siyah/beyaz, neon sarısı, yuvarlatılmış özel tasarım sistemi
