@@ -10,6 +10,7 @@ import { C, DEFAULT_PRESETS, HEIGHT, WIDTH, uid, type BorderName, type DevicePro
 import { connectDevice, disconnectDevice, discoverPaired } from './deviceTransport';
 
 import { analyzePixels, recommendLook, renderLooks, OTHER_LOOKS, LOOKS, type Analysis, type LookId, type LookApplication } from './imageEngine';
+import { processImageNative } from './imageRender';
 
 type Screen = 'home' | 'connect' | 'devices' | 'editor' | 'frames' | 'shortcuts' | 'settings';
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
@@ -73,7 +74,10 @@ export default function App() {
   const [compareOriginal,setCompareOriginal]=useState(false);
   const [strengthDraft,setStrengthDraft]=useState('100');
   const [processed,setProcessed]=useState<string|null>(null);
-  useEffect(()=>{setLookStack([]);setLookHistory([]);setMetrics(null);setProcessed(null);setCompareOriginal(false);},[photo]);
+  const [processedFor,setProcessedFor]=useState<string|null>(null);
+  const processingKey=photo?photo+'|'+JSON.stringify(lookStack):null;
+  const processedCurrent=processedFor===processingKey?processed:null;
+  useEffect(()=>{setLookStack([]);setLookHistory([]);setMetrics(null);setProcessed(null);setProcessedFor(null);setCompareOriginal(false);},[photo]);
   useEffect(()=>{
     if(Platform.OS!=='web'||!photo)return;
     let cancelled=false;
@@ -91,10 +95,29 @@ export default function App() {
         pixels.data.set(rendered);
         ctx.putImageData(pixels,0,0);
         setProcessed(cv.toDataURL('image/png'));
-      }else setProcessed(null);
+        setProcessedFor(photo+'|'+JSON.stringify(lookStack));
+      }else {setProcessed(null);setProcessedFor(null);}
     }catch(e){setMetrics(null);setProcessed(null);show('Filtre işleme hatası: '+String(e));}};
     im.onerror=()=>{if(!cancelled)show('Fotoğraf analizi için resim açılamadı.');};
     im.src=photo;
+    return()=>{cancelled=true;};
+  },[photo,lookStack]);
+  useEffect(()=>{
+    if(Platform.OS!=='android'||!photo)return;
+    let cancelled=false;
+    setProcessed(null);
+    setProcessedFor(null);
+    void processImageNative(photo,lookStack,WIDTH,HEIGHT).then(result=>{
+      if(cancelled)return;
+      setMetrics(result.metrics);
+      setProcessed(result.uri);
+      setProcessedFor(photo+'|'+JSON.stringify(lookStack));
+    }).catch(err=>{
+      if(cancelled)return;
+      setProcessed(null);
+      setProcessedFor(null);
+      setMessage('Android görüntü işleme hatası: '+String(err));
+    });
     return()=>{cancelled=true;};
   },[photo,lookStack]);
   const changeLooks=(next:LookApplication[])=>{
@@ -185,6 +208,8 @@ export default function App() {
   const updateShortcut=(slot:number,p:FramePreset)=>setShortcuts(old=>old.map((v,i)=>i===slot?{frameId:p.id,filter:p.filter}:v));
   const exportImage=async()=>{
     try {
+      if(Platform.OS==='android'&&lookStack.length>0&&!processedCurrent)
+        throw new Error('Seçilen filtrelerin işlenmesi henüz tamamlanmadı veya bir hata oluştu.');
       if(Platform.OS==='web'){
         const cv=document.createElement('canvas');cv.width=WIDTH;cv.height=HEIGHT;
         const ctx=cv.getContext('2d');if(!ctx)throw new Error('Canvas kullanılamıyor.');
@@ -192,7 +217,7 @@ export default function App() {
         const imageX=14,imageY=14,imageW=WIDTH-28,imageH=HEIGHT-76;
         ctx.fillStyle='#EAEAEA';ctx.fillRect(imageX,imageY,imageW,imageH);
         const load=(url:string)=>new Promise<HTMLImageElement>((resolve,reject)=>{const im=new window.Image();im.onload=()=>resolve(im);im.onerror=reject;im.src=url;});
-        if(photo){const im=await load(processed||photo);const r=Math.max(imageW/im.width,imageH/im.height), w=im.width*r,h=im.height*r;
+        if(photo){const im=await load(processedCurrent||photo);const r=Math.max(imageW/im.width,imageH/im.height), w=im.width*r,h=im.height*r;
           ctx.save();ctx.beginPath();ctx.rect(imageX,imageY,imageW,imageH);ctx.clip();ctx.drawImage(im,imageX+(imageW-w)/2,imageY+(imageH-h)/2,w,h);ctx.restore();}
         ctx.fillStyle=filter==='warm'?'rgba(255,161,81,0.16)':filter==='cool'?'rgba(66,143,245,0.17)':filter==='mono'?'rgba(0,0,0,0.08)':'rgba(0,0,0,0)';
         ctx.fillRect(imageX,imageY,imageW,imageH);
@@ -272,7 +297,7 @@ export default function App() {
       </ScrollView>}
       {screen==='editor'&&<ScrollView contentContainerStyle={[styles.content,{backgroundColor:C.dark,paddingBottom:104}]} showsVerticalScrollIndicator={false}>
         <View style={styles.editorHeader}><Round name="chevron-back-outline" inverted onPress={()=>selectNav('home')} size={52}/><View style={styles.statusChip}><Text style={{color:C.white,fontSize:15,fontWeight:'600'}}>{activeDevice?.name||'LiPlay Studio'}</Text><Text style={{color:C.neon,fontSize:12}}>● {activeDevice?.connected?'Connected':'Preview Mode'}</Text></View><Text style={{color:C.muted,fontSize:14}}>600/800</Text></View>
-        <View style={styles.printerAndPhoto}><View style={styles.mockPrinter}><PrinterShape/></View><View style={{marginTop:-8,alignItems:'center'}}><FilmPreview shotRef={previewRef} photo={compareOriginal?photo:(processed||photo)} border={border} color={borderColor} caption={caption} filter={filter} stickers={stickers}/></View></View>
+        <View style={styles.printerAndPhoto}><View style={styles.mockPrinter}><PrinterShape/></View><View style={{marginTop:-8,alignItems:'center'}}><FilmPreview shotRef={previewRef} photo={compareOriginal?photo:(processedCurrent||photo)} border={border} color={borderColor} caption={caption} filter={filter} stickers={stickers}/></View></View>
         <View style={styles.toolRow}>
           <Round name="grid-outline" selected onPress={()=>selectNav('frames')} size={60}/>
           <Round name="images-outline" inverted onPress={()=>void openFile('photo')} size={60}/>
@@ -325,7 +350,7 @@ export default function App() {
             <Chip active={false} onPress={undoLook}>Geri al{lookHistory.length?' ('+lookHistory.length+')':''}</Chip>
             <Chip active={!lookStack.length} onPress={resetLooks}>Sıfırla</Chip>
           </View>
-          {Platform.OS!=='web'&&<Text style={{color:C.neon,fontSize:12}}>Android: Piksel bazlı önizleme/dışa aktarım henüz desteklenmiyor; filtre seçimi baskıya uygulanmaz.</Text>}
+          {Platform.OS!=='web'&&<Text style={{color:C.neon,fontSize:12}}>Android: Filtreler Expo Bitmap/PNG işleme hattından geçirilir. İşlem bitmeden dışa aktarılamaz; fiziksel film sonucu henüz kalibre edilmemiştir.</Text>}
         </View>
         <Text style={styles.editorLabel}>FİLTRELER</Text>
         <View style={styles.chipsRow}>{FILTERS.map(f=><Chip key={f} active={filter===f} onPress={()=>setFilter(f)}>{f.toUpperCase()}</Chip>)}</View>
@@ -338,7 +363,7 @@ export default function App() {
         <Header title="Frame Studio"/>
         <Text style={styles.pageTitle}>Create{'\n'}Frames</Text>
         <Text style={styles.sectionCaption}>Kendi çerçeveni üret; PNG/WebP sticker katmanları, renk, kenarlık ve tipografiyi düzenle.</Text>
-        <View style={{alignItems:'center',marginVertical:25}}><FilmPreview photo={compareOriginal?photo:(processed||photo)} border={border} color={borderColor} caption={caption} filter={filter} stickers={stickers}/></View>
+        <View style={{alignItems:'center',marginVertical:25}}><FilmPreview photo={compareOriginal?photo:(processedCurrent||photo)} border={border} color={borderColor} caption={caption} filter={filter} stickers={stickers}/></View>
         <Text style={styles.fieldLabel}>ÇERÇEVE ADI</Text><TextInput value={frameName} onChangeText={setFrameName} style={styles.lightInput}/>
         <SectionHeading title="Çerçeve stili"/>
         <View style={styles.chipsRow}>{BORDERS.map(b=><Chip key={b} active={border===b} onPress={()=>setBorder(b)}>{b}</Chip>)}</View>
