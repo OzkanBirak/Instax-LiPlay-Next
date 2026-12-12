@@ -54,7 +54,7 @@ Kaynak: `src/imageEngine.ts`. Tüm tarifler `ESTIMATED_CLEAN_ROOM` niteliğinded
 ### Platform durumu
 
 - **Web / Electron'daki web sayfası:** Canvas tabanlı önizleme ve PNG export için filtre zinciri uygulanır.
-- **Android React Native:** Bu sürümde görüntü bitmap'ine erişen yerel renderer bulunmadığından filtreler henüz gerçek Android PNG çıktısına uygulanmaz. UI bunu açıkça belirtir. Native/JSI veya Skia renderer eklenmeden Android desteği tamamlanmış sayılmaz.
+- **Android React Native:** `src/imageRender.android.ts` eklendi. Expo ImageManipulator kaynak fotoğrafı merkezden 600×800'e keser, Expo FileSystem + `upng-js` PNG piksellerini `src/imageEngine.ts` üzerinden işleyip yeniden kaydeder. Android önizleme ve PNG paylaşımı böylece **kod düzeyinde** işlenmiş görüntüyü kullanır. Bu hat gerçek Android cihazda henüz test edilmedi; JS thread üzerindeki ağır RGBA işlemleri performans ve bellek riski taşır. Daha hızlı Skia/JSI backend ikinci aşamadır.
 - **LiPlay baskı:** 600×800 sadece uygulama çalışma tuvalidir. HCI kaydıyla gerçek baskı protokolü henüz doğrulanmadı; yazdırma paketleri kapalıdır.
 - **Fiziksel renk:** ColorChecker ve tam gelişmiş Instax film baskıları üzerinde ΔE testleri henüz yapılmadı. Filtrelerin filmde daha canlı sonuç verme garantisi yoktur.
 
@@ -76,6 +76,6 @@ Bu testler gerçek Snapseed ile piksel düzeyinde eşdeğerliği **test etmez**.
 
 1. DEX / native köprü üzerinde `nativeActivatePreset` çağrısına gönderilen UUID'leri 11 Look adıyla ilişkilendir.
 2. Protobuf extension numaralarını parametre adlarıyla statik/dinamik testlerle eşleştir; yalnızca o zaman orijinal sayıları isimlendir.
-3. Android bitmap renderer, EXIF orientation, dosya izinleri ve paylaşım testlerini tamamla.
+3. Android Expo bitmap hattını cihaz üzerinde çalıştır; EXIF orientation, dosya izinleri, PNG codec, performans ve paylaşımı test et.
 4. Web–Android golden-image farklarını karşılaştır; görsel bozulma ve renk gamutunu ölç.
 5. Fiziksel LiPlay baskılarında film profilini kalibre et.
