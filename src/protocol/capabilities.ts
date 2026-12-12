@@ -1,11 +1,11 @@
 import { decodeInstaxPacket } from './instaxPacket';
 export type CapabilityState='unknown'|'observed'|'verified';
-export type Capability='transport'|'framing'|'statusRead'|'imageUpload'|'printCommit'|'customFrameWrite'|'physicalShortcuts'|'liveView';
+export type Capability='transport'|'framing'|'statusRead'|'imageUpload'|'printCommit'|'customFrameWrite'|'physicalShortcuts'|'liveView'|'remoteCapture';
 /** Application-level evidence for this project; not editable by users or device names.
  * APK strings suggest Classic transport but do not establish a verified session. */
 export const LIPLAY_CAPABILITIES:Readonly<Record<Capability,CapabilityState>>=Object.freeze({
- transport:'observed',framing:'unknown',statusRead:'unknown',imageUpload:'unknown',
- printCommit:'unknown',customFrameWrite:'unknown',physicalShortcuts:'unknown',liveView:'unknown'
+ transport:'observed',framing:'observed',statusRead:'unknown',imageUpload:'unknown',
+ printCommit:'unknown',customFrameWrite:'unknown',physicalShortcuts:'unknown',liveView:'observed',remoteCapture:'observed'
 });
 export function requireVerified(capability:Capability):void {
  if(LIPLAY_CAPABILITIES[capability]!=='verified')throw new Error('LiPlay hardware operation blocked: '+capability+' is not verified.');

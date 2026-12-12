@@ -43,6 +43,10 @@ Settings > Mini Films lists all 23 Mini products in the supplied Fujifilm US cat
 
 Settings > Sound Archive imports a user-confirmed photo/audio pair, extracts JPEG EXIF capture time when available, preserves original bytes in a dated, restorable ZIP with SHA-256 manifest, and creates an on-device, decoded Drive-folder QR for the 600 × 800 print export. Manual Drive import is available on all platforms. A regular web browser can optionally authorize a configured Google Web OAuth client and upload the three files using Drive API v3, with private default sharing and an explicit link-sharing option. No account credentials are committed. Direct camera audio acquisition, native OAuth, persistent upload queues, and actual hardware printing remain unverified or unimplemented. See [Sound Archive setup and research](docs/SOUND_ARCHIVE.md).
 
+## Remote Shooting (experimental)
+
+Home, Devices and Settings > Remote Shooting open a camera-control workspace with flash, self-timer, live-view area and offline local-image demo. Direct DEX bytecode analysis of the supplied official APK 5.9.0 (70) confirms request IDs, binary payloads, checksums, fragmented live frames and post-view image retrieval. A transport-independent session controller and synthetic protocol tests are included. Real camera commands remain blocked until a binary RFCOMM session, capability handshake and physical-device traces are verified. See [Remote Shooting research](docs/REMOTE_SHOOTING.md).
+
 ## Smart Print Engine
 
 An **independent experimental** filter engine uses the names of eleven classic Snapseed 2.22 Looks as references.
@@ -126,6 +130,7 @@ Thank you to the open-source maintainers, researchers and authors listed below. 
 
 ### Official Fujifilm resources
 
+- [Fujifilm LiPlay Remote Shooting guide](https://www.instax.com/mini_liplay/en/support/howtouse/) - Official feature reference for remote shooting, flash and self-timer. Protocol research independently derived from the user-supplied Android APK 5.9.0 (70).
 - [Official instax mini LiPlay user manuals](https://www.instax.com/mini_liplay/en/support/manuals/) - Manufacturer operation and photography reference for the English startup tips.
 - [Fujifilm US instax mini film catalogue](https://www.fujifilm.com/us/en/consumer/instax/film) - User-supplied catalogue snapshot dated 12 December 2026; product names and packaging imagery from Fujifilm. Live image URLs and detail pages are referenced, not redistributed.
 - [instax mini LiPlay - product website](https://instax.com/mini_liplay/en/) - Manufacturer product reference.

@@ -61,3 +61,47 @@ test('every capability and command is blocked until verified',()=>{
  for(const opcode of [...Object.values(OPCODES),0xffff])assert.throws(()=>rejectUnverifiedWrite(createInstaxPacket(opcode)),/blocked/);
  assert.throws(()=>rejectUnverifiedWrite(response(0,1,2,90)),/Only request/);
 });
+
+const {remoteRequest,remoteResponse,parseLiveChunk,parsePostStart,parsePostChunk,LiveFrameAssembler}=load('remoteShootingCodec');
+const {RemoteSession}=load('remoteSession');
+const R=(op,...payload)=>createInstaxPacket(op,bytes(0,...payload),'response');
+test('APK-derived remote commands and flash/timer values',()=>{
+ assert.deepEqual(remoteRequest.start(),bytes(0x41,0x62,0,8,0x82,0,0,0xd2));
+ assert.deepEqual(remoteRequest.shutter(),bytes(0x41,0x62,0,8,0x82,0x10,0,0xc2));
+ assert.deepEqual(remoteRequest.stop(),bytes(0x41,0x62,0,8,0x82,2,0,0xd0));
+ assert.deepEqual(decodeInstaxPacket(remoteRequest.settings('off',10)).payload,bytes(2,2,0,0));
+ assert.deepEqual(decodeInstaxPacket(remoteRequest.settings('on',2)).payload,bytes(1,1,0,0));
+ assert.deepEqual(decodeInstaxPacket(remoteRequest.settings('auto',0)).payload,bytes(0,0,0,0));
+ assert.deepEqual(decodeInstaxPacket(remoteRequest.postChunk(257)).payload,bytes(0,0,1,1));
+ assert.throws(()=>remoteRequest.postChunk(-1));assert.throws(()=>remoteRequest.settings('bad',0));
+});
+test('live-view fragments are bounded and checked; post-view metadata and sequence are checked',()=>{
+ const first=R(OPCODES.LIVE_VIEW_RECEIVE,0,0,0,2,255,216),last=R(OPCODES.LIVE_VIEW_RECEIVE,1,0,0,2,255,217);
+ const a=new LiveFrameAssembler();assert.equal(a.push(first),null);assert.deepEqual(a.push(last),bytes(255,216,255,217));
+ assert.throws(()=>parseLiveChunk(R(OPCODES.LIVE_VIEW_RECEIVE,0,0,0,3,1)));
+ assert.throws(()=>parseLiveChunk(R(OPCODES.LIVE_VIEW_RECEIVE,9,0,0,0)));
+ assert.deepEqual(parsePostStart(R(OPCODES.POST_VIEW_UPLOAD_START,2,0,0,0,4,0,0,0,2)),{pictureType:2,size:4,chunkSize:2,mime:'image/jpeg'});
+ assert.deepEqual(parsePostChunk(R(OPCODES.POST_VIEW_UPLOAD,0,0,0,1,255,217),1,2),bytes(255,217));
+ assert.throws(()=>parsePostChunk(R(OPCODES.POST_VIEW_UPLOAD,0,0,0,1,1),0,1));
+ assert.throws(()=>remoteResponse(R(OPCODES.LIVE_VIEW_STOP),OPCODES.LIVE_VIEW_START));
+});
+test('isolated fixture session exercises start, settings, frame, shutter, post-view and stop',async()=>{
+ const requests=[];let frame=0,closed=0,preflight=0;
+ const fixture={kind:'fixture',preflight:async()=>{preflight++;},close:async()=>{closed++;},exchange:async raw=>{
+  const p=decodeInstaxPacket(raw);requests.push(p.opcode);
+  switch(p.opcode){
+   case OPCODES.LIVE_VIEW_RECEIVE:return frame++===0?R(p.opcode,0,0,0,2,255,216):R(p.opcode,1,0,0,2,255,217);
+   case OPCODES.POST_VIEW_UPLOAD_START:return R(p.opcode,2,0,0,0,4,0,0,0,2);
+   case OPCODES.POST_VIEW_UPLOAD:return p.payload[3]===0?R(p.opcode,0,0,0,0,255,216):R(p.opcode,0,0,0,1,255,217);
+   default:return R(p.opcode);
+  }
+ }};
+ const s=new RemoteSession(fixture);await s.start();await s.settings('off',2);assert.deepEqual(await s.nextFrame(),bytes(255,216,255,217));
+ assert.deepEqual(await s.capture(2),{bytes:bytes(255,216,255,217),mime:'image/jpeg'});await s.stop();assert.equal(s.state,'closed');assert.equal(preflight,1);assert.equal(closed,1);
+ assert.equal(requests.filter(x=>x===OPCODES.LIVE_VIEW_TAKE_PICTURE).length,1);assert.ok(!requests.includes(OPCODES.POST_VIEW_PRINT));
+ assert.throws(()=>new RemoteSession({...fixture,kind:'hardware'}),/not verified/);
+});
+test('uncertain shutter response fails closed without automatic retry',async()=>{
+ let count=0,closed=0;const s=new RemoteSession({kind:'fixture',preflight:async()=>{},close:async()=>{closed++;},exchange:async raw=>{const p=decodeInstaxPacket(raw);if(p.opcode===OPCODES.LIVE_VIEW_TAKE_PICTURE){count++;throw Error('timeout');}return R(p.opcode);}});
+ await s.start();await assert.rejects(s.capture(0),/timeout/);assert.equal(s.state,'fault');assert.equal(count,1);assert.equal(closed,1);
+});

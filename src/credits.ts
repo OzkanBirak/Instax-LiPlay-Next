@@ -91,6 +91,11 @@ export const CREDIT_GROUPS: CreditGroup[] = [
     "title": "Official Fujifilm resources",
     "entries": [
       {
+        "name": "Fujifilm LiPlay Remote Shooting guide",
+        "detail": "Official feature reference for remote shooting, flash and self-timer. Protocol research independently derived from the user-supplied Android APK 5.9.0 (70).",
+        "url": "https://www.instax.com/mini_liplay/en/support/howtouse/"
+      },
+      {
         "name": "Official instax mini LiPlay user manuals",
         "detail": "Manufacturer operation and photography reference for the English startup tips.",
         "url": "https://www.instax.com/mini_liplay/en/support/manuals/"

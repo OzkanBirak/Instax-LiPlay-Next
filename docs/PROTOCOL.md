@@ -83,3 +83,7 @@ These are proposed **USB/MTP** parameters, not Bluetooth RFCOMM/GATT settings, p
 ## Sound Archive research
 
 See [SOUND_ARCHIVE.md](SOUND_ARCHIVE.md). Manual import and Drive QR export are separate from the unverified camera media and audio-transfer protocol. No new camera opcodes are enabled.
+
+## Remote Shooting static analysis
+
+See [REMOTE_SHOOTING.md](REMOTE_SHOOTING.md). The official APK bytecode independently corroborates the remote opcode catalogue and request framing. This updates evidence to observed, not verified; live hardware writes remain disabled.

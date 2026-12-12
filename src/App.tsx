@@ -19,6 +19,7 @@ import { qrRuns, verifyPrintQr, type QrLayout } from './soundArchive';
 import { finalizeNativeQr } from './archiveStorage';
 import Acknowledgements from './Acknowledgements';
 import AboutProject from './AboutProject';
+import RemoteShooting from './RemoteShooting';
 import Onboarding from './Onboarding';
 import { ONBOARDING_KEY, ONBOARDING_DONE, shouldShowOnboarding } from './onboardingModel';
 import FeedbackPanel from './FeedbackPanel';
@@ -27,7 +28,7 @@ import { PhotographyTipCard, PhotographyTipsSettings, usePhotographyTips } from 
 import { LIBRARY_KEY, MAX_LAYERS, readLibraryIndex, type LibrarySticker } from './stickerModel';
 import { useIncomingStickers } from './incomingStickers';
 
-type Screen = 'home' | 'connect' | 'devices' | 'editor' | 'frames' | 'shortcuts' | 'settings';
+type Screen = 'home' | 'connect' | 'devices' | 'editor' | 'frames' | 'shortcuts' | 'settings' | 'remote';
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 type Shortcut = { frameId: string; filter: FilterName };
 const FILTERS: FilterName[] = ['normal', 'warm', 'cool', 'mono'];
@@ -293,10 +294,10 @@ export default function App() {
       <Text style={{color:C.muted,fontSize:15,lineHeight:23,marginTop:16}}>An independent workspace for camera connections, frame design, and 600 × 800 print compositions.</Text>
       <View style={{height:1,backgroundColor:'#CCCCCC',marginVertical:35}}/>
       <Text style={{fontSize:12,fontWeight:'700',letterSpacing:1.5,color:C.muted}}>WORKSPACE</Text>
-      {([['home','Home','home-outline'],['devices','Devices','bluetooth-outline'],['editor','Print Studio','image-outline'],['frames','Frames','albums-outline'],['shortcuts','Shortcuts','grid-outline']] as [Screen,string,IconName][]).map(([s,l,i])=><TouchableOpacity key={s} onPress={()=>selectNav(s)} style={[styles.railLink,screen===s&&{backgroundColor:C.neon}]}><Ionicons name={i} size={18} color={C.ink}/><Text style={{fontWeight:'600',fontSize:15}}>{l}</Text></TouchableOpacity>)}
+      {([['home','Home','home-outline'],['devices','Devices','bluetooth-outline'],['editor','Print Studio','image-outline'],['remote','Remote Shooting','camera-outline'],['frames','Frames','albums-outline'],['shortcuts','Shortcuts','grid-outline']] as [Screen,string,IconName][]).map(([s,l,i])=><TouchableOpacity key={s} onPress={()=>selectNav(s)} style={[styles.railLink,screen===s&&{backgroundColor:C.neon}]}><Ionicons name={i} size={18} color={C.ink}/><Text style={{fontWeight:'600',fontSize:15}}>{l}</Text></TouchableOpacity>)}
       <Text style={{position:'absolute',bottom:40,color:C.muted,fontSize:12}}>LiPlay Next · Preview build v0.1</Text>
     </View>}
-    <View style={[styles.phone,screen==='editor'&&{backgroundColor:C.dark},screen==='connect'&&{backgroundColor:C.dark}]}>
+    <View style={[styles.phone,screen==='editor'&&{backgroundColor:C.dark},(screen==='connect'||screen==='remote')&&{backgroundColor:C.dark}]}>
       <View style={styles.dynamicIsland}/>
       {screen==='home'&&<ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={styles.topRow}><Round name="menu-outline" onPress={()=>selectNav('settings')} size={56}/><Round name="notifications-outline" inverted onPress={()=>show('No notifications.')} size={56}/></View>
@@ -311,6 +312,7 @@ export default function App() {
         <View style={styles.actionRow}><TouchableOpacity onPress={()=>openFile('photo')} style={styles.actionCard}><Ionicons name="document-text-outline" size={23}/><Text style={styles.actionText}>Print{'\n'}Documents</Text><View style={styles.actionArrow}><Ionicons name="arrow-up-outline" size={22} style={{transform:[{rotate:'45deg'}]}}/></View></TouchableOpacity>
           <TouchableOpacity onPress={openGallery} style={[styles.actionCard,{backgroundColor:C.neon}]}><Ionicons name="image-outline" size={23}/><Text style={styles.actionText}>Print{'\n'}Photos</Text><View style={styles.actionArrow}><Ionicons name="arrow-up-outline" size={22} style={{transform:[{rotate:'45deg'}]}}/></View></TouchableOpacity>
         </View>
+        <View style={{marginTop:16}}><Pill onPress={()=>selectNav('remote')} icon="camera-outline">Remote Shooting</Pill></View>
         <View style={{height:75}}/>
       </ScrollView>}
       {screen==='connect'&&<View style={{flex:1}}>
@@ -326,8 +328,10 @@ export default function App() {
         {devices.map(d=><View key={d.id} style={styles.deviceRow}><View style={{flex:1}}><Text style={{fontSize:17,fontWeight:'700'}}>{d.name}</Text><Text style={{color:C.muted,fontSize:12,marginTop:3}}>{d.address}</Text><Text style={{color:d.connected?'#268E57':C.muted,marginTop:6,fontSize:12}}>{d.connected?'● RFCOMM connected':'○ Paired / saved'}</Text></View><Pill onPress={()=>void toggleConnect(d)}>{d.connected?'Disconnect':'Connect'}</Pill></View>)}
         <Pill onPress={()=>void syncDevices()} icon="refresh-outline">Scan Paired Devices</Pill>
         <View style={{marginTop:12}}><Pill dark onPress={()=>selectNav('connect')} icon="help-outline">Pairing Guide</Pill></View>
+        <View style={{marginTop:12}}><Pill onPress={()=>selectNav('remote')} icon="camera-outline">Remote Shooting</Pill></View>
         <Text style={styles.notice}>Device profiles are visible on desktop, but a native RFCOMM bridge is not yet available outside Android. Printing remains disabled until the protocol is verified.</Text>
       </ScrollView>}
+      {screen==='remote'&&<RemoteShooting device={activeDevice} onBack={()=>selectNav('home')} onDevices={()=>selectNav('devices')} onEdit={uri=>{setArchiveQr(null);setStickers([]);setSelectedSticker(null);setCaption('');setFilter('normal');setPhoto(uri);selectNav('editor');show('Local demo image loaded. No remote camera capture occurred.');}}/>}
       {screen==='editor'&&<ScrollView contentContainerStyle={[styles.content,{backgroundColor:C.dark,paddingBottom:104}]} showsVerticalScrollIndicator={false}>
         <View style={styles.editorHeader}><Round name="chevron-back-outline" inverted onPress={()=>selectNav('home')} size={52}/><View style={styles.statusChip}><Text style={{color:C.white,fontSize:15,fontWeight:'600'}}>{activeDevice?.name||'LiPlay Studio'}</Text><Text style={{color:C.neon,fontSize:12}}>● {activeDevice?.connected?'Connected':'Preview Mode'}</Text></View><Text style={{color:C.muted,fontSize:14}}>600/800</Text></View>
         <View style={styles.printerAndPhoto}><View style={styles.mockPrinter}><PrinterShape/></View><View style={{marginTop:-8,alignItems:'center'}}><FilmPreview shotRef={previewRef} photo={compareOriginal?photo:(processedCurrent||photo)} border={border} color={borderColor} caption={caption} filter={filter} stickers={stickers} qr={archiveQr}/></View></View>
@@ -433,6 +437,7 @@ export default function App() {
         <View style={{marginTop:12}}><Pill onPress={()=>setTourVisible(true)} icon="help-outline">Show onboarding</Pill></View>
         <SectionHeading title="Application Modules"/>
         <Pill onPress={()=>selectNav('devices')} icon="bluetooth-outline">Device Management</Pill>
+        <View style={{marginTop:12}}><Pill onPress={()=>selectNav('remote')} icon="camera-outline">Remote Shooting</Pill></View>
         <View style={{marginTop:12}}><Pill onPress={()=>selectNav('frames')} icon="layers-outline">Frame Studio</Pill></View>
         <View style={{marginTop:12}}><Pill onPress={()=>setLibraryOpen(true)} icon="happy-outline">Sticker Library</Pill></View>
         <Text style={styles.notice}>Camera firmware is not modified. Unverified print commands are never sent.</Text>
@@ -445,7 +450,7 @@ export default function App() {
       </ScrollView>}
       <Onboarding visible={tourVisible} onFinish={finishTour}/>
       <StickerLibrary visible={libraryOpen} ready={libraryReady} library={library} onChange={setLibrary} onClose={()=>setLibraryOpen(false)} onAdd={addLibrarySticker} inUse={stickerInUse} incoming={incomingStickers}/>
-      {screen!=='connect'&&screen!=='editor'&&Navigation}
+      {screen!=='connect'&&screen!=='editor'&&screen!=='remote'&&Navigation}
       {Boolean(message)&&<TouchableOpacity onPress={()=>setMessage('')} style={[styles.message,screen==='editor'&&{backgroundColor:'#4B4B4B'}]}><Ionicons name="information-circle-outline" color={C.neon} size={21}/><Text style={{fontSize:12,color:C.white,flex:1}}>{message}</Text><Ionicons name="close" color={C.white} size={16}/></TouchableOpacity>}
     </View>
   </View>;

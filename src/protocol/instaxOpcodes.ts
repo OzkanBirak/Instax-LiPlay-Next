@@ -22,5 +22,5 @@ export const UPSTREAM_GATT=Object.freeze({
   notify:'70954784-2d83-473d-9e5f-81e1d02d5273'
 });
 export const OPCODE_EVIDENCE=Object.freeze(Object.fromEntries(Object.entries(OPCODES).map(([name,value])=>[
- name,Object.freeze({value,upstream:name==='SUPPORT_FUNCTION_INFO'||name.startsWith('PRINT_IMAGE')?'implemented-or-handled':'declared-only',liPlay:'unknown'})
+ name,Object.freeze({value,upstream:name==='SUPPORT_FUNCTION_INFO'||name.startsWith('PRINT_IMAGE')?'implemented-or-handled':'declared-only',liPlay:/^(LIVE_VIEW_|POST_VIEW_|CAMERA_SETTINGS)/.test(name)?'apk-bytecode-observed':'unknown'})
 ])));
