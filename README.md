@@ -15,9 +15,9 @@ npm run desktop
 
 ## Akıllı filtre stüdyosu
 
-Snapseed 2.22'nin 11 klasik Look adından esinlenen **bağımsız deneysel** bir filtre motoru eklendi. Editörde Portrait ve Instax Rich Mode (Accentuate referanslı) akıllı öneriler altında, diğer dokuz görünüm ise **Diğer filtreler** bölümünde bulunuyor. Web/Electron'da histogram analizi, filtre yoğunluğu %0–100, orijinal önizleme, geri alma ve PNG dışa aktarma desteklenir. Portrait + Rich birlikteliğinde ton ve detay bozulması uyarısı gösterilir.
+Snapseed 2.22'nin 11 klasik Look adından esinlenen **bağımsız deneysel** bir filtre motoru eklendi. Editörde Portrait ve Instax Rich Mode (Accentuate referanslı) akıllı öneriler altında, diğer dokuz görünüm ise **Diğer filtreler** bölümünde bulunuyor. Web/Electron'da Canvas ile, Android'de Expo ImageManipulator + FileSystem + UPNG tabanlı aynı TypeScript filtre motoruyla histogram analizi, yoğunluk %0–100, orijinal önizleme, geri alma ve PNG dışa aktarma kodlanmıştır. Portrait + Rich birlikteliğinde ton ve detay bozulması uyarısı gösterilir.
 
-**Sınırlar:** Snapseed'in özgün sayısal preset parametreleri henüz filtre isimlerine güvenle eşleştirilmedi; filtre denklemleri orijinal Google/Nik kodu değil temiz-oda tahminidir. Android bitmap uygulaması tamamlanmadı ve fiziksel Instax renk doğrulaması yapılmadı. Teknik bulgular: [docs/SNAPSEED_RESEARCH.md](docs/SNAPSEED_RESEARCH.md).
+**Sınırlar:** Snapseed'in özgün sayısal preset parametreleri henüz filtre isimlerine güvenle eşleştirilmedi; filtre denklemleri orijinal Google/Nik kodu değil temiz-oda tahminidir. Android bitmap hattı kaynak koda eklendi ancak Android cihazda çalışması, performansı ve codec/EXIF uyumluluğu henüz doğrulanmadı; fiziksel Instax renk doğrulaması da yapılmadı. Teknik bulgular: [docs/SNAPSEED_RESEARCH.md](docs/SNAPSEED_RESEARCH.md).
 
 ```bash
 npm run test:engine
