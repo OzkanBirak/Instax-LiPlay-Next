@@ -12,6 +12,7 @@ import { connectDevice, disconnectDevice, discoverPaired } from './deviceTranspo
 import { analyzePixels, recommendLook, renderLooks, OTHER_LOOKS, LOOKS, type Analysis, type LookId, type LookApplication } from './imageEngine';
 import { processImageNative } from './imageRender';
 import CameraSpecifications from './CameraSpecifications';
+import MiniFilms from './MiniFilms';
 import Acknowledgements from './Acknowledgements';
 import AboutProject from './AboutProject';
 import FeedbackPanel from './FeedbackPanel';
@@ -404,6 +405,7 @@ export default function App() {
         <AboutProject/>
         <FeedbackPanel/>
         <CameraSpecifications/>
+        <MiniFilms/>
         <Acknowledgements/>
       </ScrollView>}
       {screen!=='connect'&&screen!=='editor'&&Navigation}

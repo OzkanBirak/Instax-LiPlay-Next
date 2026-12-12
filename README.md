@@ -25,6 +25,10 @@ npm run desktop
 
 The desktop command starts the Expo web server and opens an Electron window. A native Windows/Linux RFCOMM bridge is not implemented.
 
+## Mini Films
+
+Settings > Mini Films lists all 23 Mini products in the supplied Fujifilm US catalogue (18 film designs including White 2-Pack, and five multipacks). Rounded Material 3 Expressive-inspired cards open a responsive details modal with official packaging, independently summarized descriptions, exposure counts, film dimensions, and a Purchase button that opens an encoded Amazon.com search for that exact Mini film. SQUARE and WIDE are excluded. No affiliate ID or automatic checkout is used. The supplied HTML contains packaging with printed examples, not standalone sample photos; the app links to the individual manufacturer page for additional examples. Official image URLs require internet access. No image files are redistributed by the repository.
+
 ## Smart Print Engine
 
 An **independent experimental** filter engine uses the names of eleven classic Snapseed 2.22 Looks as references.
@@ -108,6 +112,7 @@ Thank you to the open-source maintainers, researchers and authors listed below. 
 
 ### Official Fujifilm resources
 
+- [Fujifilm US instax mini film catalogue](https://www.fujifilm.com/us/en/consumer/instax/film) - User-supplied catalogue snapshot dated 12 December 2026; product names and packaging imagery from Fujifilm. Live image URLs and detail pages are referenced, not redistributed.
 - [instax mini LiPlay - product website](https://instax.com/mini_liplay/en/) - Manufacturer product reference.
 - [Product specifications](https://www.instax.com/mini_liplay/en/spec/) - Official hardware and print specification source, also supplied as a PDF.
 - [Official support FAQ](https://www.instax.com/mini_liplay/en/support/faq/) - Pairing limits, frame features and support reference.

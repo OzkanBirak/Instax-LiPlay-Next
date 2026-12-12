@@ -84,3 +84,16 @@ test('About project is linked from Settings and documents the prototype limitati
   assert.ok(readme.includes('## About the project'));
   assert.equal(typeof pkg.version, 'string');
 });
+
+
+test('Mini catalog includes exactly the supplied Mini entries and safe Amazon searches', () => {
+  const ts=require('typescript');
+  const code=ts.transpileModule(fs.readFileSync(path.join(root,'src/miniFilms.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText;
+  const m={exports:{}}; new Function('module','exports',code)(m,m.exports);
+  const {MINI_FILMS,amazonFilmSearch}=m.exports;
+  assert.equal(MINI_FILMS.length,23);
+  assert.equal(new Set(MINI_FILMS.map(f=>f.id)).size,23);
+  for(const f of MINI_FILMS){assert.equal(f.format,'mini');assert.ok(f.boxUrl.startsWith('https://asset.fujifilm.com/'));assert.ok(f.detailUrl.startsWith('https://www.fujifilm.com/us/en/consumer/instax/film/'));const u=new URL(amazonFilmSearch(f));assert.equal(u.hostname,'www.amazon.com');assert.ok(u.searchParams.get('k').toLowerCase().includes('instax mini'));}
+  assert.equal(MINI_FILMS.filter(f=>f.group==='Multi-packs').length,5);
+  assert.ok(fs.readFileSync(path.join(root,'src/App.tsx'),'utf8').includes('<MiniFilms/>'));
+});

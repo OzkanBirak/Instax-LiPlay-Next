@@ -1,0 +1,81 @@
+import React, { useState } from 'react';
+import { Image, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { MINI_FILMS, FILM_SOURCE, amazonFilmSearch, type MiniFilm } from './miniFilms';
+
+function FilmImage({film, large=false}: {film:MiniFilm;large?:boolean}) {
+  const [failed,setFailed]=useState(false);
+  return <View style={[s.imageWell,large&&s.largeWell]}>
+    {failed?<View style={s.fallback}><Ionicons name="image-outline" size={26} color="#777"/><Text style={s.small}>Image unavailable offline</Text></View>:
+      <Image source={{uri:film.boxUrl}} accessibilityLabel={film.name+' film packaging with example prints'} onError={()=>setFailed(true)} resizeMode="contain" style={s.image}/>}
+  </View>;
+}
+async function external(url:string) {
+  if (Platform.OS==='web') { window.open(url,'_blank','noopener,noreferrer'); return; }
+  await Linking.openURL(url);
+}
+export default function MiniFilms() {
+  const [expanded,setExpanded]=useState(false);
+  const [selected,setSelected]=useState<MiniFilm|null>(null);
+  const [group,setGroup]=useState<'All'|'Film designs'|'Multi-packs'>('All');
+  const [error,setError]=useState('');
+  const {width,height}=useWindowDimensions();
+  const films=MINI_FILMS.filter(f=>group==='All'||f.group===group);
+  const open=async(url:string)=>{setError('');try{await external(url);}catch{setError('Could not open the browser.');}};
+  return <View style={s.container}>
+    <Pressable accessibilityRole="button" accessibilityState={{expanded}} onPress={()=>setExpanded(v=>!v)} style={s.header}>
+      <View style={s.headerIcon}><Ionicons name="film-outline" size={24} color="#212121"/></View>
+      <View style={{flex:1}}><Text style={s.heading}>Mini Films</Text><Text style={s.small}>23 compatible designs and packs</Text></View>
+      <Ionicons name={expanded?'chevron-up':'chevron-down'} size={22} color="#212121"/>
+    </Pressable>
+    {expanded&&<View style={{gap:12,marginTop:12}}>
+      <Text style={s.small}>FUJIFILM instax mini only. Film: 54 × 86 mm. Image: 46 × 62 mm. 10 exposures per cartridge.</Text>
+      <View style={s.filters}>{(['All','Film designs','Multi-packs'] as const).map(g=><Pressable key={g} accessibilityRole="button" accessibilityState={{selected:g===group}} onPress={()=>setGroup(g)} style={[s.chip,g===group&&s.active]}><Text style={s.chipText}>{g}</Text></Pressable>)}</View>
+      <View style={s.grid}>{films.map(f=><Pressable key={f.id} accessibilityRole="button" accessibilityLabel={'View '+f.name} onPress={()=>{setError('');setSelected(f);}} style={({pressed})=>[s.card,{backgroundColor:f.accent,opacity:pressed?0.8:1}]}>
+        <FilmImage key={f.id} film={f}/>
+        <Text style={s.cardTitle}>{f.name}</Text><Text style={s.small}>{f.exposures} exposures</Text>
+        <View style={s.arrow}><Ionicons name="arrow-forward" size={18} color="#212121"/></View>
+      </Pressable>)}</View>
+      <Pressable accessibilityRole="link" onPress={()=>void open(FILM_SOURCE)}><Text style={s.link}>Official Fujifilm film catalogue</Text></Pressable>
+      <Text style={s.small}>Images from Fujifilm. Designs and availability vary by country. An internet connection is needed for images.</Text>
+      {!!error&&!selected&&<Text accessibilityLiveRegion="polite" style={s.small}>{error}</Text>}
+    </View>}
+    <Modal visible={!!selected} transparent animationType="fade" onRequestClose={()=>setSelected(null)}>
+      <View style={s.scrim}>
+        <Pressable accessibilityLabel="Dismiss film details" accessibilityRole="button" style={StyleSheet.absoluteFillObject} onPress={()=>setSelected(null)}/>
+        {selected&&<View accessibilityViewIsModal style={[s.sheet,{maxHeight:height*0.9,width:Math.min(width-24,500)}]}>
+          <View style={s.handle}/>
+          <View style={s.sheetTop}><Text style={s.kicker}>INSTAX MINI FILM</Text><Pressable accessibilityLabel="Close" accessibilityRole="button" onPress={()=>setSelected(null)} style={s.close}><Ionicons name="close" size={24} color="#212121"/></Pressable></View>
+          <ScrollView style={{flexShrink:1}} contentContainerStyle={{gap:12}} showsVerticalScrollIndicator={false}>
+            <View style={[s.hero,{backgroundColor:selected.accent}]}><FilmImage key={selected.id} film={selected} large/></View>
+            <Text style={s.title}>{selected.name}</Text>
+            <Text style={s.body}>{selected.description}</Text>
+            <View style={s.spec}><Text style={s.specLabel}>Format</Text><Text style={s.specValue}>Mini · {selected.exposures} exposures</Text></View>
+            <View style={s.spec}><Text style={s.specLabel}>Image size</Text><Text style={s.specValue}>46 × 62 mm</Text></View>
+            <Text style={s.subheading}>Example prints</Text>
+            <Text style={s.small}>The manufacturer packaging above shows example prints. Standalone samples were not included in the supplied catalogue. Open the official product page for more imagery and details.</Text>
+            <Pressable accessibilityRole="link" onPress={()=>void open(selected.detailUrl)}><Text style={s.link}>View official product details and examples</Text></Pressable>
+            {!!error&&<Text accessibilityLiveRegion="polite" style={s.small}>{error}</Text>}
+          </ScrollView>
+          <Pressable accessibilityRole="button" onPress={()=>void open(amazonFilmSearch(selected))} style={({pressed})=>[s.purchase,{opacity:pressed?0.8:1}]}><Ionicons name="bag-handle-outline" size={22} color="#212121"/><Text style={s.purchaseText}>Purchase</Text><Ionicons name="open-outline" size={20} color="#212121"/></Pressable>
+          <Text style={[s.small,{textAlign:'center'}]}>Opens Amazon search in your browser. No purchase is made automatically.</Text>
+        </View>}
+      </View>
+    </Modal>
+  </View>;
+}
+const s=StyleSheet.create({
+  container:{marginTop:12,marginBottom:8},
+  header:{flexDirection:'row',alignItems:'center',gap:12,padding:14,backgroundColor:'#F3F3F0',borderRadius:26},
+  headerIcon:{backgroundColor:'#FFFF1E',borderRadius:18,width:48,height:48,alignItems:'center',justifyContent:'center'},
+  heading:{fontSize:17,fontWeight:'700',color:'#212121'},small:{fontSize:12,color:'#565656',lineHeight:17},
+  filters:{flexDirection:'row',flexWrap:'wrap',gap:7},chip:{backgroundColor:'#E8E8E6',paddingHorizontal:12,paddingVertical:10,borderRadius:22},active:{backgroundColor:'#FFFF1E'},chipText:{fontSize:12,fontWeight:'700',color:'#212121'},
+  grid:{flexDirection:'row',flexWrap:'wrap',gap:8},card:{width:'48%',flexGrow:1,minWidth:125,padding:10,borderRadius:24,gap:5,overflow:'hidden'},
+  imageWell:{height:110,borderRadius:18,backgroundColor:'#FFFFFF',overflow:'hidden'},largeWell:{height:240,borderRadius:28},image:{width:'100%',height:'100%'},fallback:{flex:1,alignItems:'center',justifyContent:'center',padding:6},
+  cardTitle:{fontSize:13,fontWeight:'700',color:'#212121'},arrow:{alignSelf:'flex-end',width:34,height:34,borderRadius:17,backgroundColor:'#FFFFFF',alignItems:'center',justifyContent:'center'},
+  scrim:{flex:1,backgroundColor:'rgba(0,0,0,0.52)',justifyContent:'center',alignItems:'center',padding:12},sheet:{backgroundColor:'#FAFAF7',borderRadius:32,padding:20,gap:10,elevation:10},
+  handle:{width:36,height:4,borderRadius:2,backgroundColor:'#C4C4BF',alignSelf:'center'},sheetTop:{flexDirection:'row',alignItems:'center',justifyContent:'space-between'},kicker:{fontSize:11,letterSpacing:1.6,fontWeight:'700',color:'#555'},
+  close:{width:44,height:44,borderRadius:22,backgroundColor:'#EAEAE5',alignItems:'center',justifyContent:'center'},hero:{borderRadius:30,padding:12},title:{fontSize:26,fontWeight:'800',color:'#212121'},body:{fontSize:15,lineHeight:22,color:'#333'},
+  spec:{flexDirection:'row',justifyContent:'space-between',gap:8,padding:13,backgroundColor:'#ECECE7',borderRadius:16},specLabel:{fontSize:13,color:'#666'},specValue:{fontSize:13,fontWeight:'700',color:'#212121'},subheading:{fontSize:17,fontWeight:'700',color:'#212121'},
+  link:{fontSize:13,fontWeight:'600',color:'#333',textDecorationLine:'underline',paddingVertical:5},purchase:{minHeight:56,backgroundColor:'#FFFF1E',borderRadius:28,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:10},purchaseText:{fontSize:16,fontWeight:'800',color:'#212121'}
+});

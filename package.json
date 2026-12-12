@@ -7,7 +7,7 @@
     "start": "expo start",
     "android": "expo start --android",
     "web": "expo start --web --port 19006",
-    "desktop": "concurrently \"expo start --web --port 19006\" \"wait-on http://localhost:19006 && electron .\"",
+    "desktop": "concurrently \"expo start --web --port 19006\" \"wait-on http://localhost:19006 && electron electron/main.cjs\"",
     "typecheck": "tsc --noEmit",
     "test:engine": "node --test tests/imageEngine.test.cjs",
     "test:language": "node --test tests/english-copy.test.cjs",
