@@ -13,6 +13,7 @@ import { analyzePixels, recommendLook, renderLooks, OTHER_LOOKS, LOOKS, type Ana
 import { processImageNative } from './imageRender';
 import CameraSpecifications from './CameraSpecifications';
 import Acknowledgements from './Acknowledgements';
+import AboutProject from './AboutProject';
 import FeedbackPanel from './FeedbackPanel';
 
 type Screen = 'home' | 'connect' | 'devices' | 'editor' | 'frames' | 'shortcuts' | 'settings';
@@ -400,6 +401,7 @@ export default function App() {
         <Pill onPress={()=>selectNav('devices')} icon="bluetooth-outline">Device Management</Pill>
         <View style={{marginTop:12}}><Pill onPress={()=>selectNav('frames')} icon="layers-outline">Frame Studio</Pill></View>
         <Text style={styles.notice}>Camera firmware is not modified. Unverified print commands are never sent.</Text>
+        <AboutProject/>
         <FeedbackPanel/>
         <CameraSpecifications/>
         <Acknowledgements/>

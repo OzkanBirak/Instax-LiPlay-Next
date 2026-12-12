@@ -4,6 +4,14 @@ An independent React Native + Expo app for Android, with React Native Web and El
 
 > **Prototype status:** Android includes Bluetooth pairing and RFCOMM connection scaffolding, but the LiPlay printing and physical-shortcut protocols have not been verified. Hardware printing is intentionally disabled.
 
+## About the project
+
+Instax LiPlay Next is an independent, community-driven companion app for the FUJIFILM instax mini LiPlay. It explores camera connectivity and creative instant-film editing while keeping experimental or unverified hardware commands disabled.
+
+The application currently includes a 600 × 800 print-composition workspace, eleven independently developed experimental Looks, photo and sticker import, custom frames, locally saved camera profiles, three local shortcut assignments, and a feedback and bug reporting panel. Android Bluetooth Classic connectivity is an unverified connection scaffold, while Windows and Linux offer an Electron/web UI without a native desktop Bluetooth bridge. Camera print commands, actual hardware shortcut updates, USB/MTP transfer, and physical film color calibration remain unavailable or unverified.
+
+Users can find this same overview in **Settings > About Instax LiPlay Next**. The separate **Camera Specifications** and **Acknowledgements & Sources** panels provide device research, third-party credits and licenses. This project is not affiliated with or endorsed by Fujifilm, Google, or Snapseed.
+
 ## Installation and development
 
 Use Node.js 22 and npm. Android development requires an Android toolchain and a custom development build containing the native Bluetooth Classic module; **Expo Go does not provide that third-party module.**

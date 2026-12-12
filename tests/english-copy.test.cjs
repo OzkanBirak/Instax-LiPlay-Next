@@ -10,6 +10,7 @@ const files = [
   'docs/SNAPSEED_RESEARCH.md',
   'src/App.tsx',
   'src/Acknowledgements.tsx',
+  'src/AboutProject.tsx',
   'src/credits.ts',
   'src/imageEngine.ts',
   'src/deviceTransport.android.ts',
@@ -67,4 +68,19 @@ test('README and in-app acknowledgements stay aligned', () => {
   for (const name of [...Object.keys(pkg.dependencies),...Object.keys(pkg.devDependencies)]) {
     assert.ok(names.has(name),'Missing dependency credit: '+name);
   }
+});
+
+
+test('About project is linked from Settings and documents the prototype limitations', () => {
+  const app = fs.readFileSync(path.join(root, 'src/App.tsx'), 'utf8');
+  const about = fs.readFileSync(path.join(root, 'src/AboutProject.tsx'), 'utf8');
+  const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+  const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
+  assert.ok(app.includes("import AboutProject from './AboutProject'"));
+  assert.ok(app.includes('<AboutProject/>'));
+  assert.ok(about.includes('Version {VERSION}'));
+  assert.ok(about.includes('Camera printing, hardware shortcut uploads'));
+  assert.ok(about.includes('Acknowledgements & Sources'));
+  assert.ok(readme.includes('## About the project'));
+  assert.equal(typeof pkg.version, 'string');
 });
