@@ -9,6 +9,8 @@ import { captureRef } from 'react-native-view-shot';
 import { C, DEFAULT_PRESETS, HEIGHT, WIDTH, uid, type BorderName, type DeviceProfile, type FilterName, type FramePreset, type Sticker } from './theme';
 import { connectDevice, disconnectDevice, discoverPaired } from './deviceTransport';
 
+import { analyze, recommend, enhance, type Mode, type Metrics } from './smartPrint';
+
 type Screen = 'home' | 'connect' | 'devices' | 'editor' | 'frames' | 'shortcuts' | 'settings';
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 type Shortcut = { frameId: string; filter: FilterName };
@@ -63,6 +65,26 @@ function MonoButton({ name, label, onPress }: {name:IconName;label:string;onPres
 export default function App() {
   const [screen,setScreen]=useState<Screen>('home');
   const [photo,setPhoto]=useState<string|null>(null);
+  const [metrics,setMetrics]=useState<Metrics|null>(null);
+  const [modes,setModes]=useState<Mode[]>([]);
+  const [processed,setProcessed]=useState<string|null>(null);
+  const [previousModes,setPreviousModes]=useState<Mode[]>([]);
+  useEffect(()=>{setModes([]);setPreviousModes([]);setMetrics(null);setProcessed(null);},[photo]);
+  useEffect(()=>{
+    if(Platform.OS!=='web'||!photo)return;
+    let cancelled=false;
+    const im=new window.Image();
+    im.onload=()=>{if(cancelled)return;try{
+      const cv=document.createElement('canvas');cv.width=600;cv.height=800;
+      const ctx=cv.getContext('2d');if(!ctx)return;
+      const scale=Math.max(600/im.width,800/im.height);
+      ctx.drawImage(im,(600-im.width*scale)/2,(800-im.height*scale)/2,im.width*scale,im.height*scale);
+      const pixels=ctx.getImageData(0,0,600,800);const m=analyze(pixels.data,600,800);setMetrics(m);
+      if(modes.length){enhance(pixels.data,m,modes);ctx.putImageData(pixels,0,0);setProcessed(cv.toDataURL('image/png'));}else setProcessed(null);
+    }catch{setMetrics(null);setProcessed(null);}};
+    im.src=photo;return()=>{cancelled=true;};
+  },[photo,modes]);
+  const toggleMode=(mode:Mode)=>{setPreviousModes(modes);setModes(old=>old.includes(mode)?old.filter(x=>x!==mode):[...old,mode]);};
   const [devices,setDevices]=useState<DeviceProfile[]>([]);
   const [activeId,setActiveId]=useState<string|null>(null);
   const [presets,setPresets]=useState<FramePreset[]>(DEFAULT_PRESETS);
@@ -133,7 +155,7 @@ export default function App() {
         const imageX=14,imageY=14,imageW=WIDTH-28,imageH=HEIGHT-76;
         ctx.fillStyle='#EAEAEA';ctx.fillRect(imageX,imageY,imageW,imageH);
         const load=(url:string)=>new Promise<HTMLImageElement>((resolve,reject)=>{const im=new window.Image();im.onload=()=>resolve(im);im.onerror=reject;im.src=url;});
-        if(photo){const im=await load(photo);const r=Math.max(imageW/im.width,imageH/im.height), w=im.width*r,h=im.height*r;
+        if(photo){const im=await load(processed||photo);const r=Math.max(imageW/im.width,imageH/im.height), w=im.width*r,h=im.height*r;
           ctx.save();ctx.beginPath();ctx.rect(imageX,imageY,imageW,imageH);ctx.clip();ctx.drawImage(im,imageX+(imageW-w)/2,imageY+(imageH-h)/2,w,h);ctx.restore();}
         ctx.fillStyle=filter==='warm'?'rgba(255,161,81,0.16)':filter==='cool'?'rgba(66,143,245,0.17)':filter==='mono'?'rgba(0,0,0,0.08)':'rgba(0,0,0,0)';
         ctx.fillRect(imageX,imageY,imageW,imageH);
@@ -213,7 +235,7 @@ export default function App() {
       </ScrollView>}
       {screen==='editor'&&<ScrollView contentContainerStyle={[styles.content,{backgroundColor:C.dark,paddingBottom:104}]} showsVerticalScrollIndicator={false}>
         <View style={styles.editorHeader}><Round name="chevron-back-outline" inverted onPress={()=>selectNav('home')} size={52}/><View style={styles.statusChip}><Text style={{color:C.white,fontSize:15,fontWeight:'600'}}>{activeDevice?.name||'LiPlay Studio'}</Text><Text style={{color:C.neon,fontSize:12}}>● {activeDevice?.connected?'Connected':'Preview Mode'}</Text></View><Text style={{color:C.muted,fontSize:14}}>600/800</Text></View>
-        <View style={styles.printerAndPhoto}><View style={styles.mockPrinter}><PrinterShape/></View><View style={{marginTop:-8,alignItems:'center'}}><FilmPreview shotRef={previewRef} photo={photo} border={border} color={borderColor} caption={caption} filter={filter} stickers={stickers}/></View></View>
+        <View style={styles.printerAndPhoto}><View style={styles.mockPrinter}><PrinterShape/></View><View style={{marginTop:-8,alignItems:'center'}}><FilmPreview shotRef={previewRef} photo={processed||photo} border={border} color={borderColor} caption={caption} filter={filter} stickers={stickers}/></View></View>
         <View style={styles.toolRow}>
           <Round name="grid-outline" selected onPress={()=>selectNav('frames')} size={60}/>
           <Round name="images-outline" inverted onPress={()=>void openFile('photo')} size={60}/>
@@ -221,6 +243,14 @@ export default function App() {
           <Round name="text-outline" inverted onPress={()=>show('Metin alanı aşağıda.')} size={60}/>
           <Round name="happy-outline" inverted onPress={()=>void openFile('sticker')} size={60}/>
         </View>
+        <Text style={styles.editorLabel}>SMART PRINT ENGINE</Text>
+        {Platform.OS==='web'?<View style={{backgroundColor:'#343636',borderRadius:20,padding:15,gap:10}}>
+          <Text style={{color:C.white,fontWeight:'700'}}>{metrics?(recommend(metrics)==='portrait'?'Önerilen: Portrait':recommend(metrics)==='rich'?'Önerilen: Instax Rich Mode':'Belirgin bir otomatik öneri yok'):'Fotoğraf analizi bekleniyor'}</Text>
+          <Text style={{color:'#CCCCCC',fontSize:13}}>Portrait: parlak alanları dengeler. Instax Rich Mode (Experimental): soluk baskı riskini azaltmayı, canlı ve gerçekçi renkleri hedefler. Fiziksel baskı sonucu garanti edilmez.</Text>
+          <View style={styles.chipsRow}><Chip active={modes.includes('portrait')} onPress={()=>toggleMode('portrait')}>Portrait</Chip><Chip active={modes.includes('rich')} onPress={()=>toggleMode('rich')}>Instax Rich Mode</Chip></View>
+          {modes.length===2&&<Text style={{color:C.neon}}>Uyarı: İki filtre birlikte renk ve ton bozulması, detay kaybı oluşturabilir.</Text>}
+          <View style={styles.chipsRow}><Chip active={false} onPress={()=>{setModes(previousModes);setPreviousModes(modes);}}>Geri al</Chip><Chip active={!modes.length} onPress={()=>{setPreviousModes(modes);setModes([]);}}>Orijinal</Chip></View>
+        </View>:<Text style={{color:'#CCCCCC'}}>Akıllı piksel işleme Android yerel görüntü adaptörünü bekliyor.</Text>}
         <Text style={styles.editorLabel}>FİLTRELER</Text>
         <View style={styles.chipsRow}>{FILTERS.map(f=><Chip key={f} active={filter===f} onPress={()=>setFilter(f)}>{f.toUpperCase()}</Chip>)}</View>
         <Text style={styles.editorLabel}>FOTOĞRAF ALANI · 600 × 800</Text>
@@ -232,7 +262,7 @@ export default function App() {
         <Header title="Frame Studio"/>
         <Text style={styles.pageTitle}>Create{'\n'}Frames</Text>
         <Text style={styles.sectionCaption}>Kendi çerçeveni üret; PNG/WebP sticker katmanları, renk, kenarlık ve tipografiyi düzenle.</Text>
-        <View style={{alignItems:'center',marginVertical:25}}><FilmPreview photo={photo} border={border} color={borderColor} caption={caption} filter={filter} stickers={stickers}/></View>
+        <View style={{alignItems:'center',marginVertical:25}}><FilmPreview photo={processed||photo} border={border} color={borderColor} caption={caption} filter={filter} stickers={stickers}/></View>
         <Text style={styles.fieldLabel}>ÇERÇEVE ADI</Text><TextInput value={frameName} onChangeText={setFrameName} style={styles.lightInput}/>
         <SectionHeading title="Çerçeve stili"/>
         <View style={styles.chipsRow}>{BORDERS.map(b=><Chip key={b} active={border===b} onPress={()=>setBorder(b)}>{b}</Chip>)}</View>
