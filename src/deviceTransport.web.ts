@@ -2,3 +2,9 @@ import type { DeviceProfile } from './theme';
 export const discoverPaired = async (): Promise<DeviceProfile[]> => [];
 export const connectDevice = async (_profile: DeviceProfile): Promise<void> => { throw new Error('A Bluetooth RFCOMM bridge for Windows, Linux, and the web is not implemented yet.'); };
 export const disconnectDevice = async (_profile: DeviceProfile): Promise<void> => {};
+
+// Fail-closed API: no raw device writer is exposed in this release.
+import { rejectUnverifiedWrite } from './protocol/capabilities';
+export async function writeBytes(_profile:DeviceProfile, bytes:Uint8Array):Promise<never> {
+  return rejectUnverifiedWrite(bytes);
+}

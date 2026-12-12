@@ -43,3 +43,17 @@ https://www.instax.com/mini_liplay/en/support/faq/
 - **Stickers:** only user-selected PNG, JPG, or WebP assets that have been shared or exported; no private database access to other applications.
 - **Windows/Linux:** Electron + React Native Web interface; a native RFCOMM desktop bridge is not yet implemented.
 - **Multiple profiles:** multiple stored device profiles in the app do not imply simultaneous connections from multiple phones.
+
+## InstaxBLE reference integration (offline)
+
+Pinned upstream: [javl/InstaxBLE @ 804dca8cfaba5db48bc5f961aab106006e600303](https://github.com/javl/InstaxBLE/tree/804dca8cfaba5db48bc5f961aab106006e600303), MIT (see ../THIRD_PARTY_NOTICES.md). Sources: InstaxBLE.py, Types.py, readme.md.
+
+- Requests use 41 62, responses 61 42, two-byte big-endian total size and opcode, payload, and a checksum making the byte sum 255 modulo 256. The TypeScript parser handles fragmented and concatenated frames; invalid framing fails closed.
+- SUPPORT_FUNCTION_INFO (0002) types 0/1/2 are decoded offline for dimensions, battery, film and charging. Response byte 6 is retained without assigning unverified meaning. Camera/print/frame opcodes are catalogued, not executed.
+- The upstream GATT UUIDs are recorded as reference only. Android Classic RFCOMM remains unchanged; the new writeBytes entry point always rejects. No device read queries or writes, including printing, are enabled. Desktop RFCOMM IPC and BLE adapter work are not implemented.
+- Upstream lists LiPlay as tested but describes its image size as guessed. Its 900-byte Mini Link chunks, 182-byte GATT fragments and 105 KiB JPEG target are not LiPlay constants; issue #18 and #21 describe model differences. Print sequence 1000/1001/1002/1080 and custom frame family 8300–8304 are candidates only. Physical shortcut and live view require independent captures.
+- Tests use synthetic bytes, not actual camera traffic. Capture pairing/reconnection, device information, direct print, and three individual shortcut assignments with the official app. Compare RFCOMM payload framing, direction, length, checksum, ACK, image encoding and chunk limits before enabling each operation separately. Record firmware/revision without assuming USB connector type defines Bluetooth capability.
+
+## Community hardware research
+
+[spca-fun issue #2](https://github.com/mheistermann/spca-fun/issues/2) lists Fujifilm instax mini LiPlay among Sunplus SPCA SoC devices and links the manufacturer's FPUPDATE.DAT firmware file. The issue gives no specific LiPlay SoC model; SPCA6330 and SPCA6550 refer to other cameras in that list. This is a community lead, not a confirmed hardware identification. The app neither downloads nor flashes firmware.

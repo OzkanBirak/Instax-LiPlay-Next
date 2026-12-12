@@ -30,3 +30,9 @@ export async function disconnectDevice(profile:DeviceProfile):Promise<void> {
   const device = connected.find(d=>d.address === profile.address);
   if (device) await device.disconnect();
 }
+
+// Fail-closed API: no raw device writer is exposed in this release.
+import { rejectUnverifiedWrite } from './protocol/capabilities';
+export async function writeBytes(_profile:DeviceProfile, bytes:Uint8Array):Promise<never> {
+  return rejectUnverifiedWrite(bytes);
+}

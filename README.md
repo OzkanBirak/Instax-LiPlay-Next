@@ -70,3 +70,7 @@ This project is not affiliated with or endorsed by Fujifilm, Snapseed, or Google
 ## Feedback and bug reports
 
 Open **Settings → Feedback & Bug Reports** to prepare a report, then review and submit it on [GitHub Issues](https://github.com/OzkanBirak/instax-LiPlay-next/issues). A GitHub account is required; reports are public. Optional app/platform details are included only when selected. No automatic diagnostic uploads occur.
+
+## Community protocol research
+
+An offline TypeScript packet codec, stream parser, opcode catalogue and status decoder reference [InstaxBLE](https://github.com/javl/InstaxBLE/tree/804dca8cfaba5db48bc5f961aab106006e600303) (MIT; see [third-party notices](THIRD_PARTY_NOTICES.md)). LiPlay hardware writes remain blocked. Run `npm run test:protocol` for synthetic protocol tests. **Settings → About → Camera Specifications** includes separately labelled community Sunplus SPCA hardware research and protocol references; exact SoC and physical-device protocol remain unverified.

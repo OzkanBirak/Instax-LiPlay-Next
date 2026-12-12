@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Text, TouchableOpacity, View, StyleSheet } from 'react-native';
+import { Text, TouchableOpacity, View, StyleSheet, Linking } from 'react-native';
 
 // Reference only: never used as transport parameters or rendering configuration.
 // Source: Fujifilm product specifications, supplied PDF, pages 1–5.
@@ -209,6 +209,18 @@ export default function CameraSpecifications() {
         <Text style={styles.heading}>{title}</Text>
         {rows.map(([label,value])=><View key={label} style={styles.row}><Text style={styles.key}>{label}</Text><Text style={styles.value}>{value}</Text></View>)}
       </View>)}
+      <Text style={styles.heading}>Community Hardware Research (Unofficial)</Text>
+      <View style={styles.row}><Text style={styles.key}>Processor family</Text><Text style={styles.value}>Sunplus SPCA SoC family (community-reported; not independently confirmed)</Text></View>
+      <View style={styles.row}><Text style={styles.key}>Exact SoC / revision</Text><Text style={styles.value}>Unknown. The cited issue does not identify a specific LiPlay chip.</Text></View>
+      <View style={styles.row}><Text style={styles.key}>Firmware reference</Text><Text style={styles.value}>FPUPDATE.DAT (official Fujifilm firmware file linked by the community)</Text></View>
+      <Text style={styles.note}>Research only. The other camera models in the issue do not establish the LiPlay chipset. This app does not download or flash firmware.</Text>
+      <Text accessibilityRole="link" onPress={()=>void Linking.openURL('https://github.com/mheistermann/spca-fun/issues/2').catch(()=>{})} style={styles.link}>Source: spca-fun issue #2</Text>
+      <Text accessibilityRole="link" onPress={()=>void Linking.openURL('https://instax.com/mini_liplay/en/').catch(()=>{})} style={styles.link}>Fujifilm product and support website</Text>
+      <Text style={styles.heading}>Connectivity Research (Unofficial)</Text>
+      <View style={styles.row}><Text style={styles.key}>Android transport evidence</Text><Text style={styles.value}>Bluetooth Classic / RFCOMM (static APK evidence)</Text></View>
+      <View style={styles.row}><Text style={styles.key}>InstaxBLE reference</Text><Text style={styles.value}>BLE / GATT; packet codec and status parsing are offline reference implementations.</Text></View>
+      <View style={styles.row}><Text style={styles.key}>LiPlay protocol status</Text><Text style={styles.value}>Not hardware-verified. Live battery, film count, printing and frame transfer remain disabled.</Text></View>
+      <Text accessibilityRole="link" onPress={()=>void Linking.openURL('https://github.com/javl/InstaxBLE/tree/804dca8cfaba5db48bc5f961aab106006e600303').catch(()=>{})} style={styles.link}>Source: InstaxBLE (MIT)</Text>
       <Text style={styles.note}>Source: https://www.instax.com/mini_liplay/en/spec/ (supplied PDF, 12 December 2026). Specifications may change. Print dot count does not establish the Bluetooth payload format.</Text>
     </View>}
   </View>;
@@ -222,5 +234,6 @@ const styles=StyleSheet.create({
   row:{flexDirection:'row',gap:12,paddingVertical:8,borderBottomWidth:StyleSheet.hairlineWidth,borderColor:'#ccc'},
   key:{flex:1,fontSize:12,color:'#555'},
   value:{flex:1.4,fontSize:12,color:'#212121'},
+  link:{fontSize:12,color:'#444',textDecorationLine:'underline',paddingVertical:6},
   note:{fontSize:11,color:'#555',marginTop:12,lineHeight:17}
 });

@@ -10,7 +10,8 @@
     "desktop": "concurrently \"expo start --web --port 19006\" \"wait-on http://localhost:19006 && electron .\"",
     "typecheck": "tsc --noEmit",
     "test:engine": "node --test tests/imageEngine.test.cjs",
-    "test:language": "node --test tests/english-copy.test.cjs"
+    "test:language": "node --test tests/english-copy.test.cjs",
+    "test:protocol": "node --test tests/instaxPacket.test.cjs"
   },
   "dependencies": {
     "@expo/vector-icons": "^14.1.0",
