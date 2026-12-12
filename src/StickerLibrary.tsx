@@ -38,7 +38,7 @@ export default function StickerLibrary({visible,ready,library,onChange,onClose,o
     try{await task();}catch(e){setStatus(String(e));}finally{setBusy(false);lock.current=false;}
   }
   async function importFiles(inputs:StickerInput[],selected:StickerSource){
-    if(!inputs.length){setStatus('No image files were supplied. Save or export a still image first.');return;}
+    if(!inputs.length){setStatus('No image files were supplied. Save or export a still image first.');return false;}
     if(inputs.length>MAX_BATCH)throw Error('Select no more than 12 images at a time.');
     let added=0,duplicates=0,failed=0,last='';
     for(const input of inputs){
@@ -51,7 +51,7 @@ export default function StickerLibrary({visible,ready,library,onChange,onClose,o
         added++;
       }catch(e){failed++;last=String(e);}
     }
-    setFilter('All');setStatus(added+' imported, '+duplicates+' already saved, '+failed+' rejected.'+(last?' '+last:''));
+    setFilter('All');setStatus(added+' imported, '+duplicates+' already saved, '+failed+' rejected.'+(last?' '+last:''));return failed===0;
   }
   async function pickFiles(){
     const result=await DocumentPicker.getDocumentAsync({type:['image/png','image/webp','image/jpeg','image/webp.wasticker','application/octet-stream'],multiple:true,copyToCacheDirectory:true});
@@ -81,7 +81,7 @@ export default function StickerLibrary({visible,ready,library,onChange,onClose,o
                 <Image source={{uri:keyboardFrames[frameIndex].uri}} resizeMode="contain" style={{height:144,backgroundColor:'#FFF',borderRadius:18}} accessibilityLabel="Selected sticker preview"/>
                 {keyboardFrames.length>1&&<View style={s.wrap}>{keyboardFrames.map((frame,i)=><Pressable key={i} disabled={busy} accessibilityRole="button" accessibilityLabel={'Select frame '+(i+1)} accessibilityState={{selected:frameIndex===i}} onPress={()=>setFrameIndex(i)} style={[s.chip,frameIndex===i&&s.active]}><Image source={{uri:frame.uri}} resizeMode="contain" style={{width:54,height:54}}/><Text style={s.note}>{frame.timeMs} ms</Text></Pressable>)}</View>}
                 <Text style={s.note}>Source: {source}. Choose the source above if you used another keyboard. Only the selected image is saved.</Text>
-                <Pressable disabled={busy||!ready} accessibilityRole="button" onPress={()=>void run(async()=>{await importFiles([keyboardFrames[frameIndex]],source);resetKeyboard();})} style={[s.primary,busy&&s.disabled]}><Text style={s.label}>Save selected sticker</Text></Pressable>
+                <Pressable disabled={busy||!ready} accessibilityRole="button" onPress={()=>void run(async()=>{if(await importFiles([keyboardFrames[frameIndex]],source))resetKeyboard();})} style={[s.primary,busy&&s.disabled]}><Text style={s.label}>Save selected sticker</Text></Pressable>
               </View>}
               <Pressable disabled={busy} accessibilityRole="button" onPress={()=>{setKeyboardOpen(false);setKeyboardFrames([]);setStatus('Keyboard selection discarded.');}} style={s.secondary}><Text style={s.label}>Cancel keyboard import</Text></Pressable>
             </>}

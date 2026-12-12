@@ -184,6 +184,9 @@ internal object StickerFrames {
       bitmap.eraseColor(webp.background)
       for((index,f) in webp.frames.withIndex()){
         val encoded=frameBytes(bytes,f)
+        val bounds=BitmapFactory.Options().apply { inJustDecodeBounds=true }
+        BitmapFactory.decodeByteArray(encoded,0,encoded.size,bounds)
+        require(bounds.outWidth==f.w&&bounds.outHeight==f.h){"WebP bitstream dimensions do not match frame bounds."}
         val decoded=BitmapFactory.decodeByteArray(encoded,0,encoded.size) ?: throw IllegalArgumentException("WebP frame decoder rejected this sticker.")
         val rect=Rect(f.x,f.y,f.x+f.w,f.y+f.h)
         try{

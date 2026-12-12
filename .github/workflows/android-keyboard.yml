@@ -1,0 +1,46 @@
+name: Android Keyboard Receiver
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'modules/keyboard-sticker-receiver/**'
+      - 'package.json'
+      - 'app.json'
+      - '.github/workflows/android-keyboard.yml'
+  pull_request:
+    paths:
+      - 'modules/keyboard-sticker-receiver/**'
+      - 'package.json'
+      - 'app.json'
+      - '.github/workflows/android-keyboard.yml'
+  workflow_dispatch:
+jobs:
+  native-compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout SHA-256 Git repository
+        shell: bash
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch --no-tags --depth=1 origin "${GITHUB_REF}"
+          git checkout --detach FETCH_HEAD
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Check local Expo module registration
+        run: |
+          npx expo-modules-autolinking resolve --platform android > /tmp/expo-autolinking.json
+          grep -q 'dev.instax.keyboard.KeyboardStickerModule' /tmp/expo-autolinking.json
+      - name: Generate Android project
+        run: npx expo prebuild --platform android --no-install
+      - name: Compile native receiver
+        working-directory: android
+        run: ./gradlew :keyboard-sticker-receiver:compileDebugKotlin --no-daemon

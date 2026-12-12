@@ -22,6 +22,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /** Only the explicitly focused import field accepts IME images. */
 class KeyboardStickerView(context: Context, appContext: AppContext) : ExpoView(context, appContext) {
+  override val shouldUseAndroidLayout: Boolean = true
   private val onStickerReceived by EventDispatcher()
   private val onStickerError by EventDispatcher()
   private val busy = AtomicBoolean(false)
@@ -72,6 +73,7 @@ class KeyboardStickerView(context: Context, appContext: AppContext) : ExpoView(c
     worker.execute {
       var frames: List<Map<String, Any>>? = null
       var error: String? = null
+      var permissionHeld = lease
       try {
         cache.deleteRecursively()
         check(cache.mkdirs()) { "Could not create temporary sticker storage." }
@@ -92,7 +94,7 @@ class KeyboardStickerView(context: Context, appContext: AppContext) : ExpoView(c
             }
           } ?: error("Keyboard image could not be opened.")
         } finally {
-          if (lease) try { info.releasePermission() } catch (_: Exception) {}
+          if (permissionHeld) { try { info.releasePermission() } catch (_: Exception) {} finally { permissionHeld = false } }
         }
         frames = StickerFrames.prepare(input, cache)
         // Original bytes are no longer required after preparation.
@@ -101,7 +103,7 @@ class KeyboardStickerView(context: Context, appContext: AppContext) : ExpoView(c
         error = if (e is IllegalArgumentException || e is IllegalStateException) e.message?.take(160) else null
         cache.deleteRecursively()
       } finally {
-        if (lease) try { info.releasePermission() } catch (_: Exception) {}
+        if (permissionHeld) try { info.releasePermission() } catch (_: Exception) {}
       }
       val prepared = frames
       val message = error ?: "The keyboard image could not be decoded. Try a still PNG or WebP."
