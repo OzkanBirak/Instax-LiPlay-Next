@@ -368,7 +368,7 @@ export default function App() {
         <SectionHeading title="Çerçeve stili"/>
         <View style={styles.chipsRow}>{BORDERS.map(b=><Chip key={b} active={border===b} onPress={()=>setBorder(b)}>{b}</Chip>)}</View>
         <SectionHeading title="Renk paleti"/>
-        <View style={styles.chipsRow}>{['#FFFFFF','#212121','#FFFF1E','#FF709A','#83D8D0','#9F8DF3'].map(c=><TouchableOpacity accessibilityLabel={'Renk '+c} onPress={()=>setBorderColor(c)} key={c} style={[styles.colorDot,{backgroundColor:c},borderWidth:borderColor===c?3:1,borderColor:borderColor===c?C.ink:'#CCCCCC'}]}/>)}</View>
+        <View style={styles.chipsRow}>{['#FFFFFF','#212121','#FFFF1E','#FF709A','#83D8D0','#9F8DF3'].map(c=><TouchableOpacity accessibilityLabel={'Renk '+c} onPress={()=>setBorderColor(c)} key={c} style={[styles.colorDot,{backgroundColor:c,borderWidth:borderColor===c?3:1,borderColor:borderColor===c?C.ink:'#CCCCCC'}]}/>)}</View>
         <SectionHeading title="Metin & tipografi"/>
         <TextInput value={caption} placeholder="Fotoğrafın altına bir not ekle" onChangeText={setCaption} style={styles.lightInput}/>
         <SectionHeading title="Çıkartma katmanları" caption="Samsung / WhatsApp / Telegram uygulamalarından dışa aktardığın PNG veya WebP dosyalarını Dosyalar'dan içe aktar."/>
