@@ -414,7 +414,7 @@ export default function App() {
         <FeedbackPanel/>
         <CameraSpecifications/>
         <MiniFilms/>
-        <SoundArchive onApply={(uri,qr)=>{setPhoto(uri);setArchiveQr(qr);setScreen('editor');show('Drive QR added to the new print composition.');}}/>
+        <SoundArchive onApply={(uri,qr)=>{setStickers([]);setSelectedSticker(null);setCaption('');setFilter('normal');setPhoto(uri);setArchiveQr(qr);setScreen('editor');show('Drive QR added to the new print composition.');}}/>
         <Acknowledgements/>
       </ScrollView>}
       {screen!=='connect'&&screen!=='editor'&&Navigation}

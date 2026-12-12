@@ -1,11 +1,12 @@
 import { sha256 } from '@noble/hashes/sha256';
 import { bytesToHex } from '@noble/hashes/utils';
-import { zipSync, strToU8 } from 'fflate';
+import { zipSync, unzipSync, strToU8, strFromU8 } from 'fflate';
 import QRCode from 'qrcode';
 import jsQR from 'jsqr';
 
 export const DRIVE_SCOPE='https://www.googleapis.com/auth/drive.file';
 export const MAX_ARCHIVE_BYTES=32*1024*1024;
+export const MAX_ZIP_BYTES=MAX_ARCHIVE_BYTES+128*1024;
 export type Media={name:string;mime:string;bytes:Uint8Array};
 export type CaptureTime={local:string;offset:string|null;source:'exif'|'user-confirmed'};
 export type ArchiveFile=Media&{sha256:string;role:'photo'|'sound'|'manifest'};
@@ -67,6 +68,35 @@ export function buildArchive(photo:Media,sound:Media,capture:CaptureTime):Archiv
   return {id,folderName,year:capture.local.slice(0,4),month:capture.local.slice(0,7),capture,files:[p,a,{name:'manifest.json',mime:'application/json',bytes:manifest,sha256:hash(manifest),role:'manifest'}]};
 }
 export function archiveZip(a:Archive):Uint8Array{const files:Record<string,Uint8Array>={};for(const f of a.files)files[a.folderName+'/'+f.name]=f.bytes;return zipSync(files,{level:0});}
+/** Restore an owner-selected backup without altering its original manifest or file names. */
+export function restoreArchive(zip:Uint8Array):Archive {
+  if(!zip.length||zip.length>MAX_ZIP_BYTES)throw Error('Backup ZIP is empty or too large.');
+  let total=0,count=0;
+  const files=unzipSync(zip,{filter:entry=>{
+    if(++count>3||!/^\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}_[a-f0-9]{8}\/(?:photo\.[a-z0-9]{1,8}|sound\.[a-z0-9]{1,8}|manifest\.json)$/.test(entry.name))throw Error('Unexpected backup ZIP entry.');
+    total+=entry.originalSize;
+    if(total>MAX_ZIP_BYTES||(entry.name.endsWith('/manifest.json')&&entry.originalSize>65536))throw Error('Backup ZIP exceeds permitted extraction size.');
+    return true;
+  }});
+  const names=Object.keys(files);
+  const manifestName=names.find(n=>n.endsWith('/manifest.json'));
+  if(count!==3||names.length!==3||!manifestName)throw Error('Expected exactly three Sound Archive files.');
+  const folderName=manifestName.split('/')[0];
+  const manifest=JSON.parse(strFromU8(files[manifestName]));
+  if(manifest.schemaVersion!==1||manifest.pairingSource!=='user-confirmed'||!['exif','user-confirmed'].includes(manifest.timestampSource))throw Error('Unsupported Sound Archive manifest.');
+  const capture=captureTime(manifest.captureTime,manifest.timezoneOffset||'',manifest.timestampSource);
+  const media=(role:'photo'|'sound',meta:any):Media=>{
+    if(!meta||typeof meta.originalName!=='string'||typeof meta.name!=='string'||typeof meta.mime!=='string'||!meta.name.startsWith(role+'.'))throw Error('Invalid media metadata.');
+    const bytes=files[folderName+'/'+meta.name];
+    if(!bytes||hash(bytes)!==meta.sha256)throw Error('Backup media checksum mismatch.');
+    return {name:meta.originalName,mime:meta.mime,bytes};
+  };
+  const photo=media('photo',manifest.photo),sound=media('sound',manifest.audio);
+  const rebuilt=buildArchive(photo,sound,capture);
+  if(rebuilt.id!==manifest.captureId||rebuilt.folderName!==folderName||rebuilt.files[0].name!==manifest.photo.name||rebuilt.files[1].name!==manifest.audio.name)throw Error('Backup capture identity does not match.');
+  const bytes=files[manifestName];
+  return {...rebuilt,files:[rebuilt.files[0],rebuilt.files[1],{name:'manifest.json',mime:'application/json',role:'manifest',sha256:hash(bytes),bytes}]};
+}
 export function driveFolderLink(value:string):string {
   const url=value.trim();
   // Preserve resource keys and Google-supplied query parameters. Reject arbitrary hosts, redirects and document links.

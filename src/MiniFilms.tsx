@@ -10,6 +10,17 @@ function FilmImage({film, large=false}: {film:MiniFilm;large?:boolean}) {
       <Image source={{uri:film.boxUrl}} accessibilityLabel={film.name+' film packaging with example prints'} onError={()=>setFailed(true)} resizeMode="contain" style={s.image}/>}
   </View>;
 }
+// Crop coordinates were checked against the 600 x 400 images in the supplied catalogue.
+function PackageExample({film}:{film:MiniFilm}) {
+  const [failed,setFailed]=useState(false);
+  const {width}=useWindowDimensions();
+  const crop=film.id==='monochrome'?{x:300,y:238,w:103,h:157}:film.id==='rainbow'?{x:187,y:145,w:226,h:207}:film.group==='Multi-packs'?{x:102,y:108,w:396,h:168}:{x:180,y:88,w:240,h:204};
+  const scale=Math.min(1.5,(Math.min(width-88,408))/crop.w,230/crop.h);
+  if(failed)return <Text style={s.small}>Example artwork unavailable offline.</Text>;
+  return <View style={{alignSelf:'center',width:crop.w*scale,height:crop.h*scale,overflow:'hidden',borderRadius:16,backgroundColor:'#fff'}}>
+    <Image accessibilityLabel={film.name+' example print artwork cropped from the package'} source={{uri:film.boxUrl}} onError={()=>setFailed(true)} resizeMode="stretch" style={{position:'absolute',width:600*scale,height:400*scale,left:-crop.x*scale,top:-crop.y*scale}}/>
+  </View>;
+}
 async function external(url:string) {
   if (Platform.OS==='web') { window.open(url,'_blank','noopener,noreferrer'); return; }
   await Linking.openURL(url);
@@ -53,7 +64,8 @@ export default function MiniFilms() {
             <View style={s.spec}><Text style={s.specLabel}>Format</Text><Text style={s.specValue}>Mini · {selected.exposures} exposures</Text></View>
             <View style={s.spec}><Text style={s.specLabel}>Image size</Text><Text style={s.specValue}>46 × 62 mm</Text></View>
             <Text style={s.subheading}>Example prints</Text>
-            <Text style={s.small}>The manufacturer packaging above shows example prints. Standalone samples were not included in the supplied catalogue. Open the official product page for more imagery and details.</Text>
+            <PackageExample key={selected.id} film={selected}/>
+            <Text style={s.small}>Close-up of the example print artwork on the original Fujifilm box. Not a standalone test photograph. Open the official product page for more imagery and details.</Text>
             <Pressable accessibilityRole="link" onPress={()=>void open(selected.detailUrl)}><Text style={s.link}>View official product details and examples</Text></Pressable>
             {!!error&&<Text accessibilityLiveRegion="polite" style={s.small}>{error}</Text>}
           </ScrollView>

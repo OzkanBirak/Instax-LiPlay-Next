@@ -49,7 +49,7 @@ async function upload(token:string,parent:string,a:Archive,f:ArchiveFile):Promis
   while(offset<f.bytes.length||query){
     const end=Math.min(offset+1024*1024,f.bytes.length);
     let res:Response;
-    try{res=await fetch(session,{method:'PUT',headers:{...auth(token),'Content-Type':f.mime,'Content-Range':query?'bytes */'+f.bytes.length:'bytes '+offset+'-'+(end-1)+'/'+f.bytes.length},body:query?undefined:new Blob([Uint8Array.from(f.bytes.subarray(offset,end)).buffer],{type:f.mime}),redirect:'error'});}
+    try{res=await fetch(session,{method:'PUT',headers:{...auth(token),'Content-Type':f.mime,'Content-Range':query?'bytes */'+f.bytes.length:'bytes '+offset+'-'+(end-1)+'/'+f.bytes.length},body:query?undefined:new Blob([Uint8Array.from(f.bytes.subarray(offset,end)).buffer],{type:f.mime})});}
     catch{if(++failures>3)throw Error('Upload interrupted. Keep the local ZIP and retry.');query=true;continue;}
     if(res.status===308){const range=res.headers.get('Range');const next=range?Number(/^bytes=0-(\d+)$/.exec(range)?.[1])+1:0;if(!Number.isFinite(next)||next<offset||next>=f.bytes.length)throw Error('Invalid resumable upload offset.');if(next===offset&&++failures>3)throw Error('Upload made no progress.');offset=next;query=false;continue;}
     if(res.ok){const saved=await res.json() as DriveFile;if(saved.sha256Checksum!==f.sha256)throw Error('Drive did not confirm the expected SHA-256 checksum. Keep the local backup.');return;}
@@ -72,6 +72,7 @@ export async function uploadArchive(a:Archive,token:string,shareAnyone:boolean,p
   const before=await permissions(token,target.id);
   if(before.some(p=>p.type==='anyone'||p.type==='domain'||p.type==='group'||(p.type==='user'&&p.role!=='owner'))&&!shareAnyone)throw Error('This folder already has sharing permissions. Review them in Drive before using Private mode.');
   for(const f of a.files){progress('Uploading '+f.name+'...');await upload(token,fileId(target.id),a,f);}
+  if(shareAnyone&&before.some(p=>p.type==='anyone'&&p.role!=='reader'))throw Error('The folder already has broader link access. Review permissions in Drive.');
   if(shareAnyone&&!before.some(p=>p.type==='anyone'&&p.role==='reader')){
     progress('Applying explicitly requested link sharing...');
     await json(API+'/files/'+fileId(target.id)+'/permissions',token,{method:'POST',body:JSON.stringify({type:'anyone',role:'reader',allowFileDiscovery:false})});

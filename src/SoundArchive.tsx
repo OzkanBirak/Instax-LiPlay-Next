@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { Image, Linking, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
-import { archiveZip, buildArchive, buildQr, captureTime, readExifCapture, driveFolderLink, MAX_ARCHIVE_BYTES, type Media, type Archive, type QrLayout } from './soundArchive';
-import { readArchiveMedia, saveLocalArchive, shareLocalArchive } from './archiveStorage';
+import { buildArchive, buildQr, captureTime, readExifCapture, driveFolderLink, restoreArchive, MAX_ARCHIVE_BYTES, MAX_ZIP_BYTES, type Media, type Archive, type QrLayout } from './soundArchive';
+import { readArchiveMedia, saveLocalArchive, shareLocalArchive, restoreArchivePhoto } from './archiveStorage';
 import { authorizeDrive, canUseDriveAuth, loadGoogleIdentity, uploadArchive } from './driveArchive';
 
 type Picked=Media&{uri:string};
@@ -24,6 +24,19 @@ export default function SoundArchive({onApply}:{onApply:(photoUri:string,qr:QrLa
       else setSound(item);
     }catch(e){setMessage(String(e));}finally{setBusy(false);}
   }
+  async function restore(){
+    setBusy(true);setMessage('');
+    try{
+      const picked=await DocumentPicker.getDocumentAsync({type:['application/zip','application/x-zip-compressed','application/octet-stream'],copyToCacheDirectory:true,multiple:false});
+      if(picked.canceled)return;
+      const a=restoreArchive(await readArchiveMedia(picked.assets[0].uri,MAX_ZIP_BYTES));
+      const uri=await restoreArchivePhoto(a);
+      if(Platform.OS!=='web')await saveLocalArchive(a);
+      const p=a.files[0],audio=a.files[1];
+      setPhoto({...p,uri});setSound({...audio,uri:''});setTime(a.capture.local.replace('T',' '));setOffset(a.capture.offset||'');setExif(a.capture.source==='exif');setPaired(true);
+      setArchive(a);setSaved(true);setLink('');setConfirmed(false);setMessage('Backup restored and original media checksums verified. You can retry the Drive upload.');
+    }catch(e){setMessage(String(e));}finally{setBusy(false);}
+  }
   async function backup(){
     if(!photo||!sound||!paired)return;
     setBusy(true);setMessage('');
@@ -42,6 +55,7 @@ export default function SoundArchive({onApply}:{onApply:(photoUri:string,qr:QrLa
     {expanded&&<View style={s.content}>
       <Text style={s.heading}>Keep the sound with the photo</Text>
       <Text style={s.body}>Import your own photo and recorded sound. Save the original bytes and a capture-time manifest before creating a new Drive QR. Direct camera sound extraction is not verified.</Text>
+      <Action label="Restore saved Sound Archive ZIP" secondary disabled={busy} onPress={()=>void restore()}/>
       <Action label={photo?'Change photo: '+photo.name:'Select original photo'} disabled={busy} onPress={()=>void pick('photo')}/>
       {photo&&<Image source={{uri:photo.uri}} resizeMode="contain" style={{height:140,borderRadius:18,backgroundColor:'#ddd'}}/>}
       <Action label={sound?'Change sound: '+sound.name:'Select sound file'} disabled={busy} onPress={()=>void pick('sound')}/>
@@ -51,11 +65,11 @@ export default function SoundArchive({onApply}:{onApply:(photoUri:string,qr:QrLa
       <TextInput accessibilityLabel="Capture timezone offset" editable={!busy} value={offset} onChangeText={v=>{setOffset(v);setExif(false);invalidate();}} placeholder="+03:00 or leave unknown" style={s.input}/>
       <Check label="I confirm that this photo and audio are from the same capture, and the capture time is correct." checked={paired} disabled={busy} onChange={v=>{setPaired(v);invalidate();}}/>
       <Action label="Save local backup (ZIP)" disabled={busy||!photo||!sound||!paired||!time.trim()} onPress={()=>void backup()}/>
-      {archive&&<><Text style={s.body}>Capture folder: {archive.folderName}</Text><Text style={s.body}>Original media preserved · SHA-256 manifest · {Math.round(archiveZip(archive).length/1024)} KB</Text>{Platform.OS!=='web'&&<Action label="Export backup to Files or Drive" secondary disabled={busy} onPress={()=>void shareLocalArchive(archive).catch(e=>setMessage(String(e)))}/>}</>}
+      {archive&&<><Text style={s.body}>Capture folder: {archive.folderName}</Text><Text style={s.body}>Original media preserved · SHA-256 manifest · {Math.round(archive.files.reduce((sum,f)=>sum+f.bytes.length,0)/1024)} KB of original media and metadata</Text>{Platform.OS!=='web'&&<Action label="Export backup to Files or Drive" secondary disabled={busy} onPress={()=>void shareLocalArchive(archive).catch(e=>setMessage(String(e)))}/>}</>}
       <Text style={s.heading}>Google Drive</Text>
       <Text style={s.body}>Private by default. Google Drive retention is not guaranteed forever. Keep an independent backup.</Text>
-      {canUseDriveAuth()&&<><Text style={s.label}>Google Web OAuth client ID (optional)</Text><TextInput accessibilityLabel="Google Web OAuth client ID" editable={!busy} autoCapitalize="none" autoCorrect={false} value={clientId} onChangeText={v=>{setClientId(v);setSession(null);}} placeholder="...apps.googleusercontent.com" style={s.input}/>
-      {!prepared?<Action label="Prepare Google sign-in" secondary disabled={busy} onPress={()=>{setBusy(true);void loadGoogleIdentity().then(()=>{setPrepared(true);setMessage('Google sign-in ready.');}).catch(e=>setMessage(String(e))).finally(()=>setBusy(false));}}/>:<Action label={session?'Authorize another session':'Authorize Google Drive'} secondary disabled={busy||!clientId.trim()} onPress={()=>{setBusy(true);void authorizeDrive(clientId).then(v=>{setSession(v);setMessage('Drive access granted for this session only.');}).catch(e=>setMessage(String(e))).finally(()=>setBusy(false));}}/>}
+      {Platform.OS==='web'&&canUseDriveAuth()&&<><Text style={s.label}>Google Web OAuth client ID (optional)</Text><TextInput accessibilityLabel="Google Web OAuth client ID" editable={!busy} autoCapitalize="none" autoCorrect={false} value={clientId} onChangeText={v=>{setClientId(v);setSession(null);}} placeholder="...apps.googleusercontent.com" style={s.input}/>
+      {!prepared?<Action label="Prepare Google sign-in" secondary disabled={busy} onPress={()=>{setBusy(true);void loadGoogleIdentity().then(()=>{setPrepared(true);setMessage('Google sign-in ready.');}).catch(e=>setMessage(String(e))).finally(()=>setBusy(false));}}/>:<Action label={session?'Authorize another session':'Authorize Google Drive'} secondary disabled={busy||!clientId.trim()} onPress={()=>{setBusy(true);void authorizeDrive(clientId).then(v=>{setSession(v);setConfirmed(false);setLink('');setMessage('Drive access granted for this session only.');}).catch(e=>setMessage(String(e))).finally(()=>setBusy(false));}}/>}
       <Check label="Anyone with the QR can access my photo and recorded audio. I explicitly choose link sharing." checked={publicLink} disabled={busy} onChange={v=>{setPublicLink(v);setConfirmed(false);setLink('');}}/>
       <Action label="Upload photo and sound to Drive" disabled={busy||!archive||!saved||!session} onPress={()=>void sync()}/>
       {!!session&&<Action label="Forget session token" secondary disabled={busy} onPress={()=>setSession(null)}/>}</>}

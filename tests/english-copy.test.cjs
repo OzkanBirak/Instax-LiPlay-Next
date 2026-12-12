@@ -115,6 +115,8 @@ test('Sound Archive validates capture dates, preserves original bytes, and decod
   assert.deepEqual(archive.files[0].bytes,photo.bytes);
   const unzipped=require('fflate').unzipSync(a.archiveZip(archive));
   assert.deepEqual(unzipped[archive.folderName+'/sound.wav'],sound.bytes);
+  const restored=a.restoreArchive(a.archiveZip(archive));assert.equal(restored.id,archive.id);assert.deepEqual(restored.files.map(f=>f.sha256),archive.files.map(f=>f.sha256));
+  unzipped[archive.folderName+'/sound.wav']=Uint8Array.from([0]);assert.throws(()=>a.restoreArchive(require('fflate').zipSync(unzipped)));
   const qr=a.buildQr('https://drive.google.com/drive/folders/abc123?resourcekey=0-abc');
   assert.ok(qr.module>=3);const pixels=new Uint8ClampedArray(600*800*4);a.paintQr(pixels,600,800,qr);a.verifyPrintQr(pixels,600,800,qr);
   assert.ok(fs.readFileSync(path.join(root,'src/App.tsx'),'utf8').includes('<SoundArchive onApply='));
