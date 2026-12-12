@@ -9,6 +9,8 @@ const files = [
   'docs/PROTOCOL.md',
   'docs/SNAPSEED_RESEARCH.md',
   'src/App.tsx',
+  'src/Acknowledgements.tsx',
+  'src/credits.ts',
   'src/imageEngine.ts',
   'src/deviceTransport.android.ts',
   'src/deviceTransport.web.ts'
@@ -39,5 +41,30 @@ test('critical screens and actions use English labels', () => {
   ];
   for (const label of labels) {
     assert.ok(source.includes(label), 'Expected English UI label: ' + label);
+  }
+});
+
+
+test('README and in-app acknowledgements stay aligned', () => {
+  const ts = require('typescript');
+  const source = fs.readFileSync(path.join(root, 'src/credits.ts'), 'utf8');
+  const code = ts.transpileModule(source, {compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText;
+  const moduleObject = {exports:{}};
+  new Function('module','exports',code)(moduleObject,moduleObject.exports);
+  const groups = moduleObject.exports.CREDIT_GROUPS;
+  const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
+  const app = fs.readFileSync(path.join(root, 'src/App.tsx'), 'utf8');
+  assert.ok(app.includes('<Acknowledgements/>'));
+  for (const group of groups) {
+    assert.ok(readme.includes('### '+group.title));
+    for (const entry of group.entries) {
+      const expected = entry.url ? '['+entry.name+']('+entry.url+')' : '**'+entry.name+'**';
+      assert.ok(readme.includes(expected), 'Missing credit: '+entry.name);
+    }
+  }
+  const pkg = JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8'));
+  const names = new Set(groups.flatMap(group=>group.entries.map(entry=>entry.name)));
+  for (const name of [...Object.keys(pkg.dependencies),...Object.keys(pkg.devDependencies)]) {
+    assert.ok(names.has(name),'Missing dependency credit: '+name);
   }
 });

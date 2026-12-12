@@ -1,0 +1,345 @@
+/** Shared acknowledgement catalogue. README entries are checked against this file. */
+export type Credit = { name: string; detail: string; url?: string };
+export type CreditGroup = { title: string; entries: Credit[] };
+export const CREDIT_GROUPS: CreditGroup[] = [
+  {
+    "title": "Open-source code and protocol research",
+    "entries": [
+      {
+        "name": "InstaxBLE — Jasper van Loenen (javl)",
+        "detail": "MIT-licensed upstream protocol reference; framing and status decoding adapted into TypeScript. Not a verified LiPlay hardware implementation.",
+        "url": "https://github.com/javl/InstaxBLE"
+      },
+      {
+        "name": "Pinned InstaxBLE revision",
+        "detail": "804dca8cfaba5db48bc5f961aab106006e600303",
+        "url": "https://github.com/javl/InstaxBLE/tree/804dca8cfaba5db48bc5f961aab106006e600303"
+      },
+      {
+        "name": "InstaxBLE MIT license",
+        "detail": "Copyright (c) 2023 Jasper van Loenen. Full original notice retained in this project's THIRD_PARTY_NOTICES.md.",
+        "url": "https://github.com/javl/InstaxBLE/blob/804dca8cfaba5db48bc5f961aab106006e600303/LICENSE.md"
+      },
+      {
+        "name": "InstaxBLE source: InstaxBLE.py",
+        "detail": "Packet framing, checksums, GATT and status parsing reference.",
+        "url": "https://github.com/javl/InstaxBLE/blob/804dca8cfaba5db48bc5f961aab106006e600303/InstaxBLE.py"
+      },
+      {
+        "name": "InstaxBLE source: Types.py",
+        "detail": "Reference opcodes and model settings; not confirmed LiPlay command support.",
+        "url": "https://github.com/javl/InstaxBLE/blob/804dca8cfaba5db48bc5f961aab106006e600303/Types.py"
+      },
+      {
+        "name": "InstaxBLE documentation",
+        "detail": "Upstream compatibility, implementation notes and acknowledgements.",
+        "url": "https://github.com/javl/InstaxBLE/blob/804dca8cfaba5db48bc5f961aab106006e600303/readme.md"
+      },
+      {
+        "name": "InstaxBLE issue #4",
+        "detail": "Bluetooth capture discussion linked by upstream.",
+        "url": "https://github.com/javl/InstaxBLE/issues/4"
+      },
+      {
+        "name": "InstaxBLE issue #18",
+        "detail": "Community model-compatibility discussion referenced in protocol notes.",
+        "url": "https://github.com/javl/InstaxBLE/issues/18"
+      },
+      {
+        "name": "InstaxBLE issue #21",
+        "detail": "Community model-compatibility discussion referenced in protocol notes.",
+        "url": "https://github.com/javl/InstaxBLE/issues/21"
+      },
+      {
+        "name": "instax_api — jpwsutton",
+        "detail": "Earlier Instax research credited by InstaxBLE; indirect reference, not bundled.",
+        "url": "https://github.com/jpwsutton/instax_api"
+      },
+      {
+        "name": "instax_api issue #21",
+        "detail": "Community protocol research cited by InstaxBLE, including contributions from hermanneduard and others.",
+        "url": "https://github.com/jpwsutton/instax_api/issues/21"
+      },
+      {
+        "name": "simplepyble",
+        "detail": "Python BLE dependency used by InstaxBLE; credited indirectly, not installed by this app.",
+        "url": "https://pypi.org/project/simplepyble/"
+      }
+    ]
+  },
+  {
+    "title": "Official Fujifilm resources",
+    "entries": [
+      {
+        "name": "instax mini LiPlay — product website",
+        "detail": "Manufacturer product reference.",
+        "url": "https://instax.com/mini_liplay/en/"
+      },
+      {
+        "name": "Product specifications",
+        "detail": "Official hardware and print specification source, also supplied as a PDF.",
+        "url": "https://www.instax.com/mini_liplay/en/spec/"
+      },
+      {
+        "name": "Official support FAQ",
+        "detail": "Pairing limits, frame features and support reference.",
+        "url": "https://www.instax.com/mini_liplay/en/support/faq/"
+      },
+      {
+        "name": "FPUPDATE.DAT",
+        "detail": "Manufacturer firmware file linked by spca-fun; reference only, not downloaded or flashed by the app.",
+        "url": "https://instax.com/mini_liplay/en/data/FPUPDATE.DAT"
+      }
+    ]
+  },
+  {
+    "title": "Community hardware research",
+    "entries": [
+      {
+        "name": "spca-fun — mheistermann",
+        "detail": "Independent Sunplus SPCA research; reference only.",
+        "url": "https://github.com/mheistermann/spca-fun"
+      },
+      {
+        "name": "spca-fun issue #2",
+        "detail": "Community-reported LiPlay association with Sunplus SPCA; exact SoC remains unknown.",
+        "url": "https://github.com/mheistermann/spca-fun/issues/2"
+      },
+      {
+        "name": "iCatch-V50-Playground — Linouth",
+        "detail": "Related research linked in spca-fun issue #2; indirect reference only.",
+        "url": "https://github.com/Linouth/iCatch-V50-Playground"
+      },
+      {
+        "name": "GoPrawn — iCatch firmware discussion",
+        "detail": "Related community research linked in spca-fun issue #2; not integrated.",
+        "url": "https://www.goprawn.com/forum/sunplus-cams/10333-icatch-sunplus-firmware-hacks"
+      },
+      {
+        "name": "GoPrawn — Sunplus forum",
+        "detail": "Additional community reference linked in spca-fun issue #2.",
+        "url": "https://www.goprawn.com/forum/sunplus-cams"
+      }
+    ]
+  },
+  {
+    "title": "Image processing references",
+    "entries": [
+      {
+        "name": "Google Snapseed — Tune Image",
+        "detail": "Editing concepts used as reference; no proprietary implementation copied.",
+        "url": "https://support.google.com/snapseed/answer/6157802"
+      },
+      {
+        "name": "Google Snapseed — Details / Structure",
+        "detail": "Detail and structure terminology reference.",
+        "url": "https://support.google.com/snapseed/answer/6157856?hl=en"
+      },
+      {
+        "name": "Google Snapseed — Automatic",
+        "detail": "Automatic enhancement reference.",
+        "url": "https://support.google.com/snapseed/answer/3110878?hl=en"
+      },
+      {
+        "name": "Photogpedia — Snapseed Looks overview",
+        "detail": "Reference for classic Look names and appearance; our filters are independent estimates.",
+        "url": "https://photogpedia.com/how-to-use-snapseed-editing-photos-made-easy/"
+      }
+    ]
+  },
+  {
+    "title": "User-supplied research and design materials",
+    "entries": [
+      {
+        "name": "Official instax mini LiPlay Android APK 5.9.0 (70)",
+        "detail": "User-provided binary inspected for Bluetooth-related strings; not redistributed."
+      },
+      {
+        "name": "Snapseed Android APK 2.22.0.633363672",
+        "detail": "User-provided reference for preset inventory; proprietary binaries and LUTs are not redistributed."
+      },
+      {
+        "name": "Snapseed 4.2.5.1041434154 APKM (APKMirror)",
+        "detail": "User-provided archive used for preliminary native library inspection; the base APK could not be fully read. Exact original download URL was not recorded."
+      },
+      {
+        "name": "FUJIFILM product specifications PDF",
+        "detail": "User-provided copy of official product specifications, dated 12 December 2026.",
+        "url": "https://www.instax.com/mini_liplay/en/spec/"
+      },
+      {
+        "name": "Original UI design references",
+        "detail": "User-provided reference images; original creator and source URL were not supplied. Lufga was requested as a design reference, but the font is not bundled."
+      },
+      {
+        "name": "Misty White camera photograph",
+        "detail": "User-provided visual reference. Background integration was prepared separately but this image is not currently bundled in the repository. Original photographer and license not supplied."
+      }
+    ]
+  },
+  {
+    "title": "Project resources",
+    "entries": [
+      {
+        "name": "Instax LiPlay Next repository",
+        "detail": "Project source code and development history.",
+        "url": "https://github.com/OzkanBirak/instax-LiPlay-next"
+      },
+      {
+        "name": "Feedback & bug reports",
+        "detail": "Public issue tracker; reports are submitted by users.",
+        "url": "https://github.com/OzkanBirak/instax-LiPlay-next/issues"
+      },
+      {
+        "name": "Bluetooth protocol research",
+        "detail": "Evidence, known limitations and validation plan.",
+        "url": "https://github.com/OzkanBirak/instax-LiPlay-next/blob/main/docs/PROTOCOL.md"
+      },
+      {
+        "name": "Snapseed research",
+        "detail": "Preset provenance and independent image-engine implementation.",
+        "url": "https://github.com/OzkanBirak/instax-LiPlay-next/blob/main/docs/SNAPSEED_RESEARCH.md"
+      },
+      {
+        "name": "Third-party notices",
+        "detail": "Retained upstream copyright and MIT license.",
+        "url": "https://github.com/OzkanBirak/instax-LiPlay-next/blob/main/THIRD_PARTY_NOTICES.md"
+      }
+    ]
+  },
+  {
+    "title": "Runtime dependencies",
+    "entries": [
+      {
+        "name": "@expo/vector-icons",
+        "detail": "^14.1.0 — npm package; see upstream package metadata and license.",
+        "url": "https://www.npmjs.com/package/@expo/vector-icons"
+      },
+      {
+        "name": "@react-native-async-storage/async-storage",
+        "detail": "2.2.0 — npm package; see upstream package metadata and license.",
+        "url": "https://www.npmjs.com/package/@react-native-async-storage/async-storage"
+      },
+      {
+        "name": "expo",
+        "detail": "~54.0.0 — npm package; see upstream package metadata and license.",
+        "url": "https://www.npmjs.com/package/expo"
+      },
+      {
+        "name": "expo-document-picker",
+        "detail": "~14.0.0 — npm package; see upstream package metadata and license.",
+        "url": "https://www.npmjs.com/package/expo-document-picker"
+      },
+      {
+        "name": "expo-image-picker",
+        "detail": "~17.0.0 — npm package; see upstream package metadata and license.",
+        "url": "https://www.npmjs.com/package/expo-image-picker"
+      },
+      {
+        "name": "expo-sharing",
+        "detail": "~14.0.0 — npm package; see upstream package metadata and license.",
+        "url": "https://www.npmjs.com/package/expo-sharing"
+      },
+      {
+        "name": "expo-status-bar",
+        "detail": "~3.0.0 — npm package; see upstream package metadata and license.",
+        "url": "https://www.npmjs.com/package/expo-status-bar"
+      },
+      {
+        "name": "react",
+        "detail": "19.1.0 — npm package; see upstream package metadata and license.",
+        "url": "https://www.npmjs.com/package/react"
+      },
+      {
+        "name": "react-dom",
+        "detail": "19.1.0 — npm package; see upstream package metadata and license.",
+        "url": "https://www.npmjs.com/package/react-dom"
+      },
+      {
+        "name": "react-native",
+        "detail": "0.81.5 — npm package; see upstream package metadata and license.",
+        "url": "https://www.npmjs.com/package/react-native"
+      },
+      {
+        "name": "react-native-bluetooth-classic",
+        "detail": "^1.60.0-rc.30 — npm package; see upstream package metadata and license.",
+        "url": "https://www.npmjs.com/package/react-native-bluetooth-classic"
+      },
+      {
+        "name": "react-native-view-shot",
+        "detail": "4.0.3 — npm package; see upstream package metadata and license.",
+        "url": "https://www.npmjs.com/package/react-native-view-shot"
+      },
+      {
+        "name": "react-native-web",
+        "detail": "^0.21.0 — npm package; see upstream package metadata and license.",
+        "url": "https://www.npmjs.com/package/react-native-web"
+      },
+      {
+        "name": "expo-image-manipulator",
+        "detail": "~14.0.8 — npm package; see upstream package metadata and license.",
+        "url": "https://www.npmjs.com/package/expo-image-manipulator"
+      },
+      {
+        "name": "expo-file-system",
+        "detail": "~19.0.23 — npm package; see upstream package metadata and license.",
+        "url": "https://www.npmjs.com/package/expo-file-system"
+      },
+      {
+        "name": "upng-js",
+        "detail": "^2.1.0 — npm package; see upstream package metadata and license.",
+        "url": "https://www.npmjs.com/package/upng-js"
+      }
+    ]
+  },
+  {
+    "title": "Development and testing dependencies",
+    "entries": [
+      {
+        "name": "@types/react",
+        "detail": "~19.1.10 — npm package; see upstream package metadata and license.",
+        "url": "https://www.npmjs.com/package/@types/react"
+      },
+      {
+        "name": "concurrently",
+        "detail": "^9.0.0 — npm package; see upstream package metadata and license.",
+        "url": "https://www.npmjs.com/package/concurrently"
+      },
+      {
+        "name": "electron",
+        "detail": "^36.0.0 — npm package; see upstream package metadata and license.",
+        "url": "https://www.npmjs.com/package/electron"
+      },
+      {
+        "name": "typescript",
+        "detail": "~5.9.2 — npm package; see upstream package metadata and license.",
+        "url": "https://www.npmjs.com/package/typescript"
+      },
+      {
+        "name": "wait-on",
+        "detail": "^8.0.0 — npm package; see upstream package metadata and license.",
+        "url": "https://www.npmjs.com/package/wait-on"
+      },
+      {
+        "name": "@types/upng-js",
+        "detail": "^2.1.5 — npm package; see upstream package metadata and license.",
+        "url": "https://www.npmjs.com/package/@types/upng-js"
+      }
+    ]
+  },
+  {
+    "title": "Build infrastructure",
+    "entries": [
+      {
+        "name": "Node.js",
+        "detail": "Runtime used by the development and CI tools.",
+        "url": "https://nodejs.org/"
+      },
+      {
+        "name": "GitHub Actions — setup-node",
+        "detail": "CI action used to configure Node.js.",
+        "url": "https://github.com/actions/setup-node"
+      }
+    ]
+  }
+];
