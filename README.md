@@ -1,8 +1,12 @@
 # Instax LiPlay Next
 
-React Native + Expo uygulaması: Android'de yerel, Windows ve Linux'ta React Native Web tabanlı masaüstü arayüzü.
+An independent React Native + Expo app for Android, with React Native Web and Electron desktop interfaces for Windows and Linux.
 
-## Çalıştırma
+> **Prototype status:** Android includes Bluetooth pairing and RFCOMM connection scaffolding, but the LiPlay printing and physical-shortcut protocols have not been verified. Hardware printing is intentionally disabled.
+
+## Installation and development
+
+Use Node.js 22 and npm. Android development requires an Android toolchain and a custom development build containing the native Bluetooth Classic module; **Expo Go does not provide that third-party module.**
 
 ```bash
 npm install
@@ -11,42 +15,54 @@ npm run web
 npm run desktop
 ```
 
-`npm run desktop` Expo web geliştirme sunucusunu açar ve Electron penceresinde gösterir. Masaüstünde gerçek Bluetooth Classic iletişimi henüz uygulanmadı.
+The desktop command starts the Expo web server and opens an Electron window. A native Windows/Linux RFCOMM bridge is not implemented.
 
-## Akıllı filtre stüdyosu
+## Smart Print Engine
 
-Snapseed 2.22'nin 11 klasik Look adından esinlenen **bağımsız deneysel** bir filtre motoru eklendi. Editörde Portrait ve Instax Rich Mode (Accentuate referanslı) akıllı öneriler altında, diğer dokuz görünüm ise **Diğer filtreler** bölümünde bulunuyor. Web/Electron'da Canvas ile, Android'de Expo ImageManipulator + FileSystem + UPNG tabanlı aynı TypeScript filtre motoruyla histogram analizi, yoğunluk %0–100, orijinal önizleme, geri alma ve PNG dışa aktarma kodlanmıştır. Portrait + Rich birlikteliğinde ton ve detay bozulması uyarısı gösterilir.
+An **independent experimental** filter engine uses the names of eleven classic Snapseed 2.22 Looks as references.
 
-**Sınırlar:** Snapseed'in özgün sayısal preset parametreleri henüz filtre isimlerine güvenle eşleştirilmedi; filtre denklemleri orijinal Google/Nik kodu değil temiz-oda tahminidir. Android bitmap hattı kaynak koda eklendi ancak Android cihazda çalışması, performansı ve codec/EXIF uyumluluğu henüz doğrulanmadı; fiziksel Instax renk doğrulaması da yapılmadı. Teknik bulgular: [docs/SNAPSEED_RESEARCH.md](docs/SNAPSEED_RESEARCH.md).
+- **Portrait:** brightness-based recommendation to help balance excessively bright skies and backgrounds.
+- **Instax Rich Mode:** an Accentuate-inspired experimental look intended to produce more vivid, natural-looking colors in balanced photos.
+- **Other Filters:** Smooth, Pop, Faded Glow, Morning, Bright, Fine Art, Push, Structure, and Silhouette.
+- **Editing:** 0–100% intensity, original-image comparison, undo/reset, adaptive recommendations, and a warning when Portrait and Rich are combined.
+- **Rendering:** shared TypeScript processing engine, Canvas on web/Electron, and Expo ImageManipulator, FileSystem, and UPNG on Android.
+
+**Important:** The original Snapseed preset UUIDs and numeric fields have not been reliably mapped to particular Look names. Our algorithms are independently estimated, **not verified reproductions of proprietary Snapseed code**. The Android image pipeline still needs physical-device testing, including performance, EXIF orientation, codec compatibility, and sharing. Actual Instax film color calibration is also pending.
+
+See [Snapseed research](docs/SNAPSEED_RESEARCH.md) for evidence and open questions.
+
+## Current features
+
+- Rounded light/dark interface with neon-yellow accents.
+- 600 × 800 pixel print-composition canvas.
+- Photo selection from the gallery or system Files picker, including compatible PNG/WebP stickers.
+- Frame editing with captions, borders, colors, and sticker placement/size.
+- Multiple locally saved camera profiles; Android paired-device discovery and user-initiated RFCOMM connections.
+- Three locally saved frame/filter shortcut assignments.
+- Web PNG export and Android PNG system sharing.
+- **No unverified print or shortcut-upload commands are sent to the camera.**
+
+## Bluetooth protocol research
+
+Static inspection of the original `com.fujifilm.instaxminiLiPlay` 5.9.0 (70) APK revealed `com/fujifilm/bluetooth/BtcConnectionService`, `BluetoothSocket`, `createRfcommSocketToServiceRecord`, `createInsecureRfcommSocketToServiceRecord`, and standard SPP UUID `00001101-0000-1000-8000-00805F9B34FB`. Three DEX files also referenced `InstaxBo19Service` and three custom-frame usage counters. These findings suggest RFCOMM use; **they do not establish the camera command format**.
+
+The [official Fujifilm Mini LiPlay FAQ](https://www.instax.com/mini_liplay/en/support/faq/) states that only **one phone** can connect to a camera at a time. Saving multiple camera profiles does not allow simultaneous multi-phone connections.
+
+600 × 800 is the editing canvas size, **not a verified Bluetooth print payload**. See [Protocol research](docs/PROTOCOL.md).
+
+## Stickers and privacy
+
+The app imports user-selected, shared, or exported PNG/JPG/WebP files. It does **not** access private Samsung, WhatsApp, or Telegram sticker databases. Direct Android `ACTION_SEND` support requires an additional native intent integration. Do not publish HCI logs containing private photographs or pairing information.
+
+## Quality checks
 
 ```bash
-npm run test:engine
 npm run typecheck
+npm run test:engine
 ```
 
-## İlk sürümün kapsamı
+Passing these tests does not establish real-camera compatibility or physical-film accuracy.
 
-- Görsellerdeki siyah/beyaz, neon sarısı, yuvarlatılmış özel tasarım sistemi
-- 600 × 800 piksel hedefli baskı kompozisyonu
-- Galeri ve Android sistem Dosyalar seçicisi (uyumlu sticker dosyaları dahil)
-- Metin, renklendirme, çerçeve şekli, çıkartma boyutu ve konumu içeren editör
-- Çoklu kayıtlı kamera profili, Android'de eşleştirilmiş Bluetooth cihazlarının listelenmesi, kullanıcı eylemiyle RFCOMM bağlantısı
-- Üç kısayol için uygulama içi çerçeve/filtre eşlemeleri
-- Web'de PNG dışa aktarma, Android'de görüntü paylaşımı
-- Bilinmeyen kamera baskı ve kısayol paketleri **bilerek gönderilmez**
+## Disclaimer
 
-## İnceleme sonuçları
-
-Yüklenen orijinal `com.fujifilm.instaxminiLiPlay` 5.9.0 (70) APK'sında `com/fujifilm/bluetooth/BtcConnectionService`, `BluetoothSocket`, `createRfcommSocketToServiceRecord`, `createInsecureRfcommSocketToServiceRecord` ve standart SPP UUID `00001101-0000-1000-8000-00805F9B34FB` bulundu. Üç DEX dosyası, ayrıca `InstaxBo19Service` ve üç özel çerçeve baskı sayacı içeriyor. Bu bulgular RFCOMM kullanımını destekliyor ancak seri protokolün komutlarını doğrulamıyor.
-
-Fujifilm resmi FAQ: aynı kameraya eşzamanlı **bir** telefon bağlanabilir; başka telefon için önce eşleştirmenin silinmesi istenir. https://www.instax.com/mini_liplay/en/support/faq/
-
-600 × 800, burada düzenleme tuvalinin ölçüsüdür. Kamera protokolünün beklediği son baskı formatının bundan ibaret olduğu doğrulanmadı.
-
-Detaylı durum ve araştırma adımları: [docs/PROTOCOL.md](docs/PROTOCOL.md).
-
-## Sticker desteği hakkında
-
-Samsung, WhatsApp ve Telegram stickerlarının özel saklama alanlarına erişim iddia edilmez. Kullanıcının paylaştığı/dışa aktardığı PNG ve WebP dosyaları Android Documents seçicisinden alınabilir. Uygulamalardan doğrudan `ACTION_SEND` alma için ek native intent entegrasyonu gereklidir.
-
-Bu proje Fujifilm ile bağlantılı veya onun tarafından onaylanmış değildir.
+This project is not affiliated with or endorsed by Fujifilm, Snapseed, or Google.
