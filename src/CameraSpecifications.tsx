@@ -1,0 +1,226 @@
+import React, { useState } from 'react';
+import { Text, TouchableOpacity, View, StyleSheet } from 'react-native';
+
+// Reference only: never used as transport parameters or rendering configuration.
+// Source: Fujifilm product specifications, supplied PDF, pages 1–5.
+const groups: [string, [string, string][]][] = [
+  [
+    "Camera Function",
+    [
+      [
+        "Image sensor",
+        "1/5-type CMOS, primary color filter"
+      ],
+      [
+        "Recorded pixels",
+        "2560 × 1920"
+      ],
+      [
+        "Storage",
+        "Internal memory; microSD/microSDHC"
+      ],
+      [
+        "Capacity",
+        "Approx. 45 internal; 850 images per 1 GB on card"
+      ],
+      [
+        "Recording",
+        "JPEG (DCF compliant, Exif 2.3)"
+      ],
+      [
+        "Focal length",
+        "28 mm (35 mm equivalent)"
+      ],
+      [
+        "Aperture",
+        "F2.0"
+      ],
+      [
+        "Autofocus",
+        "Single AF with AF illuminator"
+      ],
+      [
+        "Shooting distance",
+        "10 cm to infinity"
+      ],
+      [
+        "Shutter",
+        "1/4–1/8000 s, automatic"
+      ],
+      [
+        "Sensitivity",
+        "ISO 100–1600, automatic"
+      ],
+      [
+        "Exposure control",
+        "Program AE"
+      ],
+      [
+        "Exposure compensation",
+        "−2.0 to +2.0 EV, 1/3 EV steps"
+      ],
+      [
+        "Metering",
+        "TTL 256-split, multi metering"
+      ],
+      [
+        "White balance",
+        "Auto"
+      ],
+      [
+        "Flash",
+        "Auto / forced / suppressed; approx. 50 cm–1.5 m"
+      ],
+      [
+        "Self-timer",
+        "Approx. 2 or 10 seconds"
+      ],
+      [
+        "Effects",
+        "Filters and frames; three shortcut frames"
+      ],
+      [
+        "Sound recording",
+        "During shooting or single-image playback; overwrite supported"
+      ]
+    ]
+  ],
+  [
+    "Print Function",
+    [
+      [
+        "Film",
+        "FUJIFILM instax mini instant film (sold separately)"
+      ],
+      [
+        "Pack capacity",
+        "10 films"
+      ],
+      [
+        "Film size",
+        "86 × 54 mm"
+      ],
+      [
+        "Image area",
+        "62 × 46 mm"
+      ],
+      [
+        "Print pixel count",
+        "800 × 600 dots"
+      ],
+      [
+        "Resolution",
+        "12.5 dots/mm (318 dpi, 80 μm dot pitch)"
+      ],
+      [
+        "Gradation",
+        "RGB, 256 levels"
+      ],
+      [
+        "Printable format",
+        "JPEG images taken with the camera"
+      ],
+      [
+        "Output time",
+        "Approx. 12 seconds"
+      ],
+      [
+        "Print sources",
+        "Internal memory and memory card"
+      ],
+      [
+        "Reprint",
+        "Print history, up to 50 images"
+      ]
+    ]
+  ],
+  [
+    "Other",
+    [
+      [
+        "Official app functions",
+        "Sound playback from prints, smartphone printing, remote shooting, frame selection"
+      ],
+      [
+        "Official app OS",
+        "iOS / Android; compatibility varies by device"
+      ],
+      [
+        "LCD",
+        "2.7-inch TFT color LCD, approx. 230,000 dots"
+      ],
+      [
+        "Micro USB Micro-B (charging only)",
+        "Elegant Black, Blush Gold, Stone White, Dark Gray, limited edition Beige Gold"
+      ],
+      [
+        "USB Type-C (charging only)",
+        "Matcha Green, Deep Bronze, Misty White"
+      ],
+      [
+        "Power",
+        "Internal non-removable lithium-ion battery"
+      ],
+      [
+        "Charging",
+        "Built-in battery; approx. 2–3 hours, temperature dependent"
+      ],
+      [
+        "Prints per charge",
+        "Approx. 100, depending on usage"
+      ],
+      [
+        "Dimensions",
+        "82.5 × 122.9 × 36.7 mm, excluding projections"
+      ],
+      [
+        "Weight",
+        "Approx. 255 g"
+      ],
+      [
+        "Operating temperature",
+        "+5°C to +40°C"
+      ],
+      [
+        "Humidity",
+        "20–80%, no condensation"
+      ],
+      [
+        "Declarations of conformity",
+        "FCC: HM1, FI043; EU: HM1, FI043; UK: FI043"
+      ],
+      [
+        "Manufacturer-listed licenses",
+        "QR-Code-generator; LZ4"
+      ]
+    ]
+  ]
+];
+export default function CameraSpecifications() {
+  const [expanded, setExpanded] = useState(false);
+  return <View style={styles.container}>
+    <Text style={styles.about}>ABOUT</Text>
+    <TouchableOpacity accessibilityRole="button" accessibilityState={{expanded}} onPress={()=>setExpanded(v=>!v)} style={styles.toggle}>
+      <Text style={styles.label}>Camera Specifications</Text><Text style={styles.label}>{expanded?'−':'+'}</Text>
+    </TouchableOpacity>
+    {expanded && <View>
+      <Text style={styles.note}>FUJIFILM instax mini LiPlay — manufacturer reference only. Official app features are not claims of support in this app.</Text>
+      {groups.map(([title,rows])=><View key={title}>
+        <Text style={styles.heading}>{title}</Text>
+        {rows.map(([label,value])=><View key={label} style={styles.row}><Text style={styles.key}>{label}</Text><Text style={styles.value}>{value}</Text></View>)}
+      </View>)}
+      <Text style={styles.note}>Source: https://www.instax.com/mini_liplay/en/spec/ (supplied PDF, 12 December 2026). Specifications may change. Print dot count does not establish the Bluetooth payload format.</Text>
+    </View>}
+  </View>;
+}
+const styles=StyleSheet.create({
+  container:{marginTop:28,marginBottom:16},
+  about:{fontSize:11,color:'#666',letterSpacing:1,marginBottom:8},
+  toggle:{flexDirection:'row',justifyContent:'space-between',paddingVertical:12,borderBottomWidth:StyleSheet.hairlineWidth,borderColor:'#aaa'},
+  label:{fontSize:14,color:'#444'},
+  heading:{fontSize:15,fontWeight:'700',marginTop:18,marginBottom:8,color:'#212121'},
+  row:{flexDirection:'row',gap:12,paddingVertical:8,borderBottomWidth:StyleSheet.hairlineWidth,borderColor:'#ccc'},
+  key:{flex:1,fontSize:12,color:'#555'},
+  value:{flex:1.4,fontSize:12,color:'#212121'},
+  note:{fontSize:11,color:'#555',marginTop:12,lineHeight:17}
+});

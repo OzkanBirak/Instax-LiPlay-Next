@@ -11,6 +11,7 @@ import { connectDevice, disconnectDevice, discoverPaired } from './deviceTranspo
 
 import { analyzePixels, recommendLook, renderLooks, OTHER_LOOKS, LOOKS, type Analysis, type LookId, type LookApplication } from './imageEngine';
 import { processImageNative } from './imageRender';
+import CameraSpecifications from './CameraSpecifications';
 
 type Screen = 'home' | 'connect' | 'devices' | 'editor' | 'frames' | 'shortcuts' | 'settings';
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
@@ -397,6 +398,7 @@ export default function App() {
         <Pill onPress={()=>selectNav('devices')} icon="bluetooth-outline">Device Management</Pill>
         <View style={{marginTop:12}}><Pill onPress={()=>selectNav('frames')} icon="layers-outline">Frame Studio</Pill></View>
         <Text style={styles.notice}>Camera firmware is not modified. Unverified print commands are never sent.</Text>
+        <CameraSpecifications/>
       </ScrollView>}
       {screen!=='connect'&&screen!=='editor'&&Navigation}
       {Boolean(message)&&<TouchableOpacity onPress={()=>setMessage('')} style={[styles.message,screen==='editor'&&{backgroundColor:'#4B4B4B'}]}><Ionicons name="information-circle-outline" color={C.neon} size={21}/><Text style={{fontSize:12,color:C.white,flex:1}}>{message}</Text><Ionicons name="close" color={C.white} size={16}/></TouchableOpacity>}
