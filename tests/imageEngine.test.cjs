@@ -20,7 +20,7 @@ test('11 distinct documented Looks, 9 in other filters',()=>{
 });
 test('all looks preserve alpha, size, and source image',()=>{
  const src=image();const before=Array.from(src);
- for(const look of LOOKS){const out=renderLooks(src,10,10,[{id:look.id,strength:1}]);assert.equal(out.length,src.length);for(let i=3;i<src.length;i+=4)assert.equal(out[i],src[i+3]);}
+ for(const look of LOOKS){const out=renderLooks(src,10,10,[{id:look.id,strength:1}]);assert.equal(out.length,src.length);for(let i=3;i<src.length;i+=4)assert.equal(out[i],src[i]);}
  assert.deepEqual(Array.from(src),before);
 });
 test('zero-strength is exactly original; full-strength changes color',()=>{
