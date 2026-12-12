@@ -68,7 +68,7 @@ The [official Fujifilm Mini LiPlay FAQ](https://www.instax.com/mini_liplay/en/su
 
 ## Stickers and privacy
 
-Open Sticker Library from the Print Editor smile icon, Frame Studio, or Settings. Import static PNG/WebP/JPEG from Telegram Desktop exports, WhatsApp's user-accessible media folder, Samsung Gallery Image Clipper, or the system picker. Android single/multiple image sharing is supported through a rebuilt native app (expo-share-intent 5.x); review and explicitly approve incoming images. The library stores 512 x 512 transparent PNG copies locally, deduplicates by SHA-256, groups by source, and preserves asset references in saved frames. Reuse an asset as independent print layers. Animated WebP/APNG, Telegram TGS/WebM and GIF require a still PNG export first. No private messaging or keyboard databases, accounts, or cloud uploads are used. See [Sticker integration guide](docs/STICKERS.md) for platform paths, limitations and testing. Do not publish HCI logs containing private photographs or pairing information.
+Open Sticker Library from the Print Editor smile icon, Frame Studio, or Settings. Import static PNG/WebP/JPEG from Telegram Desktop exports, WhatsApp's user-accessible media folder, Samsung Gallery Image Clipper, or the system picker. Android single/multiple image sharing is supported through a rebuilt native app (expo-share-intent 5.x); review and explicitly approve incoming images. The library stores 512 x 512 transparent PNG copies locally, deduplicates by SHA-256, groups by source, and preserves asset references in saved frames. Reuse an asset as independent print layers. Android native builds also offer Import from Samsung Keyboard, using the system Commit Content API. GIF and animated WebP received through that field can be sampled into up to eight still-frame choices. File and share-menu import still requires a static image; APNG, TGS and WebM need external conversion. Galaxy Store pack compatibility is not yet hardware-verified. No private messaging or keyboard databases, accounts, or cloud uploads are used. See [Sticker integration guide](docs/STICKERS.md) for platform paths, limitations and testing. Do not publish HCI logs containing private photographs or pairing information.
 
 ## Quality checks
 
@@ -226,3 +226,14 @@ Thank you to the open-source maintainers, researchers and authors listed below. 
 - [Expo Share Intent 5.0.0 reference](https://github.com/achorein/expo-share-intent/tree/v5.0.0) - SDK 54 compatibility and hook source reference.
 - [Expo DocumentPicker](https://docs.expo.dev/versions/latest/sdk/document-picker/) - User-selected files.
 - [Expo ImageManipulator](https://docs.expo.dev/versions/latest/sdk/imagemanipulator/) - Local static image normalization.
+
+### Keyboard sticker research
+
+- [Samsung Sticker Center](https://galaxystore.samsung.com/detail/com.samsung.android.stickercenter) - Galaxy Store sticker package manager; no private provider enumeration is used.
+- [Android image keyboard support](https://developer.android.com/develop/ui/views/touch-and-input/image-keyboard) - Commit Content API, MIME negotiation and temporary URI grants.
+- [AndroidX InputConnectionCompat](https://developer.android.com/reference/androidx/core/view/inputmethod/InputConnectionCompat) - Compatibility wrapper for keyboard image delivery.
+- [Android Receive Rich Content](https://developer.android.com/develop/ui/views/receive-rich-content) - Modern Android rich content background and interoperability reference.
+- [Expo local native modules](https://docs.expo.dev/workflow/customizing/) - Local Android Expo module autolinking and custom development builds.
+- [Expo Modules API](https://docs.expo.dev/modules/module-api/) - Native view event and property declarations.
+- [Android Movie API](https://developer.android.com/reference/android/graphics/Movie) - Deprecated but available GIF time sampling; device support must be tested.
+- [WebP RIFF container specification](https://developers.google.com/speed/webp/docs/riff_container) - ANMF frame bounds, alpha blending and disposal semantics.

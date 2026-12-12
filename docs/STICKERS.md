@@ -9,6 +9,16 @@ Instax LiPlay Next uses authorized static image files, not the private databases
 - Samsung: open Gallery, long-press an object in a supported image, then use Image Clipper's Save as image or Share when available. Import the saved image via Files or Gallery. Samsung Keyboard-only and private Gallery sticker collections do not have a documented public enumeration interface for this app. A flattened JPEG will keep its background; PNG/WebP alpha is preserved.
 - Android share sheet: expo-share-intent 5.x is compatible with SDK 54. The app registers single and multiple image SEND intents (including WebP MIME variants via image/*). The user must explicitly approve the shared image import or discard it. Only local file/content URIs are accepted. It works only when the sending app actually provides an image file. A URL, text, private URI that cannot be read, or keyboard-only sticker is not sufficient. Rebuild the native app: npm install; npx expo prebuild --platform android; npx expo run:android. Expo Go cannot load this native integration. iOS share extension is disabled. Windows/Linux use Files/Gallery browser picker, not Android intents.
 
+## Samsung Keyboard and Galaxy Store sticker packs
+
+In an Android native build, open Sticker Library > Import from Samsung Keyboard, tap the dedicated input field, open the active keyboard's sticker panel, and select one installed sticker. Samsung Keyboard is expected to deliver supported images through Android Commit Content (API 25+; AndroidX compatibility wrapper). The receiver does not read Sticker Center's database, enumerate installed packs, access a private content provider without an explicit grant, or install a keyboard. Other keyboards that support image commit can use this field too. Source labels are user-selected. Galaxy Store packs that send only text, links, unsupported formats or proprietary content may not work; use the existing file/share workflow if available.
+
+The local Expo module requests temporary URI access only when the keyboard grants it and copies at most 8 MiB into app-private cache on a worker thread, then releases permission. Only content:// images committed to the focused receiver are accepted. The user reviews the result and explicitly saves a selected still; closing or cancelling discards temporary files. Existing normalized PNG persistence, duplicate checking, frame preset references and print export are reused. No cloud transfer or account credentials are involved.
+
+A bounded GIF decoder samples up to eight times using Android Movie (deprecated API, device compatibility pending). Animated WebP is parsed using the RIFF ANMF structure and decoded frame by frame, compositing on the declared background with blend/disposal flags. It presents up to eight representative frame indices, with timestamps, and saves only the chosen PNG. Limits: 8 MiB input, 1024 x 1024 animation canvas, 120 frames, 15 seconds; stills use existing 4096-pixel/16-megapixel checks. No playback or exact color-managed linear blending is claimed. APNG, TGS, WebM, and other formats are not converted. The frame picker is currently limited to the native keyboard receive route.
+
+Rebuild Android using npm install, npx expo prebuild --platform android, then npx expo run:android. Expo Go cannot load the module; web/Electron and iOS retain file import. Test with Samsung 3D Emojis, Sloth, Watercolor Heart, Alphabet Neon, and 2.5D Animated Emoji on a real Galaxy device. Also test cancellation, inaccessible URI, huge or malformed image, GIF/WebP alpha and disposal, repeat imports and final 600 x 800 export. Native compilation and hardware behavior are separate checks; do not infer support for every pack.
+
 ## Storage and rendering
 
 The library accepts up to 12 files per selection and 120 saved assets. Each input is limited to 8 MB, 4096 pixels per dimension and 16 megapixels. File signatures and dimensions are checked before decoding. APNG and animated WebP are rejected; TGS, WebM, GIF and unsupported types require conversion. Native and browser decoders normalize accepted stills to a transparent 512 x 512 PNG, centered without stretching. Original JPEG opacity is retained. SHA-256 of original bytes deduplicates identical source files, including across source labels. No network media downloads or messaging access tokens are used.
@@ -36,3 +46,14 @@ Offline unit tests cover signature checks, animation rejection, oversized dimens
 - [Expo Share Intent 5.0.0 reference](https://github.com/achorein/expo-share-intent/tree/v5.0.0)
 - [Expo document picker](https://docs.expo.dev/versions/latest/sdk/document-picker/)
 - [Expo image manipulator](https://docs.expo.dev/versions/latest/sdk/imagemanipulator/)
+
+## Keyboard references
+
+- [Samsung Sticker Center](https://galaxystore.samsung.com/detail/com.samsung.android.stickercenter)
+- [Android image keyboard support](https://developer.android.com/develop/ui/views/touch-and-input/image-keyboard)
+- [AndroidX InputConnectionCompat](https://developer.android.com/reference/androidx/core/view/inputmethod/InputConnectionCompat)
+- [Android Receive Rich Content](https://developer.android.com/develop/ui/views/receive-rich-content)
+- [Expo local native modules](https://docs.expo.dev/workflow/customizing/)
+- [Expo Modules API](https://docs.expo.dev/modules/module-api/)
+- [Android Movie API](https://developer.android.com/reference/android/graphics/Movie)
+- [WebP RIFF container specification](https://developers.google.com/speed/webp/docs/riff_container)

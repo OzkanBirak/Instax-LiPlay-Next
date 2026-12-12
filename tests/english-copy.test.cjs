@@ -136,3 +136,14 @@ test('Sticker import validates static image headers, dimensions, hashes and pers
   assert.throws(()=>a.readLibraryIndex(JSON.stringify([{...item,uri:'https://example.test/a.png'}])));
   const app=fs.readFileSync(path.join(root,'src/App.tsx'),'utf8');assert.ok(app.includes('<StickerLibrary'));assert.ok(app.includes('assetId:item.id'));const config=JSON.parse(fs.readFileSync(path.join(root,'app.json'),'utf8'));assert.ok(config.expo.plugins.some(p=>Array.isArray(p)&&p[0]==='expo-share-intent'&&p[1].androidMultiIntentFilters.includes('image/*')));
 });
+
+
+test('Keyboard sticker receiver is registered and uses bounded user-reviewed imports',()=>{
+  const dir=path.join(root,'modules/keyboard-sticker-receiver');
+  const config=JSON.parse(fs.readFileSync(path.join(dir,'expo-module.config.json'),'utf8'));
+  assert.deepEqual(config.platforms,['android']);assert.ok(config.android.modules.includes('dev.instax.keyboard.KeyboardStickerModule'));
+  const native=fs.readFileSync(path.join(dir,'android/src/main/java/dev/instax/keyboard/KeyboardStickerView.kt'),'utf8');
+  assert.ok(native.includes('EditorInfoCompat.setContentMimeTypes'));assert.ok(native.includes('InputConnectionCompat.createWrapper'));assert.ok(native.includes('info.requestPermission()'));assert.ok(native.includes('info.releasePermission()'));assert.ok(native.includes('MAX_BYTES'));
+  const ui=fs.readFileSync(path.join(root,'src/StickerLibrary.tsx'),'utf8');assert.ok(ui.includes('Import from Samsung Keyboard'));assert.ok(ui.includes('Save selected sticker'));assert.ok(ui.includes('importFiles([keyboardFrames[frameIndex]],source)'));
+  const frames=fs.readFileSync(path.join(dir,'android/src/main/java/dev/instax/keyboard/StickerFrames.kt'),'utf8');assert.ok(frames.includes('MAX_SAMPLES = 8'));assert.ok(frames.includes('MAX_FRAMES = 120'));
+});

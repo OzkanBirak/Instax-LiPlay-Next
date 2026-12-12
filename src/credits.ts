@@ -546,5 +546,50 @@ export const CREDIT_GROUPS: CreditGroup[] = [
         "detail": "Local static image normalization."
       }
     ]
+  },
+  {
+    "title": "Keyboard sticker research",
+    "entries": [
+      {
+        "name": "Samsung Sticker Center",
+        "url": "https://galaxystore.samsung.com/detail/com.samsung.android.stickercenter",
+        "detail": "Galaxy Store sticker package manager; no private provider enumeration is used."
+      },
+      {
+        "name": "Android image keyboard support",
+        "url": "https://developer.android.com/develop/ui/views/touch-and-input/image-keyboard",
+        "detail": "Commit Content API, MIME negotiation and temporary URI grants."
+      },
+      {
+        "name": "AndroidX InputConnectionCompat",
+        "url": "https://developer.android.com/reference/androidx/core/view/inputmethod/InputConnectionCompat",
+        "detail": "Compatibility wrapper for keyboard image delivery."
+      },
+      {
+        "name": "Android Receive Rich Content",
+        "url": "https://developer.android.com/develop/ui/views/receive-rich-content",
+        "detail": "Modern Android rich content background and interoperability reference."
+      },
+      {
+        "name": "Expo local native modules",
+        "url": "https://docs.expo.dev/workflow/customizing/",
+        "detail": "Local Android Expo module autolinking and custom development builds."
+      },
+      {
+        "name": "Expo Modules API",
+        "url": "https://docs.expo.dev/modules/module-api/",
+        "detail": "Native view event and property declarations."
+      },
+      {
+        "name": "Android Movie API",
+        "url": "https://developer.android.com/reference/android/graphics/Movie",
+        "detail": "Deprecated but available GIF time sampling; device support must be tested."
+      },
+      {
+        "name": "WebP RIFF container specification",
+        "url": "https://developers.google.com/speed/webp/docs/riff_container",
+        "detail": "ANMF frame bounds, alpha blending and disposal semantics."
+      }
+    ]
   }
 ];
