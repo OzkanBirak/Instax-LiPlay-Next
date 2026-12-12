@@ -204,7 +204,7 @@ export default function CameraSpecifications() {
       <Text style={styles.label}>Camera Specifications</Text><Text style={styles.label}>{expanded?'−':'+'}</Text>
     </TouchableOpacity>
     {expanded && <View>
-      <Text style={styles.note}>FUJIFILM instax mini LiPlay — manufacturer reference only. Official app features are not claims of support in this app.</Text>
+      <Text style={styles.note}>FUJIFILM instax mini LiPlay - manufacturer reference only. Official app features are not claims of support in this app.</Text>
       {groups.map(([title,rows])=><View key={title}>
         <Text style={styles.heading}>{title}</Text>
         {rows.map(([label,value])=><View key={label} style={styles.row}><Text style={styles.key}>{label}</Text><Text style={styles.value}>{value}</Text></View>)}
@@ -235,7 +235,7 @@ export default function CameraSpecifications() {
         ['Partial object sending','No'],
         ['Prefer object property list','No'],
         ['Write resume disabled','Yes'],
-        ['Implementation status','Proposed — not LiPlay hardware validated']
+        ['Implementation status','Proposed - not LiPlay hardware validated']
       ] as [string,string][]).map(([name,value])=><View key={name} style={styles.row}><Text style={styles.key}>{name}</Text><Text style={styles.value}>{value}</Text></View>)}
       <Text style={styles.note}>USB charging-port variants do not, by themselves, demonstrate MTP transfer capability. No USB session, file transfer, or firmware write is enabled in this app. The upstream page lists the author, date and originating commit as unknown.</Text>
       <Text accessibilityRole="link" onPress={()=>void Linking.openURL('https://github.com/EffortlessMetrics/SwiftMTP-dev/blob/eb4480c901d9bd463b1f5d62bb4284cdc2c88e05/Docs/SwiftMTP.docc/Devices/fujifilm-instax-mini-liplay-0359.md').catch(()=>{})} style={styles.link}>Source: SwiftMTP LiPlay 0359 device profile (AGPL-3.0)</Text>

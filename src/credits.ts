@@ -6,13 +6,13 @@ export const CREDIT_GROUPS: CreditGroup[] = [
     "title": "Open-source code and protocol research",
     "entries": [
       {
-        "name": "SwiftMTP — EffortlessMetrics",
+        "name": "SwiftMTP - EffortlessMetrics",
         "detail": "Swift-native MTP implementation for macOS; research reference only, not included as source code or a USB dependency. Repository is AGPL-3.0 licensed.",
         "url": "https://github.com/EffortlessMetrics/SwiftMTP-dev"
       },
       {
         "name": "SwiftMTP pinned revision",
-        "detail": "eb4480c901d9bd463b1f5d62bb4284cdc2c88e05 — pinned upstream revision used to inspect the proposed device record.",
+        "detail": "eb4480c901d9bd463b1f5d62bb4284cdc2c88e05 - pinned upstream revision used to inspect the proposed device record.",
         "url": "https://github.com/EffortlessMetrics/SwiftMTP-dev/tree/eb4480c901d9bd463b1f5d62bb4284cdc2c88e05"
       },
       {
@@ -26,7 +26,7 @@ export const CREDIT_GROUPS: CreditGroup[] = [
         "url": "https://github.com/EffortlessMetrics/SwiftMTP-dev/blob/eb4480c901d9bd463b1f5d62bb4284cdc2c88e05/LICENSE"
       },
       {
-        "name": "InstaxBLE — Jasper van Loenen (javl)",
+        "name": "InstaxBLE - Jasper van Loenen (javl)",
         "detail": "MIT-licensed upstream protocol reference; framing and status decoding adapted into TypeScript. Not a verified LiPlay hardware implementation.",
         "url": "https://github.com/javl/InstaxBLE"
       },
@@ -71,7 +71,7 @@ export const CREDIT_GROUPS: CreditGroup[] = [
         "url": "https://github.com/javl/InstaxBLE/issues/21"
       },
       {
-        "name": "instax_api — jpwsutton",
+        "name": "instax_api - jpwsutton",
         "detail": "Earlier Instax research credited by InstaxBLE; indirect reference, not bundled.",
         "url": "https://github.com/jpwsutton/instax_api"
       },
@@ -91,7 +91,7 @@ export const CREDIT_GROUPS: CreditGroup[] = [
     "title": "Official Fujifilm resources",
     "entries": [
       {
-        "name": "instax mini LiPlay — product website",
+        "name": "instax mini LiPlay - product website",
         "detail": "Manufacturer product reference.",
         "url": "https://instax.com/mini_liplay/en/"
       },
@@ -116,7 +116,7 @@ export const CREDIT_GROUPS: CreditGroup[] = [
     "title": "Community hardware research",
     "entries": [
       {
-        "name": "spca-fun — mheistermann",
+        "name": "spca-fun - mheistermann",
         "detail": "Independent Sunplus SPCA research; reference only.",
         "url": "https://github.com/mheistermann/spca-fun"
       },
@@ -126,17 +126,17 @@ export const CREDIT_GROUPS: CreditGroup[] = [
         "url": "https://github.com/mheistermann/spca-fun/issues/2"
       },
       {
-        "name": "iCatch-V50-Playground — Linouth",
+        "name": "iCatch-V50-Playground - Linouth",
         "detail": "Related research linked in spca-fun issue #2; indirect reference only.",
         "url": "https://github.com/Linouth/iCatch-V50-Playground"
       },
       {
-        "name": "GoPrawn — iCatch firmware discussion",
+        "name": "GoPrawn - iCatch firmware discussion",
         "detail": "Related community research linked in spca-fun issue #2; not integrated.",
         "url": "https://www.goprawn.com/forum/sunplus-cams/10333-icatch-sunplus-firmware-hacks"
       },
       {
-        "name": "GoPrawn — Sunplus forum",
+        "name": "GoPrawn - Sunplus forum",
         "detail": "Additional community reference linked in spca-fun issue #2.",
         "url": "https://www.goprawn.com/forum/sunplus-cams"
       }
@@ -146,22 +146,22 @@ export const CREDIT_GROUPS: CreditGroup[] = [
     "title": "Image processing references",
     "entries": [
       {
-        "name": "Google Snapseed — Tune Image",
+        "name": "Google Snapseed - Tune Image",
         "detail": "Editing concepts used as reference; no proprietary implementation copied.",
         "url": "https://support.google.com/snapseed/answer/6157802"
       },
       {
-        "name": "Google Snapseed — Details / Structure",
+        "name": "Google Snapseed - Details / Structure",
         "detail": "Detail and structure terminology reference.",
         "url": "https://support.google.com/snapseed/answer/6157856?hl=en"
       },
       {
-        "name": "Google Snapseed — Automatic",
+        "name": "Google Snapseed - Automatic",
         "detail": "Automatic enhancement reference.",
         "url": "https://support.google.com/snapseed/answer/3110878?hl=en"
       },
       {
-        "name": "Photogpedia — Snapseed Looks overview",
+        "name": "Photogpedia - Snapseed Looks overview",
         "detail": "Reference for classic Look names and appearance; our filters are independent estimates.",
         "url": "https://photogpedia.com/how-to-use-snapseed-editing-photos-made-easy/"
       }
@@ -232,82 +232,82 @@ export const CREDIT_GROUPS: CreditGroup[] = [
     "entries": [
       {
         "name": "@expo/vector-icons",
-        "detail": "^14.1.0 — npm package; see upstream package metadata and license.",
+        "detail": "^14.1.0 - npm package; see upstream package metadata and license.",
         "url": "https://www.npmjs.com/package/@expo/vector-icons"
       },
       {
         "name": "@react-native-async-storage/async-storage",
-        "detail": "2.2.0 — npm package; see upstream package metadata and license.",
+        "detail": "2.2.0 - npm package; see upstream package metadata and license.",
         "url": "https://www.npmjs.com/package/@react-native-async-storage/async-storage"
       },
       {
         "name": "expo",
-        "detail": "~54.0.0 — npm package; see upstream package metadata and license.",
+        "detail": "~54.0.0 - npm package; see upstream package metadata and license.",
         "url": "https://www.npmjs.com/package/expo"
       },
       {
         "name": "expo-document-picker",
-        "detail": "~14.0.0 — npm package; see upstream package metadata and license.",
+        "detail": "~14.0.0 - npm package; see upstream package metadata and license.",
         "url": "https://www.npmjs.com/package/expo-document-picker"
       },
       {
         "name": "expo-image-picker",
-        "detail": "~17.0.0 — npm package; see upstream package metadata and license.",
+        "detail": "~17.0.0 - npm package; see upstream package metadata and license.",
         "url": "https://www.npmjs.com/package/expo-image-picker"
       },
       {
         "name": "expo-sharing",
-        "detail": "~14.0.0 — npm package; see upstream package metadata and license.",
+        "detail": "~14.0.0 - npm package; see upstream package metadata and license.",
         "url": "https://www.npmjs.com/package/expo-sharing"
       },
       {
         "name": "expo-status-bar",
-        "detail": "~3.0.0 — npm package; see upstream package metadata and license.",
+        "detail": "~3.0.0 - npm package; see upstream package metadata and license.",
         "url": "https://www.npmjs.com/package/expo-status-bar"
       },
       {
         "name": "react",
-        "detail": "19.1.0 — npm package; see upstream package metadata and license.",
+        "detail": "19.1.0 - npm package; see upstream package metadata and license.",
         "url": "https://www.npmjs.com/package/react"
       },
       {
         "name": "react-dom",
-        "detail": "19.1.0 — npm package; see upstream package metadata and license.",
+        "detail": "19.1.0 - npm package; see upstream package metadata and license.",
         "url": "https://www.npmjs.com/package/react-dom"
       },
       {
         "name": "react-native",
-        "detail": "0.81.5 — npm package; see upstream package metadata and license.",
+        "detail": "0.81.5 - npm package; see upstream package metadata and license.",
         "url": "https://www.npmjs.com/package/react-native"
       },
       {
         "name": "react-native-bluetooth-classic",
-        "detail": "^1.60.0-rc.30 — npm package; see upstream package metadata and license.",
+        "detail": "^1.60.0-rc.30 - npm package; see upstream package metadata and license.",
         "url": "https://www.npmjs.com/package/react-native-bluetooth-classic"
       },
       {
         "name": "react-native-view-shot",
-        "detail": "4.0.3 — npm package; see upstream package metadata and license.",
+        "detail": "4.0.3 - npm package; see upstream package metadata and license.",
         "url": "https://www.npmjs.com/package/react-native-view-shot"
       },
       {
         "name": "react-native-web",
-        "detail": "^0.21.0 — npm package; see upstream package metadata and license.",
+        "detail": "^0.21.0 - npm package; see upstream package metadata and license.",
         "url": "https://www.npmjs.com/package/react-native-web"
       },
       {
         "name": "expo-image-manipulator",
-        "detail": "~14.0.8 — npm package; see upstream package metadata and license.",
+        "detail": "~14.0.8 - npm package; see upstream package metadata and license.",
         "url": "https://www.npmjs.com/package/expo-image-manipulator"
       },
       {
         "name": "expo-file-system",
-        "detail": "~19.0.23 — npm package; see upstream package metadata and license.",
+        "detail": "~19.0.23 - npm package; see upstream package metadata and license.",
         "url": "https://www.npmjs.com/package/expo-file-system"
       },
       {
         "name": "upng-js",
-        "detail": "^2.1.0 — npm package; see upstream package metadata and license.",
+        "detail": "^2.1.0 - npm package; see upstream package metadata and license.",
         "url": "https://www.npmjs.com/package/upng-js"
       }
     ]
@@ -317,32 +317,32 @@ export const CREDIT_GROUPS: CreditGroup[] = [
     "entries": [
       {
         "name": "@types/react",
-        "detail": "~19.1.10 — npm package; see upstream package metadata and license.",
+        "detail": "~19.1.10 - npm package; see upstream package metadata and license.",
         "url": "https://www.npmjs.com/package/@types/react"
       },
       {
         "name": "concurrently",
-        "detail": "^9.0.0 — npm package; see upstream package metadata and license.",
+        "detail": "^9.0.0 - npm package; see upstream package metadata and license.",
         "url": "https://www.npmjs.com/package/concurrently"
       },
       {
         "name": "electron",
-        "detail": "^36.0.0 — npm package; see upstream package metadata and license.",
+        "detail": "^36.0.0 - npm package; see upstream package metadata and license.",
         "url": "https://www.npmjs.com/package/electron"
       },
       {
         "name": "typescript",
-        "detail": "~5.9.2 — npm package; see upstream package metadata and license.",
+        "detail": "~5.9.2 - npm package; see upstream package metadata and license.",
         "url": "https://www.npmjs.com/package/typescript"
       },
       {
         "name": "wait-on",
-        "detail": "^8.0.0 — npm package; see upstream package metadata and license.",
+        "detail": "^8.0.0 - npm package; see upstream package metadata and license.",
         "url": "https://www.npmjs.com/package/wait-on"
       },
       {
         "name": "@types/upng-js",
-        "detail": "^2.1.5 — npm package; see upstream package metadata and license.",
+        "detail": "^2.1.5 - npm package; see upstream package metadata and license.",
         "url": "https://www.npmjs.com/package/@types/upng-js"
       }
     ]
@@ -356,7 +356,7 @@ export const CREDIT_GROUPS: CreditGroup[] = [
         "url": "https://nodejs.org/"
       },
       {
-        "name": "GitHub Actions — setup-node",
+        "name": "GitHub Actions - setup-node",
         "detail": "CI action used to configure Node.js.",
         "url": "https://github.com/actions/setup-node"
       }

@@ -81,91 +81,91 @@ Thank you to the open-source maintainers, researchers and authors listed below. 
 
 ### Open-source code and protocol research
 
-- [SwiftMTP — EffortlessMetrics](https://github.com/EffortlessMetrics/SwiftMTP-dev) — Swift-native MTP implementation for macOS; research reference only, not included as source code or a USB dependency. Repository is AGPL-3.0 licensed.
-- [SwiftMTP pinned revision](https://github.com/EffortlessMetrics/SwiftMTP-dev/tree/eb4480c901d9bd463b1f5d62bb4284cdc2c88e05) — eb4480c901d9bd463b1f5d62bb4284cdc2c88e05 — pinned upstream revision used to inspect the proposed device record.
-- [SwiftMTP LiPlay 0359 device profile](https://github.com/EffortlessMetrics/SwiftMTP-dev/blob/eb4480c901d9bd463b1f5d62bb4284cdc2c88e05/Docs/SwiftMTP.docc/Devices/fujifilm-instax-mini-liplay-0359.md) — Proposed VID 04CB / PID 0359 and USB/MTP configuration. No LiPlay hardware verification established.
-- [SwiftMTP AGPL-3.0 license](https://github.com/EffortlessMetrics/SwiftMTP-dev/blob/eb4480c901d9bd463b1f5d62bb4284cdc2c88e05/LICENSE) — Upstream licensing reference. No SwiftMTP code copied or linked into this project.
-- [InstaxBLE — Jasper van Loenen (javl)](https://github.com/javl/InstaxBLE) — MIT-licensed upstream protocol reference; framing and status decoding adapted into TypeScript. Not a verified LiPlay hardware implementation.
-- [Pinned InstaxBLE revision](https://github.com/javl/InstaxBLE/tree/804dca8cfaba5db48bc5f961aab106006e600303) — 804dca8cfaba5db48bc5f961aab106006e600303
-- [InstaxBLE MIT license](https://github.com/javl/InstaxBLE/blob/804dca8cfaba5db48bc5f961aab106006e600303/LICENSE.md) — Copyright (c) 2023 Jasper van Loenen. Full original notice retained in this project's THIRD_PARTY_NOTICES.md.
-- [InstaxBLE source: InstaxBLE.py](https://github.com/javl/InstaxBLE/blob/804dca8cfaba5db48bc5f961aab106006e600303/InstaxBLE.py) — Packet framing, checksums, GATT and status parsing reference.
-- [InstaxBLE source: Types.py](https://github.com/javl/InstaxBLE/blob/804dca8cfaba5db48bc5f961aab106006e600303/Types.py) — Reference opcodes and model settings; not confirmed LiPlay command support.
-- [InstaxBLE documentation](https://github.com/javl/InstaxBLE/blob/804dca8cfaba5db48bc5f961aab106006e600303/readme.md) — Upstream compatibility, implementation notes and acknowledgements.
-- [InstaxBLE issue #4](https://github.com/javl/InstaxBLE/issues/4) — Bluetooth capture discussion linked by upstream.
-- [InstaxBLE issue #18](https://github.com/javl/InstaxBLE/issues/18) — Community model-compatibility discussion referenced in protocol notes.
-- [InstaxBLE issue #21](https://github.com/javl/InstaxBLE/issues/21) — Community model-compatibility discussion referenced in protocol notes.
-- [instax_api — jpwsutton](https://github.com/jpwsutton/instax_api) — Earlier Instax research credited by InstaxBLE; indirect reference, not bundled.
-- [instax_api issue #21](https://github.com/jpwsutton/instax_api/issues/21) — Community protocol research cited by InstaxBLE, including contributions from hermanneduard and others.
-- [simplepyble](https://pypi.org/project/simplepyble/) — Python BLE dependency used by InstaxBLE; credited indirectly, not installed by this app.
+- [SwiftMTP - EffortlessMetrics](https://github.com/EffortlessMetrics/SwiftMTP-dev) - Swift-native MTP implementation for macOS; research reference only, not included as source code or a USB dependency. Repository is AGPL-3.0 licensed.
+- [SwiftMTP pinned revision](https://github.com/EffortlessMetrics/SwiftMTP-dev/tree/eb4480c901d9bd463b1f5d62bb4284cdc2c88e05) - eb4480c901d9bd463b1f5d62bb4284cdc2c88e05 - pinned upstream revision used to inspect the proposed device record.
+- [SwiftMTP LiPlay 0359 device profile](https://github.com/EffortlessMetrics/SwiftMTP-dev/blob/eb4480c901d9bd463b1f5d62bb4284cdc2c88e05/Docs/SwiftMTP.docc/Devices/fujifilm-instax-mini-liplay-0359.md) - Proposed VID 04CB / PID 0359 and USB/MTP configuration. No LiPlay hardware verification established.
+- [SwiftMTP AGPL-3.0 license](https://github.com/EffortlessMetrics/SwiftMTP-dev/blob/eb4480c901d9bd463b1f5d62bb4284cdc2c88e05/LICENSE) - Upstream licensing reference. No SwiftMTP code copied or linked into this project.
+- [InstaxBLE - Jasper van Loenen (javl)](https://github.com/javl/InstaxBLE) - MIT-licensed upstream protocol reference; framing and status decoding adapted into TypeScript. Not a verified LiPlay hardware implementation.
+- [Pinned InstaxBLE revision](https://github.com/javl/InstaxBLE/tree/804dca8cfaba5db48bc5f961aab106006e600303) - 804dca8cfaba5db48bc5f961aab106006e600303
+- [InstaxBLE MIT license](https://github.com/javl/InstaxBLE/blob/804dca8cfaba5db48bc5f961aab106006e600303/LICENSE.md) - Copyright (c) 2023 Jasper van Loenen. Full original notice retained in this project's THIRD_PARTY_NOTICES.md.
+- [InstaxBLE source: InstaxBLE.py](https://github.com/javl/InstaxBLE/blob/804dca8cfaba5db48bc5f961aab106006e600303/InstaxBLE.py) - Packet framing, checksums, GATT and status parsing reference.
+- [InstaxBLE source: Types.py](https://github.com/javl/InstaxBLE/blob/804dca8cfaba5db48bc5f961aab106006e600303/Types.py) - Reference opcodes and model settings; not confirmed LiPlay command support.
+- [InstaxBLE documentation](https://github.com/javl/InstaxBLE/blob/804dca8cfaba5db48bc5f961aab106006e600303/readme.md) - Upstream compatibility, implementation notes and acknowledgements.
+- [InstaxBLE issue #4](https://github.com/javl/InstaxBLE/issues/4) - Bluetooth capture discussion linked by upstream.
+- [InstaxBLE issue #18](https://github.com/javl/InstaxBLE/issues/18) - Community model-compatibility discussion referenced in protocol notes.
+- [InstaxBLE issue #21](https://github.com/javl/InstaxBLE/issues/21) - Community model-compatibility discussion referenced in protocol notes.
+- [instax_api - jpwsutton](https://github.com/jpwsutton/instax_api) - Earlier Instax research credited by InstaxBLE; indirect reference, not bundled.
+- [instax_api issue #21](https://github.com/jpwsutton/instax_api/issues/21) - Community protocol research cited by InstaxBLE, including contributions from hermanneduard and others.
+- [simplepyble](https://pypi.org/project/simplepyble/) - Python BLE dependency used by InstaxBLE; credited indirectly, not installed by this app.
 
 ### Official Fujifilm resources
 
-- [instax mini LiPlay — product website](https://instax.com/mini_liplay/en/) — Manufacturer product reference.
-- [Product specifications](https://www.instax.com/mini_liplay/en/spec/) — Official hardware and print specification source, also supplied as a PDF.
-- [Official support FAQ](https://www.instax.com/mini_liplay/en/support/faq/) — Pairing limits, frame features and support reference.
-- [FPUPDATE.DAT](https://instax.com/mini_liplay/en/data/FPUPDATE.DAT) — Manufacturer firmware file linked by spca-fun; reference only, not downloaded or flashed by the app.
+- [instax mini LiPlay - product website](https://instax.com/mini_liplay/en/) - Manufacturer product reference.
+- [Product specifications](https://www.instax.com/mini_liplay/en/spec/) - Official hardware and print specification source, also supplied as a PDF.
+- [Official support FAQ](https://www.instax.com/mini_liplay/en/support/faq/) - Pairing limits, frame features and support reference.
+- [FPUPDATE.DAT](https://instax.com/mini_liplay/en/data/FPUPDATE.DAT) - Manufacturer firmware file linked by spca-fun; reference only, not downloaded or flashed by the app.
 
 ### Community hardware research
 
-- [spca-fun — mheistermann](https://github.com/mheistermann/spca-fun) — Independent Sunplus SPCA research; reference only.
-- [spca-fun issue #2](https://github.com/mheistermann/spca-fun/issues/2) — Community-reported LiPlay association with Sunplus SPCA; exact SoC remains unknown.
-- [iCatch-V50-Playground — Linouth](https://github.com/Linouth/iCatch-V50-Playground) — Related research linked in spca-fun issue #2; indirect reference only.
-- [GoPrawn — iCatch firmware discussion](https://www.goprawn.com/forum/sunplus-cams/10333-icatch-sunplus-firmware-hacks) — Related community research linked in spca-fun issue #2; not integrated.
-- [GoPrawn — Sunplus forum](https://www.goprawn.com/forum/sunplus-cams) — Additional community reference linked in spca-fun issue #2.
+- [spca-fun - mheistermann](https://github.com/mheistermann/spca-fun) - Independent Sunplus SPCA research; reference only.
+- [spca-fun issue #2](https://github.com/mheistermann/spca-fun/issues/2) - Community-reported LiPlay association with Sunplus SPCA; exact SoC remains unknown.
+- [iCatch-V50-Playground - Linouth](https://github.com/Linouth/iCatch-V50-Playground) - Related research linked in spca-fun issue #2; indirect reference only.
+- [GoPrawn - iCatch firmware discussion](https://www.goprawn.com/forum/sunplus-cams/10333-icatch-sunplus-firmware-hacks) - Related community research linked in spca-fun issue #2; not integrated.
+- [GoPrawn - Sunplus forum](https://www.goprawn.com/forum/sunplus-cams) - Additional community reference linked in spca-fun issue #2.
 
 ### Image processing references
 
-- [Google Snapseed — Tune Image](https://support.google.com/snapseed/answer/6157802) — Editing concepts used as reference; no proprietary implementation copied.
-- [Google Snapseed — Details / Structure](https://support.google.com/snapseed/answer/6157856?hl=en) — Detail and structure terminology reference.
-- [Google Snapseed — Automatic](https://support.google.com/snapseed/answer/3110878?hl=en) — Automatic enhancement reference.
-- [Photogpedia — Snapseed Looks overview](https://photogpedia.com/how-to-use-snapseed-editing-photos-made-easy/) — Reference for classic Look names and appearance; our filters are independent estimates.
+- [Google Snapseed - Tune Image](https://support.google.com/snapseed/answer/6157802) - Editing concepts used as reference; no proprietary implementation copied.
+- [Google Snapseed - Details / Structure](https://support.google.com/snapseed/answer/6157856?hl=en) - Detail and structure terminology reference.
+- [Google Snapseed - Automatic](https://support.google.com/snapseed/answer/3110878?hl=en) - Automatic enhancement reference.
+- [Photogpedia - Snapseed Looks overview](https://photogpedia.com/how-to-use-snapseed-editing-photos-made-easy/) - Reference for classic Look names and appearance; our filters are independent estimates.
 
 ### User-supplied research and design materials
 
-- **Official instax mini LiPlay Android APK 5.9.0 (70)** — User-provided binary inspected for Bluetooth-related strings; not redistributed.
-- **Snapseed Android APK 2.22.0.633363672** — User-provided reference for preset inventory; proprietary binaries and LUTs are not redistributed.
-- **Snapseed 4.2.5.1041434154 APKM (APKMirror)** — User-provided archive used for preliminary native library inspection; the base APK could not be fully read. Exact original download URL was not recorded.
-- [FUJIFILM product specifications PDF](https://www.instax.com/mini_liplay/en/spec/) — User-provided copy of official product specifications, dated 12 December 2026.
-- **Original UI design references** — User-provided reference images; original creator and source URL were not supplied. Lufga was requested as a design reference, but the font is not bundled.
-- **Misty White camera photograph** — User-provided visual reference. Background integration was prepared separately but this image is not currently bundled in the repository. Original photographer and license not supplied.
+- **Official instax mini LiPlay Android APK 5.9.0 (70)** - User-provided binary inspected for Bluetooth-related strings; not redistributed.
+- **Snapseed Android APK 2.22.0.633363672** - User-provided reference for preset inventory; proprietary binaries and LUTs are not redistributed.
+- **Snapseed 4.2.5.1041434154 APKM (APKMirror)** - User-provided archive used for preliminary native library inspection; the base APK could not be fully read. Exact original download URL was not recorded.
+- [FUJIFILM product specifications PDF](https://www.instax.com/mini_liplay/en/spec/) - User-provided copy of official product specifications, dated 12 December 2026.
+- **Original UI design references** - User-provided reference images; original creator and source URL were not supplied. Lufga was requested as a design reference, but the font is not bundled.
+- **Misty White camera photograph** - User-provided visual reference. Background integration was prepared separately but this image is not currently bundled in the repository. Original photographer and license not supplied.
 
 ### Project resources
 
-- [Instax LiPlay Next repository](https://github.com/OzkanBirak/instax-LiPlay-next) — Project source code and development history.
-- [Feedback & bug reports](https://github.com/OzkanBirak/instax-LiPlay-next/issues) — Public issue tracker; reports are submitted by users.
-- [Bluetooth protocol research](https://github.com/OzkanBirak/instax-LiPlay-next/blob/main/docs/PROTOCOL.md) — Evidence, known limitations and validation plan.
-- [Snapseed research](https://github.com/OzkanBirak/instax-LiPlay-next/blob/main/docs/SNAPSEED_RESEARCH.md) — Preset provenance and independent image-engine implementation.
-- [Third-party notices](https://github.com/OzkanBirak/instax-LiPlay-next/blob/main/THIRD_PARTY_NOTICES.md) — Retained upstream copyright and MIT license.
+- [Instax LiPlay Next repository](https://github.com/OzkanBirak/instax-LiPlay-next) - Project source code and development history.
+- [Feedback & bug reports](https://github.com/OzkanBirak/instax-LiPlay-next/issues) - Public issue tracker; reports are submitted by users.
+- [Bluetooth protocol research](https://github.com/OzkanBirak/instax-LiPlay-next/blob/main/docs/PROTOCOL.md) - Evidence, known limitations and validation plan.
+- [Snapseed research](https://github.com/OzkanBirak/instax-LiPlay-next/blob/main/docs/SNAPSEED_RESEARCH.md) - Preset provenance and independent image-engine implementation.
+- [Third-party notices](https://github.com/OzkanBirak/instax-LiPlay-next/blob/main/THIRD_PARTY_NOTICES.md) - Retained upstream copyright and MIT license.
 
 ### Runtime dependencies
 
-- [@expo/vector-icons](https://www.npmjs.com/package/@expo/vector-icons) — ^14.1.0 — npm package; see upstream package metadata and license.
-- [@react-native-async-storage/async-storage](https://www.npmjs.com/package/@react-native-async-storage/async-storage) — 2.2.0 — npm package; see upstream package metadata and license.
-- [expo](https://www.npmjs.com/package/expo) — ~54.0.0 — npm package; see upstream package metadata and license.
-- [expo-document-picker](https://www.npmjs.com/package/expo-document-picker) — ~14.0.0 — npm package; see upstream package metadata and license.
-- [expo-image-picker](https://www.npmjs.com/package/expo-image-picker) — ~17.0.0 — npm package; see upstream package metadata and license.
-- [expo-sharing](https://www.npmjs.com/package/expo-sharing) — ~14.0.0 — npm package; see upstream package metadata and license.
-- [expo-status-bar](https://www.npmjs.com/package/expo-status-bar) — ~3.0.0 — npm package; see upstream package metadata and license.
-- [react](https://www.npmjs.com/package/react) — 19.1.0 — npm package; see upstream package metadata and license.
-- [react-dom](https://www.npmjs.com/package/react-dom) — 19.1.0 — npm package; see upstream package metadata and license.
-- [react-native](https://www.npmjs.com/package/react-native) — 0.81.5 — npm package; see upstream package metadata and license.
-- [react-native-bluetooth-classic](https://www.npmjs.com/package/react-native-bluetooth-classic) — ^1.60.0-rc.30 — npm package; see upstream package metadata and license.
-- [react-native-view-shot](https://www.npmjs.com/package/react-native-view-shot) — 4.0.3 — npm package; see upstream package metadata and license.
-- [react-native-web](https://www.npmjs.com/package/react-native-web) — ^0.21.0 — npm package; see upstream package metadata and license.
-- [expo-image-manipulator](https://www.npmjs.com/package/expo-image-manipulator) — ~14.0.8 — npm package; see upstream package metadata and license.
-- [expo-file-system](https://www.npmjs.com/package/expo-file-system) — ~19.0.23 — npm package; see upstream package metadata and license.
-- [upng-js](https://www.npmjs.com/package/upng-js) — ^2.1.0 — npm package; see upstream package metadata and license.
+- [@expo/vector-icons](https://www.npmjs.com/package/@expo/vector-icons) - ^14.1.0 - npm package; see upstream package metadata and license.
+- [@react-native-async-storage/async-storage](https://www.npmjs.com/package/@react-native-async-storage/async-storage) - 2.2.0 - npm package; see upstream package metadata and license.
+- [expo](https://www.npmjs.com/package/expo) - ~54.0.0 - npm package; see upstream package metadata and license.
+- [expo-document-picker](https://www.npmjs.com/package/expo-document-picker) - ~14.0.0 - npm package; see upstream package metadata and license.
+- [expo-image-picker](https://www.npmjs.com/package/expo-image-picker) - ~17.0.0 - npm package; see upstream package metadata and license.
+- [expo-sharing](https://www.npmjs.com/package/expo-sharing) - ~14.0.0 - npm package; see upstream package metadata and license.
+- [expo-status-bar](https://www.npmjs.com/package/expo-status-bar) - ~3.0.0 - npm package; see upstream package metadata and license.
+- [react](https://www.npmjs.com/package/react) - 19.1.0 - npm package; see upstream package metadata and license.
+- [react-dom](https://www.npmjs.com/package/react-dom) - 19.1.0 - npm package; see upstream package metadata and license.
+- [react-native](https://www.npmjs.com/package/react-native) - 0.81.5 - npm package; see upstream package metadata and license.
+- [react-native-bluetooth-classic](https://www.npmjs.com/package/react-native-bluetooth-classic) - ^1.60.0-rc.30 - npm package; see upstream package metadata and license.
+- [react-native-view-shot](https://www.npmjs.com/package/react-native-view-shot) - 4.0.3 - npm package; see upstream package metadata and license.
+- [react-native-web](https://www.npmjs.com/package/react-native-web) - ^0.21.0 - npm package; see upstream package metadata and license.
+- [expo-image-manipulator](https://www.npmjs.com/package/expo-image-manipulator) - ~14.0.8 - npm package; see upstream package metadata and license.
+- [expo-file-system](https://www.npmjs.com/package/expo-file-system) - ~19.0.23 - npm package; see upstream package metadata and license.
+- [upng-js](https://www.npmjs.com/package/upng-js) - ^2.1.0 - npm package; see upstream package metadata and license.
 
 ### Development and testing dependencies
 
-- [@types/react](https://www.npmjs.com/package/@types/react) — ~19.1.10 — npm package; see upstream package metadata and license.
-- [concurrently](https://www.npmjs.com/package/concurrently) — ^9.0.0 — npm package; see upstream package metadata and license.
-- [electron](https://www.npmjs.com/package/electron) — ^36.0.0 — npm package; see upstream package metadata and license.
-- [typescript](https://www.npmjs.com/package/typescript) — ~5.9.2 — npm package; see upstream package metadata and license.
-- [wait-on](https://www.npmjs.com/package/wait-on) — ^8.0.0 — npm package; see upstream package metadata and license.
-- [@types/upng-js](https://www.npmjs.com/package/@types/upng-js) — ^2.1.5 — npm package; see upstream package metadata and license.
+- [@types/react](https://www.npmjs.com/package/@types/react) - ~19.1.10 - npm package; see upstream package metadata and license.
+- [concurrently](https://www.npmjs.com/package/concurrently) - ^9.0.0 - npm package; see upstream package metadata and license.
+- [electron](https://www.npmjs.com/package/electron) - ^36.0.0 - npm package; see upstream package metadata and license.
+- [typescript](https://www.npmjs.com/package/typescript) - ~5.9.2 - npm package; see upstream package metadata and license.
+- [wait-on](https://www.npmjs.com/package/wait-on) - ^8.0.0 - npm package; see upstream package metadata and license.
+- [@types/upng-js](https://www.npmjs.com/package/@types/upng-js) - ^2.1.5 - npm package; see upstream package metadata and license.
 
 ### Build infrastructure
 
-- [Node.js](https://nodejs.org/) — Runtime used by the development and CI tools.
-- [GitHub Actions — setup-node](https://github.com/actions/setup-node) — CI action used to configure Node.js.
+- [Node.js](https://nodejs.org/) - Runtime used by the development and CI tools.
+- [GitHub Actions - setup-node](https://github.com/actions/setup-node) - CI action used to configure Node.js.

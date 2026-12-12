@@ -1,4 +1,4 @@
-# Instax Mini LiPlay 5.9.0 (70) — Initial static APK analysis
+# Instax Mini LiPlay 5.9.0 (70) - Initial static APK analysis
 
 ## Evidence
 
@@ -58,7 +58,7 @@ Pinned upstream: [javl/InstaxBLE @ 804dca8cfaba5db48bc5f961aab106006e600303](htt
 
 [spca-fun issue #2](https://github.com/mheistermann/spca-fun/issues/2) lists Fujifilm instax mini LiPlay among Sunplus SPCA SoC devices and links the manufacturer's FPUPDATE.DAT firmware file. The issue gives no specific LiPlay SoC model; SPCA6330 and SPCA6550 refer to other cameras in that list. This is a community lead, not a confirmed hardware identification. The app neither downloads nor flashes firmware.
 
-## SwiftMTP — proposed LiPlay USB/MTP device profile
+## SwiftMTP - proposed LiPlay USB/MTP device profile
 
 Source: [EffortlessMetrics/SwiftMTP-dev](https://github.com/EffortlessMetrics/SwiftMTP-dev), [pinned device record](https://github.com/EffortlessMetrics/SwiftMTP-dev/blob/eb4480c901d9bd463b1f5d62bb4284cdc2c88e05/Docs/SwiftMTP.docc/Devices/fujifilm-instax-mini-liplay-0359.md) at `eb4480c901d9bd463b1f5d62bb4284cdc2c88e05`. The upstream repository is AGPL-3.0 licensed. **No source code has been copied or linked into this app.** The device page lists its status as **Proposed** and the device-profile author, date and originating commit as unknown. The upstream README warns that most device quirks are research-based; this is not a verified successful LiPlay USB file-transfer trace.
 
