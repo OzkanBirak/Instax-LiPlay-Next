@@ -17,7 +17,7 @@ export function inspectSticker(bytes:Uint8Array):{format:'png'|'webp'|'jpeg';wid
   if(bytes.length<12||bytes.length>MAX_STICKER_BYTES)throw Error('Sticker is empty or exceeds 8 MB.');
   const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
   const text=(p:number,n:number)=>String.fromCharCode(...bytes.subarray(p,p+n));
-  function dimensions(format:'png'|'webp'|'jpeg',width:number,height:number){
+  function dimensions<F extends 'png'|'webp'|'jpeg'>(format:F,width:number,height:number){
     if(!Number.isInteger(width)||!Number.isInteger(height)||width<1||height<1||width>4096||height>4096||width*height>16000000)throw Error('Image exceeds the 4096-pixel or 16-megapixel limit.');
     return {format,width,height};
   }
@@ -36,9 +36,9 @@ export function inspectSticker(bytes:Uint8Array):{format:'png'|'webp'|'jpeg';wid
     let result:{format:'webp';width:number;height:number}|undefined;
     for(let p=12;p+8<=end;){const kind=text(p,4),n=view.getUint32(p+4,true),d=p+8;if(n>end-d)throw Error('Truncated WebP.');
       if(kind==='ANIM'||kind==='ANMF'||(kind==='VP8X'&&n>=1&&(bytes[d]&2)))throw Error('Animated WebP: export a still frame as PNG first.');
-      if(kind==='VP8X'&&n>=10){const u24=(o:number)=>bytes[o]+(bytes[o+1]<<8)+(bytes[o+2]<<16);result=dimensions('webp',1+u24(d+4),1+u24(d+7)) as typeof result;}
-      if(!result&&kind==='VP8L'&&n>=5&&bytes[d]===0x2f){const bits=view.getUint32(d+1,true);result=dimensions('webp',(bits&0x3fff)+1,((bits>>>14)&0x3fff)+1) as typeof result;}
-      if(!result&&kind==='VP8 '&&n>=10&&bytes[d+3]===0x9d&&bytes[d+4]===1&&bytes[d+5]===0x2a)result=dimensions('webp',view.getUint16(d+6,true)&0x3fff,view.getUint16(d+8,true)&0x3fff) as typeof result;
+      if(kind==='VP8X'&&n>=10){const u24=(o:number)=>bytes[o]+(bytes[o+1]<<8)+(bytes[o+2]<<16);result=dimensions('webp',1+u24(d+4),1+u24(d+7));}
+      if(!result&&kind==='VP8L'&&n>=5&&bytes[d]===0x2f){const bits=view.getUint32(d+1,true);result=dimensions('webp',(bits&0x3fff)+1,((bits>>>14)&0x3fff)+1);}
+      if(!result&&kind==='VP8 '&&n>=10&&bytes[d+3]===0x9d&&bytes[d+4]===1&&bytes[d+5]===0x2a)result=dimensions('webp',view.getUint16(d+6,true)&0x3fff,view.getUint16(d+8,true)&0x3fff);
       p=d+n+(n%2);
     }
     if(result)return result;throw Error('Invalid WebP image.');
