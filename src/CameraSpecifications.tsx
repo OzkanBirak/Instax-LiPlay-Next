@@ -216,6 +216,29 @@ export default function CameraSpecifications() {
       <Text style={styles.note}>Research only. The other camera models in the issue do not establish the LiPlay chipset. This app does not download or flash firmware.</Text>
       <Text accessibilityRole="link" onPress={()=>void Linking.openURL('https://github.com/mheistermann/spca-fun/issues/2').catch(()=>{})} style={styles.link}>Source: spca-fun issue #2</Text>
       <Text accessibilityRole="link" onPress={()=>void Linking.openURL('https://instax.com/mini_liplay/en/').catch(()=>{})} style={styles.link}>Fujifilm product and support website</Text>
+      <Text style={styles.heading}>USB / MTP Research (Proposed)</Text>
+      <Text style={styles.note}>SwiftMTP lists a proposed Fujifilm instax mini LiPlay 0359 profile. These are upstream configuration values, not verified camera measurements or confirmed support in this app.</Text>
+      {([
+        ['USB vendor ID (VID)','0x04CB (Fujifilm)'],
+        ['USB product ID (PID)','0x0359'],
+        ['Device info pattern','None'],
+        ['USB interface class','0x06 (Still Image)'],
+        ['USB interface subclass','0x01'],
+        ['USB interface protocol','0x01'],
+        ['Maximum chunk size','4.2 MB (source value; exact bytes unspecified)'],
+        ['Handshake timeout','8,000 ms'],
+        ['I/O timeout','30,000 ms'],
+        ['Stabilization delay','200 ms'],
+        ['Inactivity timeout','Default (unspecified)'],
+        ['Overall deadline','Default (unspecified)'],
+        ['64-bit partial object retrieval','No'],
+        ['Partial object sending','No'],
+        ['Prefer object property list','No'],
+        ['Write resume disabled','Yes'],
+        ['Implementation status','Proposed — not LiPlay hardware validated']
+      ] as [string,string][]).map(([name,value])=><View key={name} style={styles.row}><Text style={styles.key}>{name}</Text><Text style={styles.value}>{value}</Text></View>)}
+      <Text style={styles.note}>USB charging-port variants do not, by themselves, demonstrate MTP transfer capability. No USB session, file transfer, or firmware write is enabled in this app. The upstream page lists the author, date and originating commit as unknown.</Text>
+      <Text accessibilityRole="link" onPress={()=>void Linking.openURL('https://github.com/EffortlessMetrics/SwiftMTP-dev/blob/eb4480c901d9bd463b1f5d62bb4284cdc2c88e05/Docs/SwiftMTP.docc/Devices/fujifilm-instax-mini-liplay-0359.md').catch(()=>{})} style={styles.link}>Source: SwiftMTP LiPlay 0359 device profile (AGPL-3.0)</Text>
       <Text style={styles.heading}>Connectivity Research (Unofficial)</Text>
       <View style={styles.row}><Text style={styles.key}>Android transport evidence</Text><Text style={styles.value}>Bluetooth Classic / RFCOMM (static APK evidence)</Text></View>
       <View style={styles.row}><Text style={styles.key}>InstaxBLE reference</Text><Text style={styles.value}>BLE / GATT; packet codec and status parsing are offline reference implementations.</Text></View>

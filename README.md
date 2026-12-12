@@ -81,6 +81,10 @@ Thank you to the open-source maintainers, researchers and authors listed below. 
 
 ### Open-source code and protocol research
 
+- [SwiftMTP — EffortlessMetrics](https://github.com/EffortlessMetrics/SwiftMTP-dev) — Swift-native MTP implementation for macOS; research reference only, not included as source code or a USB dependency. Repository is AGPL-3.0 licensed.
+- [SwiftMTP pinned revision](https://github.com/EffortlessMetrics/SwiftMTP-dev/tree/eb4480c901d9bd463b1f5d62bb4284cdc2c88e05) — eb4480c901d9bd463b1f5d62bb4284cdc2c88e05 — pinned upstream revision used to inspect the proposed device record.
+- [SwiftMTP LiPlay 0359 device profile](https://github.com/EffortlessMetrics/SwiftMTP-dev/blob/eb4480c901d9bd463b1f5d62bb4284cdc2c88e05/Docs/SwiftMTP.docc/Devices/fujifilm-instax-mini-liplay-0359.md) — Proposed VID 04CB / PID 0359 and USB/MTP configuration. No LiPlay hardware verification established.
+- [SwiftMTP AGPL-3.0 license](https://github.com/EffortlessMetrics/SwiftMTP-dev/blob/eb4480c901d9bd463b1f5d62bb4284cdc2c88e05/LICENSE) — Upstream licensing reference. No SwiftMTP code copied or linked into this project.
 - [InstaxBLE — Jasper van Loenen (javl)](https://github.com/javl/InstaxBLE) — MIT-licensed upstream protocol reference; framing and status decoding adapted into TypeScript. Not a verified LiPlay hardware implementation.
 - [Pinned InstaxBLE revision](https://github.com/javl/InstaxBLE/tree/804dca8cfaba5db48bc5f961aab106006e600303) — 804dca8cfaba5db48bc5f961aab106006e600303
 - [InstaxBLE MIT license](https://github.com/javl/InstaxBLE/blob/804dca8cfaba5db48bc5f961aab106006e600303/LICENSE.md) — Copyright (c) 2023 Jasper van Loenen. Full original notice retained in this project's THIRD_PARTY_NOTICES.md.

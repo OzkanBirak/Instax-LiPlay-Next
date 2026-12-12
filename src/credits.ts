@@ -6,6 +6,26 @@ export const CREDIT_GROUPS: CreditGroup[] = [
     "title": "Open-source code and protocol research",
     "entries": [
       {
+        "name": "SwiftMTP — EffortlessMetrics",
+        "detail": "Swift-native MTP implementation for macOS; research reference only, not included as source code or a USB dependency. Repository is AGPL-3.0 licensed.",
+        "url": "https://github.com/EffortlessMetrics/SwiftMTP-dev"
+      },
+      {
+        "name": "SwiftMTP pinned revision",
+        "detail": "eb4480c901d9bd463b1f5d62bb4284cdc2c88e05 — pinned upstream revision used to inspect the proposed device record.",
+        "url": "https://github.com/EffortlessMetrics/SwiftMTP-dev/tree/eb4480c901d9bd463b1f5d62bb4284cdc2c88e05"
+      },
+      {
+        "name": "SwiftMTP LiPlay 0359 device profile",
+        "detail": "Proposed VID 04CB / PID 0359 and USB/MTP configuration. No LiPlay hardware verification established.",
+        "url": "https://github.com/EffortlessMetrics/SwiftMTP-dev/blob/eb4480c901d9bd463b1f5d62bb4284cdc2c88e05/Docs/SwiftMTP.docc/Devices/fujifilm-instax-mini-liplay-0359.md"
+      },
+      {
+        "name": "SwiftMTP AGPL-3.0 license",
+        "detail": "Upstream licensing reference. No SwiftMTP code copied or linked into this project.",
+        "url": "https://github.com/EffortlessMetrics/SwiftMTP-dev/blob/eb4480c901d9bd463b1f5d62bb4284cdc2c88e05/LICENSE"
+      },
+      {
         "name": "InstaxBLE — Jasper van Loenen (javl)",
         "detail": "MIT-licensed upstream protocol reference; framing and status decoding adapted into TypeScript. Not a verified LiPlay hardware implementation.",
         "url": "https://github.com/javl/InstaxBLE"

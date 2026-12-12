@@ -57,3 +57,25 @@ Pinned upstream: [javl/InstaxBLE @ 804dca8cfaba5db48bc5f961aab106006e600303](htt
 ## Community hardware research
 
 [spca-fun issue #2](https://github.com/mheistermann/spca-fun/issues/2) lists Fujifilm instax mini LiPlay among Sunplus SPCA SoC devices and links the manufacturer's FPUPDATE.DAT firmware file. The issue gives no specific LiPlay SoC model; SPCA6330 and SPCA6550 refer to other cameras in that list. This is a community lead, not a confirmed hardware identification. The app neither downloads nor flashes firmware.
+
+## SwiftMTP — proposed LiPlay USB/MTP device profile
+
+Source: [EffortlessMetrics/SwiftMTP-dev](https://github.com/EffortlessMetrics/SwiftMTP-dev), [pinned device record](https://github.com/EffortlessMetrics/SwiftMTP-dev/blob/eb4480c901d9bd463b1f5d62bb4284cdc2c88e05/Docs/SwiftMTP.docc/Devices/fujifilm-instax-mini-liplay-0359.md) at `eb4480c901d9bd463b1f5d62bb4284cdc2c88e05`. The upstream repository is AGPL-3.0 licensed. **No source code has been copied or linked into this app.** The device page lists its status as **Proposed** and the device-profile author, date and originating commit as unknown. The upstream README warns that most device quirks are research-based; this is not a verified successful LiPlay USB file-transfer trace.
+
+| Field in upstream LiPlay 0359 profile | Reported value |
+| --- | --- |
+| USB vendor ID | `0x04cb` |
+| USB product ID | `0x0359` |
+| Device Info Pattern | `None` |
+| Interface class / subclass / protocol | `0x06 / 0x01 / 0x01` |
+| Maximum chunk size | 4.2 MB (source does not specify an exact integer byte count) |
+| Handshake timeout | 8000 ms |
+| I/O timeout | 30000 ms |
+| Stabilization delay | 200 ms |
+| Inactivity timeout / overall deadline | `default` (unspecified) |
+| 64-bit partial object retrieval | No |
+| Partial object sending | No |
+| Prefer object property list | No |
+| Write resume disabled | Yes |
+
+These are proposed **USB/MTP** parameters, not Bluetooth RFCOMM/GATT settings, print packet constants, or confirmed camera capabilities. The application does not open USB sessions, exchange MTP commands, transfer files over USB, or write firmware. The LiPlay's Micro USB and USB-C charging variants have not been shown by this record to support MTP in practice.
