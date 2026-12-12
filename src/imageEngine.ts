@@ -114,7 +114,7 @@ function oneLook(src:Uint8ClampedArray,w:number,h:number,id:LookId):Uint8Clamped
 /** Non-destructive sequential edits, blended in linear light at each strength. */
 export function renderLooks(source:Uint8ClampedArray,w:number,h:number,looks:readonly LookApplication[]):Uint8ClampedArray {
  if(w<=0||h<=0||source.length!==w*h*4)throw new Error('RGBA dimensions mismatch');
- let current=new Uint8ClampedArray(source);
+ let current:Uint8ClampedArray=new Uint8ClampedArray(source);
  for(const look of looks){
   if(!(look.id in RECIPES))throw new Error('Unsupported look: '+look.id);
   const strength=clamp(Number.isFinite(look.strength)?look.strength:0);
