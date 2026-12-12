@@ -33,7 +33,10 @@
     "@noble/hashes": "^1.8.0",
     "fflate": "^0.8.2",
     "qrcode": "^1.5.4",
-    "jsqr": "^1.4.0"
+    "jsqr": "^1.4.0",
+    "expo-share-intent": "^5.0.0",
+    "expo-linking": "~8.0.12",
+    "expo-constants": "~18.0.14"
   },
   "devDependencies": {
     "@types/react": "~19.1.10",

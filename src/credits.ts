@@ -236,6 +236,21 @@ export const CREDIT_GROUPS: CreditGroup[] = [
     "title": "Runtime dependencies",
     "entries": [
       {
+        "name": "expo-share-intent",
+        "url": "https://www.npmjs.com/package/expo-share-intent",
+        "detail": "^5.0.0 - npm package; upstream license and package metadata."
+      },
+      {
+        "name": "expo-linking",
+        "url": "https://www.npmjs.com/package/expo-linking",
+        "detail": "~8.0.12 - npm package; upstream license and package metadata."
+      },
+      {
+        "name": "expo-constants",
+        "url": "https://www.npmjs.com/package/expo-constants",
+        "detail": "~18.0.14 - npm package; upstream license and package metadata."
+      },
+      {
         "name": "@noble/hashes",
         "detail": "^1.8.0 - npm package; upstream license and package metadata.",
         "url": "https://www.npmjs.com/package/@noble/hashes"
@@ -459,6 +474,76 @@ export const CREDIT_GROUPS: CreditGroup[] = [
         "name": "InstantLink repository",
         "url": "https://github.com/wu-hongjun/InstantLink",
         "detail": "Community protocol research reference only."
+      }
+    ]
+  },
+  {
+    "title": "Sticker integration research",
+    "entries": [
+      {
+        "name": "Telegram sticker formats",
+        "url": "https://core.telegram.org/stickers",
+        "detail": "Static, vector and video formats."
+      },
+      {
+        "name": "Telegram sticker API",
+        "url": "https://core.telegram.org/api/stickers",
+        "detail": "Official protocol and format reference; no account access integrated."
+      },
+      {
+        "name": "Telegram Desktop sticker saving discussion",
+        "url": "https://github.com/telegramdesktop/tdesktop/issues/6276",
+        "detail": "Community evidence of static sticker Save File As support."
+      },
+      {
+        "name": "WhatsApp sticker developer repository",
+        "url": "https://github.com/WhatsApp/stickers",
+        "detail": "Official third-party pack publishing specification, not a private sticker reader."
+      },
+      {
+        "name": "WhatsApp Android sticker documentation",
+        "url": "https://github.com/WhatsApp/stickers/blob/main/Android/README.md",
+        "detail": "WebP formats and ContentProvider direction."
+      },
+      {
+        "name": "WhatsApp media directory guide",
+        "url": "https://www.popsci.com/story/diy/export-whatsapp-stickers-to-telegram/",
+        "detail": "Community file export workflow; paths vary."
+      },
+      {
+        "name": "Samsung custom stickers",
+        "url": "https://www.samsung.com/us/support/answer/ANS10003677/",
+        "detail": "Official Gallery and keyboard sticker guidance."
+      },
+      {
+        "name": "Samsung Image Clipper",
+        "url": "https://r2.community.samsung.com/t5/CamCyclopedia/Image-Clipper/ba-p/13831421",
+        "detail": "Samsung community reference for saving or sharing cutouts."
+      },
+      {
+        "name": "Android receive shared data",
+        "url": "https://developer.android.com/training/sharing/receive",
+        "detail": "ACTION_SEND and granted URI permissions."
+      },
+      {
+        "name": "Expo Share Intent - achorein",
+        "url": "https://github.com/achorein/expo-share-intent",
+        "detail": "MIT-licensed native image share integration."
+      },
+      {
+        "name": "Expo Share Intent 5.0.0 reference",
+        "url": "https://github.com/achorein/expo-share-intent/tree/v5.0.0",
+        "detail": "SDK 54 compatibility and hook source reference."
+      },
+      {
+        "name": "Expo DocumentPicker",
+        "url": "https://docs.expo.dev/versions/latest/sdk/document-picker/",
+        "detail": "User-selected files."
+      },
+      {
+        "name": "Expo ImageManipulator",
+        "url": "https://docs.expo.dev/versions/latest/sdk/imagemanipulator/",
+        "detail": "Local static image normalization."
       }
     ]
   }

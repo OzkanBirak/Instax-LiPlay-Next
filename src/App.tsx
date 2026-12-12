@@ -20,6 +20,9 @@ import { finalizeNativeQr } from './archiveStorage';
 import Acknowledgements from './Acknowledgements';
 import AboutProject from './AboutProject';
 import FeedbackPanel from './FeedbackPanel';
+import StickerLibrary from './StickerLibrary';
+import { LIBRARY_KEY, MAX_LAYERS, readLibraryIndex, type LibrarySticker } from './stickerModel';
+import { useIncomingStickers } from './incomingStickers';
 
 type Screen = 'home' | 'connect' | 'devices' | 'editor' | 'frames' | 'shortcuts' | 'settings';
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
@@ -167,6 +170,12 @@ export default function App() {
   const [frameName,setFrameName]=useState('New frame');
   const [stickers,setStickers]=useState<Sticker[]>([]);
   const [selectedSticker,setSelectedSticker]=useState<string|null>(null);
+  const [library,setLibrary]=useState<LibrarySticker[]>([]);
+  const [libraryReady,setLibraryReady]=useState(false);
+  const [libraryOpen,setLibraryOpen]=useState(false);
+  const incomingStickers=useIncomingStickers();
+  useEffect(()=>{let active=true;AsyncStorage.getItem(LIBRARY_KEY).then(raw=>{if(active){setLibrary(readLibraryIndex(raw));setLibraryReady(true);}}).catch(()=>{if(active)setMessage('Could not read the sticker library. Existing data was not overwritten.');});return()=>{active=false;};},[]);
+  useEffect(()=>{if(incomingStickers.pending)setLibraryOpen(true);},[incomingStickers.pending]);
   const [message,setMessage]=useState('');
   const [loaded,setLoaded]=useState(false);
   const previewRef=useRef<View>(null);
@@ -184,12 +193,12 @@ export default function App() {
   useEffect(()=>{if(loaded)AsyncStorage.setItem(STORE_KEY,JSON.stringify({devices:devices.map(d=>({...d,connected:false})),presets,shortcuts})).catch(()=>{});},[devices,presets,shortcuts,loaded]);
 
   const openFile=useCallback(async (mode:'photo'|'sticker')=>{
+    if(mode==='sticker'){setLibraryOpen(true);return;}
     try {
-      const res=await DocumentPicker.getDocumentAsync({type:mode==='photo'?'image/*':['image/png','image/jpeg','image/webp'],copyToCacheDirectory:true,multiple:false});
+      const res=await DocumentPicker.getDocumentAsync({type:'image/*',copyToCacheDirectory:true,multiple:false});
       if(res.canceled||!res.assets?.[0])return;
       const asset=res.assets[0];
-      if(mode==='photo'){setArchiveQr(null);setPhoto(asset.uri);setScreen('editor');setMessage('Image loaded from Files.');}
-      else {const id=uid();setStickers(list=>[...list,{id,uri:asset.uri,name:asset.name||'Sticker',x:200,y:220,size:145}]);setSelectedSticker(id);show('Sticker added to layers.');}
+      setArchiveQr(null);setPhoto(asset.uri);setScreen('editor');setMessage('Image loaded from Files.');
     } catch(e){show('Could not select file: '+String(e));}
   },[]);
   const openGallery=useCallback(async()=>{
@@ -211,9 +220,9 @@ export default function App() {
       else { await connectDevice(d);setDevices(list=>list.map(x=>({...x,connected:x.id===d.id})));setActiveId(d.id);show('RFCOMM connection established. The print protocol is not implemented yet.'); }
     }catch(e){show('Connection: '+String(e));}
   },[activeId]);
-  const applyPreset=(p:FramePreset)=>{setBorder(p.border);setBorderColor(p.color);setCaption(p.caption);setFilter(p.filter);setScreen('editor');show(p.name+' applied.');};
+  const applyPreset=(p:FramePreset)=>{const layers:Sticker[]=[];for(const layer of p.stickers||[]){const asset=library.find(x=>x.id===layer.assetId);if(!asset){show('A sticker used by this frame is missing. Restore the sticker library first.');return;}layers.push({...layer,uri:asset.uri,name:asset.name});}setStickers(layers);setSelectedSticker(null);setBorder(p.border);setBorderColor(p.color);setCaption(p.caption);setFilter(p.filter);setScreen('editor');show(p.name+' applied.');};
   const saveFrame=()=>{
-    const preset:FramePreset={id:uid(),name:frameName.trim()||'New frame',border,color:borderColor,caption,filter};
+    const preset:FramePreset={id:uid(),name:frameName.trim()||'New frame',border,color:borderColor,caption,filter,stickers:stickers.map(st=>({...st,uri:''}))};
     setPresets(list=>[...list,preset]);show('Frame saved. Assign it on the Shortcuts screen.');
   };
   const updateShortcut=(slot:number,p:FramePreset)=>setShortcuts(old=>old.map((v,i)=>i===slot?{frameId:p.id,filter:p.filter}:v));
@@ -237,19 +246,23 @@ export default function App() {
           ctx.strokeRect(imageX+ctx.lineWidth/2,imageY+ctx.lineWidth/2,imageW-ctx.lineWidth,imageH-ctx.lineWidth);
           if(border==='double'){ctx.lineWidth=2;ctx.strokeRect(imageX+14,imageY+14,imageW-28,imageH-28);}
         }
-        for(const sticker of stickers){try{const im=await load(sticker.uri);ctx.drawImage(im,imageX+sticker.x,imageY+sticker.y,sticker.size,sticker.size);}catch{}}
+        ctx.save();const inset=border==='none'?0:border==='neon'?9:border==='double'?6:2;ctx.beginPath();ctx.rect(imageX+inset,imageY+inset,imageW-inset*2,imageH-inset*2);ctx.clip();
+        for(const sticker of stickers){const im=await load(sticker.uri);ctx.drawImage(im,imageX+inset+sticker.x,imageY+inset+sticker.y,sticker.size,sticker.size);}ctx.restore();
         ctx.fillStyle=C.ink;ctx.font='600 21px sans-serif';ctx.textAlign='center';ctx.fillText(caption,WIDTH/2,HEIGHT-23,WIDTH-40);
         if(archiveQr){ctx.fillStyle='#FFFFFF';ctx.fillRect(archiveQr.x,archiveQr.y,archiveQr.side,archiveQr.side);ctx.fillStyle='#000000';for(const r of qrRuns(archiveQr))ctx.fillRect(archiveQr.x+r.x,archiveQr.y+r.y,r.w,r.h);verifyPrintQr(ctx.getImageData(0,0,WIDTH,HEIGHT).data,WIDTH,HEIGHT,archiveQr);}
         const a=document.createElement('a');a.download='instax-600x800.png';a.href=cv.toDataURL('image/png');a.click();
         show('600 × 800 PNG downloaded. No camera print command was sent.');
       } else {
         if(!previewRef.current)throw new Error('The image is not ready yet.');
+        for(const st of stickers)await new Promise<void>((resolve,reject)=>Image.getSize(st.uri,()=>resolve(),()=>reject(Error('A sticker file is missing or unreadable.'))));
         const uri=await captureRef(previewRef,{format:'png',quality:1,result:'tmpfile',width:WIDTH,height:HEIGHT});
         await Sharing.shareAsync(archiveQr?await finalizeNativeQr(uri,archiveQr):uri,{mimeType:'image/png',dialogTitle:'Share the 600 × 800 Instax design'});
         show('The 600 × 800 image is ready in the share sheet.');
       }
     }catch(e){show('Export error: '+String(e));}
   };
+  const addLibrarySticker=(item:LibrarySticker)=>{if(stickers.length>=MAX_LAYERS){show('Limit: 24 sticker layers.');return;}const id=uid();setStickers(old=>old.length<MAX_LAYERS?[...old,{id,assetId:item.id,name:item.name,uri:item.uri,x:200,y:220,size:145}]:old);setSelectedSticker(id);setLibraryOpen(false);if(screen!=='editor'&&screen!=='frames')setScreen('frames');show('Sticker added. Edit its position and size in Frame Studio.');};
+  const stickerInUse=(id:string)=>stickers.some(s=>s.assetId===id)||presets.some(p=>p.stickers?.some(s=>s.assetId===id));
   const selected=stickers.find(s=>s.id===selectedSticker);
   const updateSticker=(id:string,patch:Partial<Sticker>)=>setStickers(list=>list.map(s=>s.id===id?{...s,...patch}:s));
   const selectNav=(next:Screen)=>{setScreen(next);setMessage('');};
@@ -384,13 +397,14 @@ export default function App() {
         <View style={styles.chipsRow}>{['#FFFFFF','#212121','#FFFF1E','#FF709A','#83D8D0','#9F8DF3'].map(c=><TouchableOpacity accessibilityLabel={'Color '+c} onPress={()=>setBorderColor(c)} key={c} style={[styles.colorDot,{backgroundColor:c,borderWidth:borderColor===c?3:1,borderColor:borderColor===c?C.ink:'#CCCCCC'}]}/>)}</View>
         <SectionHeading title="Text & Typography"/>
         <TextInput value={caption} placeholder="Add a note beneath your photo" onChangeText={setCaption} style={styles.lightInput}/>
-        <SectionHeading title="Sticker Layers" caption="Import PNG or WebP stickers exported from Samsung, WhatsApp, or Telegram using the system Files picker."/>
-        <Pill onPress={()=>void openFile('sticker')} icon="add-circle-outline">Add Sticker File</Pill>
+        <SectionHeading title="Sticker Layers" caption="Import and reuse static stickers from Telegram, WhatsApp, Samsung Gallery, or local files."/>
+        <Pill onPress={()=>void openFile('sticker')} icon="add-circle-outline">Sticker Library</Pill>
         {stickers.map(st=><TouchableOpacity key={st.id} onPress={()=>setSelectedSticker(st.id)} style={[styles.layerRow,selectedSticker===st.id&&{borderColor:C.ink}]}><Image source={{uri:st.uri}} style={{width:36,height:36}}/><Text numberOfLines={1} style={{flex:1}}>{st.name}</Text><Ionicons name="reorder-three" size={24}/></TouchableOpacity>)}
         {selected&&<View style={styles.layerPanel}><Text style={{fontWeight:'700',marginBottom:12}}>Selected layer: {selected.name}</Text><Text style={{fontSize:12,color:C.muted}}>POSITION</Text><View style={styles.chipsRow}><MonoButton name="arrow-back" label="Left" onPress={()=>updateSticker(selected.id,{x:Math.max(0,selected.x-20)})}/><MonoButton name="arrow-forward" label="Right" onPress={()=>updateSticker(selected.id,{x:Math.min(540,selected.x+20)})}/><MonoButton name="arrow-up" label="Up" onPress={()=>updateSticker(selected.id,{y:Math.max(0,selected.y-20)})}/><MonoButton name="arrow-down" label="Down" onPress={()=>updateSticker(selected.id,{y:Math.min(630,selected.y+20)})}/></View><View style={{marginTop:12,flexDirection:'row',gap:10}}><Pill onPress={()=>updateSticker(selected.id,{size:Math.min(500,selected.size+20)})}>Size +</Pill><Pill dark onPress={()=>updateSticker(selected.id,{size:Math.max(30,selected.size-20)})}>Size −</Pill></View><TouchableOpacity onPress={()=>{setStickers(old=>old.filter(s=>s.id!==selected.id));setSelectedSticker(null);}} style={{marginTop:15}}><Text style={{color:'#A84242'}}>Delete Layer</Text></TouchableOpacity></View>}
         <SectionHeading title="Saved Frames"/>
         <View style={styles.chipsRow}>{presets.map(p=><Chip key={p.id} active={false} onPress={()=>applyPreset(p)}>{p.name}</Chip>)}</View>
         <View style={{marginTop:22}}><Pill onPress={saveFrame} icon="save-outline">Save Frame</Pill></View>
+        {presets.filter(p=>p.id!=='classic'&&p.id!=='neon').map(p=><TouchableOpacity key={p.id} accessibilityRole="button" onPress={()=>{setPresets(old=>old.filter(x=>x.id!==p.id));setShortcuts(old=>old.map(x=>x.frameId===p.id?{...x,frameId:'classic'}:x));show('Saved frame removed: '+p.name);}} style={{padding:10}}><Text style={{color:'#873838'}}>Remove saved frame: {p.name}</Text></TouchableOpacity>)}
         <View style={{height:85}}/>
       </ScrollView>}
       {screen==='shortcuts'&&<ScrollView contentContainerStyle={styles.content}>
@@ -409,6 +423,7 @@ export default function App() {
         <SectionHeading title="Application Modules"/>
         <Pill onPress={()=>selectNav('devices')} icon="bluetooth-outline">Device Management</Pill>
         <View style={{marginTop:12}}><Pill onPress={()=>selectNav('frames')} icon="layers-outline">Frame Studio</Pill></View>
+        <View style={{marginTop:12}}><Pill onPress={()=>setLibraryOpen(true)} icon="happy-outline">Sticker Library</Pill></View>
         <Text style={styles.notice}>Camera firmware is not modified. Unverified print commands are never sent.</Text>
         <AboutProject/>
         <FeedbackPanel/>
@@ -417,6 +432,7 @@ export default function App() {
         <SoundArchive onApply={(uri,qr)=>{setStickers([]);setSelectedSticker(null);setCaption('');setFilter('normal');setPhoto(uri);setArchiveQr(qr);setScreen('editor');show('Drive QR added to the new print composition.');}}/>
         <Acknowledgements/>
       </ScrollView>}
+      <StickerLibrary visible={libraryOpen} ready={libraryReady} library={library} onChange={setLibrary} onClose={()=>setLibraryOpen(false)} onAdd={addLibrarySticker} inUse={stickerInUse} incoming={incomingStickers}/>
       {screen!=='connect'&&screen!=='editor'&&Navigation}
       {Boolean(message)&&<TouchableOpacity onPress={()=>setMessage('')} style={[styles.message,screen==='editor'&&{backgroundColor:'#4B4B4B'}]}><Ionicons name="information-circle-outline" color={C.neon} size={21}/><Text style={{fontSize:12,color:C.white,flex:1}}>{message}</Text><Ionicons name="close" color={C.white} size={16}/></TouchableOpacity>}
     </View>

@@ -24,7 +24,19 @@
     },
     "plugins": [
       "expo-document-picker",
-      "expo-image-picker"
+      "expo-image-picker",
+      [
+        "expo-share-intent",
+        {
+          "disableIOS": true,
+          "androidIntentFilters": [
+            "image/*"
+          ],
+          "androidMultiIntentFilters": [
+            "image/*"
+          ]
+        }
+      ]
     ]
   }
 }

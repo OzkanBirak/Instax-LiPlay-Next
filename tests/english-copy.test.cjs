@@ -121,3 +121,18 @@ test('Sound Archive validates capture dates, preserves original bytes, and decod
   assert.ok(qr.module>=3);const pixels=new Uint8ClampedArray(600*800*4);a.paintQr(pixels,600,800,qr);a.verifyPrintQr(pixels,600,800,qr);
   assert.ok(fs.readFileSync(path.join(root,'src/App.tsx'),'utf8').includes('<SoundArchive onApply='));
 });
+
+
+test('Sticker import validates static image headers, dimensions, hashes and persistent library metadata',()=>{
+  const ts=require('typescript');const code=ts.transpileModule(fs.readFileSync(path.join(root,'src/stickerModel.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,esModuleInterop:true}}).outputText;
+  const m={exports:{}};new Function('module','exports','require',code)(m,m.exports,require);const a=m.exports;
+  const png=Uint8Array.from(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aM9sAAAAASUVORK5CYII=','base64'));
+  assert.deepEqual(a.inspectSticker(png),{format:'png',width:1,height:1});
+  const tooLarge=png.slice();new DataView(tooLarge.buffer).setUint32(16,5000);assert.throws(()=>a.inspectSticker(tooLarge),/limit/);
+  const animation=png.slice();animation.set([97,99,84,76],37);assert.throws(()=>a.inspectSticker(animation),/Animated PNG/);
+  const webp=new Uint8Array(30);webp.set(Buffer.from('RIFF'),0);new DataView(webp.buffer).setUint32(4,22,true);webp.set(Buffer.from('WEBPVP8X'),8);new DataView(webp.buffer).setUint32(16,10,true);webp[20]=2;assert.throws(()=>a.inspectSticker(webp),/Animated WebP/);webp[20]=0;assert.deepEqual(a.inspectSticker(webp),{format:'webp',width:1,height:1});
+  assert.throws(()=>a.inspectSticker(Uint8Array.from([1,2,3])));assert.deepEqual(a.fitSticker(512,256),{width:512,height:256,x:0,y:128});
+  const id=a.stickerHash(png);assert.equal(id.length,64);const item={id,name:'Sticker',source:'Telegram',uri:'data:image/png;base64,abc',createdAt:1};assert.deepEqual(a.readLibraryIndex(JSON.stringify([item])),[item]);assert.throws(()=>a.readLibraryIndex(JSON.stringify([item,item])));
+  assert.throws(()=>a.readLibraryIndex(JSON.stringify([{...item,uri:'https://example.test/a.png'}])));
+  const app=fs.readFileSync(path.join(root,'src/App.tsx'),'utf8');assert.ok(app.includes('<StickerLibrary'));assert.ok(app.includes('assetId:item.id'));const config=JSON.parse(fs.readFileSync(path.join(root,'app.json'),'utf8'));assert.ok(config.expo.plugins.some(p=>Array.isArray(p)&&p[0]==='expo-share-intent'&&p[1].androidMultiIntentFilters.includes('image/*')));
+});

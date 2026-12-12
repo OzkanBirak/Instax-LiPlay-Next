@@ -68,7 +68,7 @@ The [official Fujifilm Mini LiPlay FAQ](https://www.instax.com/mini_liplay/en/su
 
 ## Stickers and privacy
 
-The app imports user-selected, shared, or exported PNG/JPG/WebP files. It does **not** access private Samsung, WhatsApp, or Telegram sticker databases. Direct Android `ACTION_SEND` support requires an additional native intent integration. Do not publish HCI logs containing private photographs or pairing information.
+Open Sticker Library from the Print Editor smile icon, Frame Studio, or Settings. Import static PNG/WebP/JPEG from Telegram Desktop exports, WhatsApp's user-accessible media folder, Samsung Gallery Image Clipper, or the system picker. Android single/multiple image sharing is supported through a rebuilt native app (expo-share-intent 5.x); review and explicitly approve incoming images. The library stores 512 x 512 transparent PNG copies locally, deduplicates by SHA-256, groups by source, and preserves asset references in saved frames. Reuse an asset as independent print layers. Animated WebP/APNG, Telegram TGS/WebM and GIF require a still PNG export first. No private messaging or keyboard databases, accounts, or cloud uploads are used. See [Sticker integration guide](docs/STICKERS.md) for platform paths, limitations and testing. Do not publish HCI logs containing private photographs or pairing information.
 
 ## Quality checks
 
@@ -156,6 +156,9 @@ Thank you to the open-source maintainers, researchers and authors listed below. 
 
 ### Runtime dependencies
 
+- [expo-share-intent](https://www.npmjs.com/package/expo-share-intent) - ^5.0.0 - npm package; upstream license and package metadata.
+- [expo-linking](https://www.npmjs.com/package/expo-linking) - ~8.0.12 - npm package; upstream license and package metadata.
+- [expo-constants](https://www.npmjs.com/package/expo-constants) - ~18.0.14 - npm package; upstream license and package metadata.
 - [@noble/hashes](https://www.npmjs.com/package/@noble/hashes) - ^1.8.0 - npm package; upstream license and package metadata.
 - [fflate](https://www.npmjs.com/package/fflate) - ^0.8.2 - npm package; upstream license and package metadata.
 - [qrcode](https://www.npmjs.com/package/qrcode) - ^1.5.4 - npm package; upstream license and package metadata.
@@ -207,3 +210,19 @@ Thank you to the open-source maintainers, researchers and authors listed below. 
 - [Google OAuth best practices](https://developers.google.com/identity/protocols/oauth2/resources/best-practices) - Credential and token protection guidance.
 - [InstantLink reverse engineering](https://wu-hongjun.github.io/InstantLink/development/reverse-engineering/) - Community Bluetooth capture methodology; no code reused.
 - [InstantLink repository](https://github.com/wu-hongjun/InstantLink) - Community protocol research reference only.
+
+### Sticker integration research
+
+- [Telegram sticker formats](https://core.telegram.org/stickers) - Static, vector and video formats.
+- [Telegram sticker API](https://core.telegram.org/api/stickers) - Official protocol and format reference; no account access integrated.
+- [Telegram Desktop sticker saving discussion](https://github.com/telegramdesktop/tdesktop/issues/6276) - Community evidence of static sticker Save File As support.
+- [WhatsApp sticker developer repository](https://github.com/WhatsApp/stickers) - Official third-party pack publishing specification, not a private sticker reader.
+- [WhatsApp Android sticker documentation](https://github.com/WhatsApp/stickers/blob/main/Android/README.md) - WebP formats and ContentProvider direction.
+- [WhatsApp media directory guide](https://www.popsci.com/story/diy/export-whatsapp-stickers-to-telegram/) - Community file export workflow; paths vary.
+- [Samsung custom stickers](https://www.samsung.com/us/support/answer/ANS10003677/) - Official Gallery and keyboard sticker guidance.
+- [Samsung Image Clipper](https://r2.community.samsung.com/t5/CamCyclopedia/Image-Clipper/ba-p/13831421) - Samsung community reference for saving or sharing cutouts.
+- [Android receive shared data](https://developer.android.com/training/sharing/receive) - ACTION_SEND and granted URI permissions.
+- [Expo Share Intent - achorein](https://github.com/achorein/expo-share-intent) - MIT-licensed native image share integration.
+- [Expo Share Intent 5.0.0 reference](https://github.com/achorein/expo-share-intent/tree/v5.0.0) - SDK 54 compatibility and hook source reference.
+- [Expo DocumentPicker](https://docs.expo.dev/versions/latest/sdk/document-picker/) - User-selected files.
+- [Expo ImageManipulator](https://docs.expo.dev/versions/latest/sdk/imagemanipulator/) - Local static image normalization.
