@@ -1,19 +1,19 @@
-# Snapseed 2.22 araştırması → Instax LiPlay Next
+# Snapseed 2.22 research → Instax LiPlay Next
 
-> **Provenans kuralı:** Bu projede `VERIFIED_FROM_APK` ile `ESTIMATED_CLEAN_ROOM` asla aynı iddia değildir. Google/Nik kaynak kodları, preset ikilileri ve PNG LUT dosyaları depoya kopyalanmamıştır.
+> **Provenance rule:** `VERIFIED_FROM_APK` and `ESTIMATED_CLEAN_ROOM` are separate evidence categories. No Google/Nik source code, binary presets, or PNG LUT assets have been copied into the repository.
 
-## Referans APK
+## Reference APK
 
-- Paket: `com.niksoftware.snapseed`
-- Sürüm: `2.22.0.633363672`
-- Yerel araştırmada belirtilen SHA-256: `1957f2b4ff164f740f65793f45bc9cd83592f2027c8a27238fa7f7d42d87e256`
-- Doğrudan APK araştırması: `classes.dex`, `classes2.dex`, `lib/arm64-v8a/libsnapseed_native.so`, `assets/presets/` ve 14 adet 256×16 Noir LUT PNG varlığı raporlandı.
-- Toplam 11 `.preset` dosyası. Protobuf wire-format benzeri alanlar ve gömülü float32 değerleri görüldü, **ancak alanların parametre adları ve preset UUID'lerinin Look adlarına eşlemesi doğrulanmadı**.
-- Bu nedenle hiçbir sayısal katsayı `Snapseed'in orijinal ayarı` olarak sunulmaz.
+- **Package:** `com.niksoftware.snapseed`
+- **Version:** `2.22.0.633363672`
+- **SHA-256 previously reported during local analysis:** `1957f2b4ff164f740f65793f45bc9cd83592f2027c8a27238fa7f7d42d87e256`
+- Earlier static inspection reported `classes.dex`, `classes2.dex`, `lib/arm64-v8a/libsnapseed_native.so`, `assets/presets/`, and fourteen 256 × 16 Noir LUT PNG assets.
+- Eleven `.preset` files were located. Their contents appeared to include protobuf wire-format fields and embedded float32 values. **Their parameter meanings and UUID-to-Look mappings have not been verified.**
+- No numeric coefficient is presented as an original Snapseed setting.
 
-### APK preset envanteri (doğrulanmış ikili varlık bilgisi, **isim eşleşmesi yok**)
+### Preset inventory (binary asset metadata; **Look names not mapped**)
 
-| UUID | Bayt |
+| UUID | Bytes |
 | --- | ---: |
 | `62d11316-5023-11e7-b114-b2f933d5fe66` | 116 |
 | `fd465578-769d-11e7-b5a5-be2e44b06b34` | 54 |
@@ -27,55 +27,55 @@
 | `657dba3a-5021-11e7-b114-b2f933d5fe66` | 1265 |
 | `fd465190-769d-11e7-b5a5-be2e44b06b34` | 96 |
 
-**Eşleşmemiş olsalar da 11 Look adı bağımsız kaynaklarla teyit edilmiştir:** Portrait, Smooth, Pop, Accentuate, Faded Glow, Morning, Bright, Fine Art, Push, Structure, Silhouette.
+The eleven classic Look names were identified independently, without mapping them to preset UUIDs: **Portrait, Smooth, Pop, Accentuate, Faded Glow, Morning, Bright, Fine Art, Push, Structure, and Silhouette.**
 
-## Uygulanmış sürüm: temiz-oda filtre motoru
+## Implemented independent filter engine
 
-Kaynak: `src/imageEngine.ts`. Tüm tarifler `ESTIMATED_CLEAN_ROOM` niteliğindedir. Kodda her Look'un parametreleri ve işlem mantığı açıkça görülebilir; **hiçbiri Snapseed APK'sından çıkarılmış, isimlendirilmiş orijinal reçete olarak sunulmaz.**
+Source: `src/imageEngine.ts`. All recipes are `ESTIMATED_CLEAN_ROOM` implementations. Their coefficients and processing operations are declared in source code. **No recipe is claimed to be an original Snapseed preset extracted from the APK.**
 
-| Arayüz | Look ID | Yöntem |
+| UI section | Look ID | Independent implementation |
 | --- | --- | --- |
-| Smart Print | portrait | Adaptif parlak alan sıkıştırma, cilt tonuna daha hafif lokal kontrast |
-| Smart Print | rich | Snapseed Accentuate referanslı deneysel vibrance ve lokal kontrast |
-| Diğer filtreler | smooth | Düşük mikro-kontrast ve yumuşak tonlar |
-| Diğer filtreler | pop | Vibrance ve lokal kontrast |
-| Diğer filtreler | fadedGlow | Siyah seviye kaldırma ve ton sıkıştırma |
-| Diğer filtreler | morning | Sıcak tonlama |
-| Diğer filtreler | bright | Pozlama ve parlak alan dengeleme |
-| Diğer filtreler | fineArt | Yumuşak siyah-beyaz |
-| Diğer filtreler | push | Yüksek kontrast siyah-beyaz |
-| Diğer filtreler | structure | Yerel detay artırılmış siyah-beyaz |
-| Diğer filtreler | silhouette | Gölge ve orta tonları koyulaştırılmış siyah-beyaz |
+| Smart Print | portrait | Adaptive highlight reduction with softer local contrast on skin-like colors |
+| Smart Print | rich | Experimental vibrance and local contrast inspired by Accentuate |
+| Other Filters | smooth | Reduced local contrast and soft tones |
+| Other Filters | pop | Increased vibrance and local contrast |
+| Other Filters | fadedGlow | Lifted black level and compressed tonal range |
+| Other Filters | morning | Subtle warm color grading |
+| Other Filters | bright | Brighter exposure with highlight protection |
+| Other Filters | fineArt | Gentle black-and-white conversion |
+| Other Filters | push | High-contrast black-and-white conversion |
+| Other Filters | structure | Black-and-white rendering with increased local detail |
+| Other Filters | silhouette | Darkened shadows and midtones in black and white |
 
-11 Look, birbirinden bağımsız tanımlarla çalışır. 0–100 arası filtre yoğunluğu, orijinal işlenmiş renkler arasında **linear-light blend** kullanır. Filtre zinciri silinip yeniden işlenebilir; Undo piksel geçmişi değil edit-state geçmişi tutar. RGB görüntü kanalları [0,255] aralığına sıkıştırılır; alpha aynen korunur.
+The eleven Looks have independent processing recipes. Filter intensity between 0% and 100% uses **linear-light blending** between original and processed colors. Undo stores an editing-state history and re-renders from the original image rather than storing full image buffers. RGB values are clamped to [0, 255]; alpha is preserved.
 
-Öneri motoru histogram, clipping, RMS kontrast ve üst görüntü bölgesindeki parlak alanlardan yararlanır. Üst bölgenin parlak olması **gökyüzü algılaması değildir**. Ayrıca gerçek yüz segmentasyonu, derinlik analizi, renk hedefli yerel maske ve cihaz/film LUT kalibrasyonu henüz yoktur.
+The automatic recommendation engine uses a luminance histogram, highlight clipping, RMS contrast, and brightness in the upper image region. **Bright pixels at the top of an image are not equivalent to semantic sky detection.** Face segmentation, depth analysis, selective masking, and device/film LUT calibration are not implemented.
 
-### Platform durumu
+### Platform status
 
-- **Web / Electron'daki web sayfası:** Canvas tabanlı önizleme ve PNG export için filtre zinciri uygulanır.
-- **Android React Native:** `src/imageRender.android.ts` eklendi. Expo ImageManipulator kaynak fotoğrafı merkezden 600×800'e keser, Expo FileSystem + `upng-js` PNG piksellerini `src/imageEngine.ts` üzerinden işleyip yeniden kaydeder. Android önizleme ve PNG paylaşımı böylece **kod düzeyinde** işlenmiş görüntüyü kullanır. Bu hat gerçek Android cihazda henüz test edilmedi; JS thread üzerindeki ağır RGBA işlemleri performans ve bellek riski taşır. Daha hızlı Skia/JSI backend ikinci aşamadır.
-- **LiPlay baskı:** 600×800 sadece uygulama çalışma tuvalidir. HCI kaydıyla gerçek baskı protokolü henüz doğrulanmadı; yazdırma paketleri kapalıdır.
-- **Fiziksel renk:** ColorChecker ve tam gelişmiş Instax film baskıları üzerinde ΔE testleri henüz yapılmadı. Filtrelerin filmde daha canlı sonuç verme garantisi yoktur.
+- **Web / Electron:** HTML Canvas applies the filter chain for preview and PNG export.
+- **Android React Native:** `src/imageRender.android.ts` uses Expo ImageManipulator to center-crop to 600 × 800, and Expo FileSystem with `upng-js` to decode PNG pixels, process them using the shared TypeScript engine, and re-encode the result. Android preview and sharing are intended to use this image. **This pipeline has not yet been tested on a physical Android device.** Full-frame JavaScript RGBA processing may be memory- and CPU-intensive. Skia/JSI acceleration may be considered in a later release.
+- **LiPlay printing:** 600 × 800 is the editing canvas, not a confirmed Bluetooth print-payload format. Unverified camera commands are disabled.
+- **Physical film color:** No ColorChecker/ΔE tests on fully developed Instax prints have been performed. More vivid or accurate film prints are not guaranteed.
 
-### Doğrulama
+### Verification
 
-`npm run typecheck` ve `npm run test:engine` komutları GitHub Actions iş akışında bulunur. Testler 11 Look envanteri, alpha korunması, 0/100 yoğunluk uçları, determinizm, Undo modeline uygun state rendering, analiz ve siyah-beyaz dönüşümlerini kapsar.
+`npm run typecheck` and `npm run test:engine` are configured in GitHub Actions. Unit tests cover all eleven Look definitions, alpha preservation, filter intensity endpoints, deterministic processing, undo-compatible edit state, luminance analysis, and black-and-white conversion.
 
-Bu testler gerçek Snapseed ile piksel düzeyinde eşdeğerliği **test etmez**. Bunun için aynı görüntülerin Snapseed 2.22'de 11 Look ile dışa aktarılması, hizalanması ve karşılaştırmalı color-distance / SSIM ölçümleri gerekir.
+These tests **do not prove pixel-level equivalence with Snapseed**. Such a comparison would require applying each Look to identical source images in Snapseed 2.22, aligning the outputs, and measuring color distance and SSIM.
 
-## Kaynaklar
+## Sources
 
 - Google Snapseed Tune Image: https://support.google.com/snapseed/answer/6157802
 - Google Snapseed Details / Structure: https://support.google.com/snapseed/answer/6157856?hl=en
 - Google Snapseed Automatic: https://support.google.com/snapseed/answer/3110878?hl=en
-- Snapseed Looks kataloğu: https://photogpedia.com/how-to-use-snapseed-editing-photos-made-easy/
-- Proje: https://github.com/OzkanBirak/instax-LiPlay-next
+- Snapseed Looks overview: https://photogpedia.com/how-to-use-snapseed-editing-photos-made-easy/
+- Repository: https://github.com/OzkanBirak/instax-LiPlay-next
 
-## Sonraki teknik doğrulama
+## Next verification steps
 
-1. DEX / native köprü üzerinde `nativeActivatePreset` çağrısına gönderilen UUID'leri 11 Look adıyla ilişkilendir.
-2. Protobuf extension numaralarını parametre adlarıyla statik/dinamik testlerle eşleştir; yalnızca o zaman orijinal sayıları isimlendir.
-3. Android Expo bitmap hattını cihaz üzerinde çalıştır; EXIF orientation, dosya izinleri, PNG codec, performans ve paylaşımı test et.
-4. Web–Android golden-image farklarını karşılaştır; görsel bozulma ve renk gamutunu ölç.
-5. Fiziksel LiPlay baskılarında film profilini kalibre et.
+1. Trace preset UUIDs passed to `nativeActivatePreset` and map them to the eleven Look names through DEX/native bridge analysis.
+2. Match protobuf extension IDs to processing parameters using static and dynamic observations before claiming original numeric settings.
+3. Validate Android bitmap processing, EXIF orientation, permissions, PNG codec behavior, performance, and sharing on a real device.
+4. Compare web and Android golden-image output for color and gamut differences.
+5. Calibrate the film color profile using physical LiPlay prints.
