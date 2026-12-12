@@ -79,3 +79,7 @@ Source: [EffortlessMetrics/SwiftMTP-dev](https://github.com/EffortlessMetrics/Sw
 | Write resume disabled | Yes |
 
 These are proposed **USB/MTP** parameters, not Bluetooth RFCOMM/GATT settings, print packet constants, or confirmed camera capabilities. The application does not open USB sessions, exchange MTP commands, transfer files over USB, or write firmware. The LiPlay's Micro USB and USB-C charging variants have not been shown by this record to support MTP in practice.
+
+## Sound Archive research
+
+See [SOUND_ARCHIVE.md](SOUND_ARCHIVE.md). Manual import and Drive QR export are separate from the unverified camera media and audio-transfer protocol. No new camera opcodes are enabled.

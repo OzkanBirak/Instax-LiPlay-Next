@@ -97,3 +97,25 @@ test('Mini catalog includes exactly the supplied Mini entries and safe Amazon se
   assert.equal(MINI_FILMS.filter(f=>f.group==='Multi-packs').length,5);
   assert.ok(fs.readFileSync(path.join(root,'src/App.tsx'),'utf8').includes('<MiniFilms/>'));
 });
+
+
+test('Sound Archive validates capture dates, preserves original bytes, and decodes a local QR', () => {
+  const ts=require('typescript');const code=ts.transpileModule(fs.readFileSync(path.join(root,'src/soundArchive.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,esModuleInterop:true}}).outputText;
+  const m={exports:{}};new Function('module','exports','require',code)(m,m.exports,require);const a=m.exports;
+  const capture=a.captureTime('2026-12-12 14:37:26','','user-confirmed');assert.equal(capture.offset,null);
+  assert.throws(()=>a.captureTime('2026-02-30 10:00:00','','user-confirmed'));
+  assert.throws(()=>a.driveFolderLink('https://drive.google.com.evil.test/drive/folders/a'));
+  assert.throws(()=>a.driveFolderLink('https://drive.google.com/file/d/a'));
+  const photo={name:'camera.jpg',mime:'image/jpeg',bytes:Uint8Array.from([1,2,3])};
+  const sound={name:'record.wav',mime:'audio/wav',bytes:Uint8Array.from([4,5,6])};
+  const archive=a.buildArchive(photo,sound,capture);
+  assert.match(archive.folderName,/^2026-12-12_14-37-26_[a-f0-9]{8}$/);
+  assert.equal(archive.id,a.buildArchive(photo,sound,capture).id);
+  assert.notEqual(archive.id,a.buildArchive(photo,{...sound,bytes:Uint8Array.from([4,5,7])},capture).id);
+  assert.deepEqual(archive.files[0].bytes,photo.bytes);
+  const unzipped=require('fflate').unzipSync(a.archiveZip(archive));
+  assert.deepEqual(unzipped[archive.folderName+'/sound.wav'],sound.bytes);
+  const qr=a.buildQr('https://drive.google.com/drive/folders/abc123?resourcekey=0-abc');
+  assert.ok(qr.module>=3);const pixels=new Uint8ClampedArray(600*800*4);a.paintQr(pixels,600,800,qr);a.verifyPrintQr(pixels,600,800,qr);
+  assert.ok(fs.readFileSync(path.join(root,'src/App.tsx'),'utf8').includes('<SoundArchive onApply='));
+});

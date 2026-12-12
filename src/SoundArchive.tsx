@@ -1,0 +1,72 @@
+import React, { useState } from 'react';
+import { Image, Linking, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import * as DocumentPicker from 'expo-document-picker';
+import { archiveZip, buildArchive, buildQr, captureTime, readExifCapture, driveFolderLink, MAX_ARCHIVE_BYTES, type Media, type Archive, type QrLayout } from './soundArchive';
+import { readArchiveMedia, saveLocalArchive, shareLocalArchive } from './archiveStorage';
+import { authorizeDrive, canUseDriveAuth, loadGoogleIdentity, uploadArchive } from './driveArchive';
+
+type Picked=Media&{uri:string};
+function Action({label,onPress,disabled=false,secondary=false}:{label:string;onPress:()=>void;disabled?:boolean;secondary?:boolean}){return <Pressable disabled={disabled} accessibilityRole="button" onPress={onPress} style={[s.action,secondary&&s.secondary,disabled&&{opacity:.42}]}><Text style={s.actionText}>{label}</Text></Pressable>;}
+function Check({label,checked,onChange,disabled=false}:{label:string;checked:boolean;onChange:(v:boolean)=>void;disabled?:boolean}){return <Pressable disabled={disabled} accessibilityRole="checkbox" accessibilityState={{checked,disabled}} onPress={()=>onChange(!checked)} style={s.check}><View style={[s.box,checked&&{backgroundColor:'#FFFF1E'}]}><Text>{checked?'✓':''}</Text></View><Text style={{flex:1,color:'#333',fontSize:13,lineHeight:19}}>{label}</Text></Pressable>;}
+export default function SoundArchive({onApply}:{onApply:(photoUri:string,qr:QrLayout)=>void}){
+  const [expanded,setExpanded]=useState(false),[photo,setPhoto]=useState<Picked|null>(null),[sound,setSound]=useState<Picked|null>(null);
+  const [time,setTime]=useState(''),[offset,setOffset]=useState(''),[exif,setExif]=useState(false),[paired,setPaired]=useState(false);
+  const [archive,setArchive]=useState<Archive|null>(null),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[link,setLink]=useState(''),[confirmed,setConfirmed]=useState(false),[saved,setSaved]=useState(false),[publicLink,setPublicLink]=useState(false);
+  const [clientId,setClientId]=useState(''),[prepared,setPrepared]=useState(false),[session,setSession]=useState<{token:string;expiresAt:number}|null>(null);
+  const invalidate=()=>{setArchive(null);setSaved(false);setConfirmed(false);setLink('');};
+  async function pick(kind:'photo'|'sound'){
+    setBusy(true);setMessage('');
+    try{const result=await DocumentPicker.getDocumentAsync({type:kind==='photo'?'image/*':['audio/*','video/mp4','video/3gpp'],copyToCacheDirectory:true,multiple:false});
+      if(result.canceled)return;const file=result.assets[0];if((file.size||0)>MAX_ARCHIVE_BYTES)throw Error('File exceeds 32 MB.');
+      const bytes=await readArchiveMedia(file.uri);const item={uri:file.uri,name:file.name,mime:file.mimeType||'application/octet-stream',bytes};
+      invalidate();setPaired(false);
+      if(kind==='photo'){setPhoto(item);const c=readExifCapture(bytes);setTime(c?c.local.replace('T',' '):'');setOffset(c?.offset||'');setExif(!!c);}
+      else setSound(item);
+    }catch(e){setMessage(String(e));}finally{setBusy(false);}
+  }
+  async function backup(){
+    if(!photo||!sound||!paired)return;
+    setBusy(true);setMessage('');
+    try{const a=buildArchive(photo,sound,captureTime(time,offset,exif?'exif':'user-confirmed'));
+      await saveLocalArchive(a);setArchive(a);setSaved(true);setConfirmed(false);setLink('');setMessage(Platform.OS==='web'?'ZIP download requested. Verify that it was saved.':'Local ZIP saved. Export a second copy before uploading.');
+    }catch(e){setMessage(String(e));}finally{setBusy(false);}
+  }
+  async function sync(){
+    if(!archive||!saved||!session||session.expiresAt<=Date.now()){setMessage('Authorize Google Drive and save the local backup first.');return;}
+    setBusy(true);setConfirmed(false);setLink('');
+    try{const url=await uploadArchive(archive,session.token,publicLink,setMessage);setLink(url);setConfirmed(true);setMessage('Photo, sound and manifest uploaded and checksums confirmed.');}
+    catch(e){setMessage(String(e));}finally{setBusy(false);}
+  }
+  return <View style={s.container}>
+    <Pressable accessibilityRole="button" accessibilityState={{expanded}} onPress={()=>setExpanded(v=>!v)} style={s.header}><Text style={s.title}>Sound Archive</Text><Text style={s.title}>{expanded?'-':'+'}</Text></Pressable>
+    {expanded&&<View style={s.content}>
+      <Text style={s.heading}>Keep the sound with the photo</Text>
+      <Text style={s.body}>Import your own photo and recorded sound. Save the original bytes and a capture-time manifest before creating a new Drive QR. Direct camera sound extraction is not verified.</Text>
+      <Action label={photo?'Change photo: '+photo.name:'Select original photo'} disabled={busy} onPress={()=>void pick('photo')}/>
+      {photo&&<Image source={{uri:photo.uri}} resizeMode="contain" style={{height:140,borderRadius:18,backgroundColor:'#ddd'}}/>}
+      <Action label={sound?'Change sound: '+sound.name:'Select sound file'} disabled={busy} onPress={()=>void pick('sound')}/>
+      <Text style={s.label}>Capture time (YYYY-MM-DD HH:mm:ss)</Text>
+      <TextInput accessibilityLabel="Capture time" editable={!busy} value={time} onChangeText={v=>{setTime(v);setExif(false);invalidate();}} placeholder="2026-12-12 14:37:26" style={s.input}/>
+      <Text style={s.label}>{exif?'JPEG EXIF timestamp detected':'Confirm the actual camera capture time'} · Timezone offset (optional)</Text>
+      <TextInput accessibilityLabel="Capture timezone offset" editable={!busy} value={offset} onChangeText={v=>{setOffset(v);setExif(false);invalidate();}} placeholder="+03:00 or leave unknown" style={s.input}/>
+      <Check label="I confirm that this photo and audio are from the same capture, and the capture time is correct." checked={paired} disabled={busy} onChange={v=>{setPaired(v);invalidate();}}/>
+      <Action label="Save local backup (ZIP)" disabled={busy||!photo||!sound||!paired||!time.trim()} onPress={()=>void backup()}/>
+      {archive&&<><Text style={s.body}>Capture folder: {archive.folderName}</Text><Text style={s.body}>Original media preserved · SHA-256 manifest · {Math.round(archiveZip(archive).length/1024)} KB</Text>{Platform.OS!=='web'&&<Action label="Export backup to Files or Drive" secondary disabled={busy} onPress={()=>void shareLocalArchive(archive).catch(e=>setMessage(String(e)))}/>}</>}
+      <Text style={s.heading}>Google Drive</Text>
+      <Text style={s.body}>Private by default. Google Drive retention is not guaranteed forever. Keep an independent backup.</Text>
+      {canUseDriveAuth()&&<><Text style={s.label}>Google Web OAuth client ID (optional)</Text><TextInput accessibilityLabel="Google Web OAuth client ID" editable={!busy} autoCapitalize="none" autoCorrect={false} value={clientId} onChangeText={v=>{setClientId(v);setSession(null);}} placeholder="...apps.googleusercontent.com" style={s.input}/>
+      {!prepared?<Action label="Prepare Google sign-in" secondary disabled={busy} onPress={()=>{setBusy(true);void loadGoogleIdentity().then(()=>{setPrepared(true);setMessage('Google sign-in ready.');}).catch(e=>setMessage(String(e))).finally(()=>setBusy(false));}}/>:<Action label={session?'Authorize another session':'Authorize Google Drive'} secondary disabled={busy||!clientId.trim()} onPress={()=>{setBusy(true);void authorizeDrive(clientId).then(v=>{setSession(v);setMessage('Drive access granted for this session only.');}).catch(e=>setMessage(String(e))).finally(()=>setBusy(false));}}/>}
+      <Check label="Anyone with the QR can access my photo and recorded audio. I explicitly choose link sharing." checked={publicLink} disabled={busy} onChange={v=>{setPublicLink(v);setConfirmed(false);setLink('');}}/>
+      <Action label="Upload photo and sound to Drive" disabled={busy||!archive||!saved||!session} onPress={()=>void sync()}/>
+      {!!session&&<Action label="Forget session token" secondary disabled={busy} onPress={()=>setSession(null)}/>}</>}
+      <Text style={s.body}>Manual option (all platforms): Extract your saved ZIP, create a Drive folder named as above, upload the photo, sound and manifest, and copy the folder link. Set sharing yourself only if wanted. This app cannot verify manual uploads.</Text>
+      <Action label="Open Google Drive" secondary disabled={busy} onPress={()=>void Linking.openURL('https://drive.google.com/drive/my-drive').catch(()=>setMessage('Could not open Google Drive.'))}/>
+      <TextInput accessibilityLabel="Google Drive folder link" editable={!busy} value={link} onChangeText={v=>{setLink(v);setConfirmed(false);}} autoCapitalize="none" autoCorrect={false} placeholder="https://drive.google.com/drive/folders/..." style={s.input}/>
+      <Check label="I have verified that both original files and the manifest are in this Drive folder and that the intended viewers can access it." checked={confirmed} disabled={busy||!archive||!saved||!link.trim()} onChange={setConfirmed}/>
+      <Action label="Add Drive QR to Print Editor" disabled={busy||!photo||!archive||!saved||!confirmed||!link.trim()} onPress={()=>{try{onApply(photo!.uri,buildQr(driveFolderLink(link)));}catch(e){setMessage(String(e));}}}/>
+      <Text style={s.body}>New QR only. Existing Fujifilm QR codes cannot be redirected. Hardware printing remains disabled; export a 600 × 800 PNG for the official app.</Text>
+      {!!message&&<Text accessibilityLiveRegion="polite" style={s.status}>{message}</Text>}
+    </View>}
+  </View>;
+}
+const s=StyleSheet.create({container:{marginTop:12,marginBottom:8},header:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',padding:16,backgroundColor:'#F3F3F0',borderRadius:24},title:{fontSize:16,fontWeight:'700',color:'#212121'},content:{gap:10,paddingVertical:12},heading:{fontSize:19,fontWeight:'700',marginTop:8,color:'#212121'},body:{fontSize:13,lineHeight:19,color:'#444'},label:{fontSize:12,fontWeight:'600',color:'#444'},input:{padding:12,borderRadius:16,backgroundColor:'#FFF',borderWidth:1,borderColor:'#CCC',color:'#212121'},action:{minHeight:48,borderRadius:24,backgroundColor:'#FFFF1E',padding:12,alignItems:'center',justifyContent:'center'},secondary:{backgroundColor:'#E1E1DC'},actionText:{color:'#212121',fontWeight:'700',textAlign:'center'},check:{flexDirection:'row',alignItems:'center',gap:10,paddingVertical:6},box:{width:27,height:27,borderWidth:1,borderColor:'#666',borderRadius:8,alignItems:'center',justifyContent:'center'},status:{backgroundColor:'#E8E8E2',padding:12,borderRadius:16,color:'#212121',fontSize:13}});

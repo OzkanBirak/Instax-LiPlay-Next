@@ -27,7 +27,7 @@ export default function AboutProject() {
       <Text style={styles.version}>Version {VERSION} - Experimental prototype</Text>
       <Text style={styles.body}>An independent, community-driven companion app for the FUJIFILM instax mini LiPlay. Designed to explore photo composition, camera connectivity, and customizable instant-film workflows.</Text>
       <Text style={styles.heading}>What is included</Text>
-      <Text style={styles.body}>A 600 × 800 print-composition workspace, an experimental eleven-Look image engine, frame and sticker editing, system image pickers, local camera profiles, three local shortcut presets, a Mini film catalogue, and a feedback panel.</Text>
+      <Text style={styles.body}>A 600 × 800 print-composition workspace, an experimental eleven-Look image engine, frame and sticker editing, system image pickers, local camera profiles, three local shortcut presets, a Mini film catalogue, an experimental Sound Archive with local backup and new Drive QR export, and a feedback panel.</Text>
       <Text style={styles.heading}>Platform support</Text>
       <Text style={styles.body}>Android uses React Native and Expo, with paired-device discovery and Bluetooth Classic connection scaffolding. Windows and Linux use a web interface within Electron. Native desktop RFCOMM is not implemented.</Text>
       <Text style={styles.heading}>Current limitations</Text>

@@ -236,6 +236,26 @@ export const CREDIT_GROUPS: CreditGroup[] = [
     "title": "Runtime dependencies",
     "entries": [
       {
+        "name": "@noble/hashes",
+        "detail": "^1.8.0 - npm package; upstream license and package metadata.",
+        "url": "https://www.npmjs.com/package/@noble/hashes"
+      },
+      {
+        "name": "fflate",
+        "detail": "^0.8.2 - npm package; upstream license and package metadata.",
+        "url": "https://www.npmjs.com/package/fflate"
+      },
+      {
+        "name": "qrcode",
+        "detail": "^1.5.4 - npm package; upstream license and package metadata.",
+        "url": "https://www.npmjs.com/package/qrcode"
+      },
+      {
+        "name": "jsqr",
+        "detail": "^1.4.0 - npm package; upstream license and package metadata.",
+        "url": "https://www.npmjs.com/package/jsqr"
+      },
+      {
         "name": "@expo/vector-icons",
         "detail": "^14.1.0 - npm package; see upstream package metadata and license.",
         "url": "https://www.npmjs.com/package/@expo/vector-icons"
@@ -321,6 +341,11 @@ export const CREDIT_GROUPS: CreditGroup[] = [
     "title": "Development and testing dependencies",
     "entries": [
       {
+        "name": "@types/qrcode",
+        "detail": "^1.5.5 - npm type declarations.",
+        "url": "https://www.npmjs.com/package/@types/qrcode"
+      },
+      {
         "name": "@types/react",
         "detail": "~19.1.10 - npm package; see upstream package metadata and license.",
         "url": "https://www.npmjs.com/package/@types/react"
@@ -364,6 +389,76 @@ export const CREDIT_GROUPS: CreditGroup[] = [
         "name": "GitHub Actions - setup-node",
         "detail": "CI action used to configure Node.js.",
         "url": "https://github.com/actions/setup-node"
+      }
+    ]
+  },
+  {
+    "title": "Sound Archive and Drive research",
+    "entries": [
+      {
+        "name": "Fujifilm Sound Print service notice",
+        "url": "https://www.instax.com/news/en/mini_liplay_20230718/",
+        "detail": "Manufacturer service notice about captured images and audio data."
+      },
+      {
+        "name": "Fujifilm LiPlay how to use",
+        "url": "https://www.instax.com/mini_liplay/en/support/howtouse/",
+        "detail": "Official Audio Print download and camera usage guidance."
+      },
+      {
+        "name": "Google Drive API scopes",
+        "url": "https://developers.google.com/workspace/drive/api/guides/api-specific-auth",
+        "detail": "Minimal drive.file authorization."
+      },
+      {
+        "name": "Google Drive file resource",
+        "url": "https://developers.google.com/workspace/drive/api/reference/rest/v3/files",
+        "detail": "File metadata, checksums and webViewLink."
+      },
+      {
+        "name": "Google Drive resumable uploads",
+        "url": "https://developers.google.com/workspace/drive/api/guides/manage-uploads",
+        "detail": "Drive v3 resumable media transfers."
+      },
+      {
+        "name": "Google Drive sharing",
+        "url": "https://developers.google.com/workspace/drive/api/guides/manage-sharing",
+        "detail": "Permission management; private by default."
+      },
+      {
+        "name": "Google Drive resource keys",
+        "url": "https://developers.google.com/workspace/drive/api/guides/resource-keys",
+        "detail": "Preserve links returned by Drive."
+      },
+      {
+        "name": "Google Drive quotas",
+        "url": "https://developers.google.com/workspace/drive/api/guides/quotas",
+        "detail": "Quota and service limits."
+      },
+      {
+        "name": "Google Identity Services token model",
+        "url": "https://developers.google.com/identity/oauth2/web/guides/use-token-model",
+        "detail": "Browser-only authorization using session-memory tokens."
+      },
+      {
+        "name": "Google OAuth native apps",
+        "url": "https://developers.google.com/identity/protocols/oauth2/native-app",
+        "detail": "Reference for future native PKCE/system-browser authorization."
+      },
+      {
+        "name": "Google OAuth best practices",
+        "url": "https://developers.google.com/identity/protocols/oauth2/resources/best-practices",
+        "detail": "Credential and token protection guidance."
+      },
+      {
+        "name": "InstantLink reverse engineering",
+        "url": "https://wu-hongjun.github.io/InstantLink/development/reverse-engineering/",
+        "detail": "Community Bluetooth capture methodology; no code reused."
+      },
+      {
+        "name": "InstantLink repository",
+        "url": "https://github.com/wu-hongjun/InstantLink",
+        "detail": "Community protocol research reference only."
       }
     ]
   }

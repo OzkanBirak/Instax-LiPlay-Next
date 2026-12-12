@@ -13,6 +13,10 @@ import { analyzePixels, recommendLook, renderLooks, OTHER_LOOKS, LOOKS, type Ana
 import { processImageNative } from './imageRender';
 import CameraSpecifications from './CameraSpecifications';
 import MiniFilms from './MiniFilms';
+import SoundArchive from './SoundArchive';
+import ArchiveQr from './ArchiveQr';
+import { qrRuns, verifyPrintQr, type QrLayout } from './soundArchive';
+import { finalizeNativeQr } from './archiveStorage';
 import Acknowledgements from './Acknowledgements';
 import AboutProject from './AboutProject';
 import FeedbackPanel from './FeedbackPanel';
@@ -48,8 +52,8 @@ function PrinterShape() {
     <View style={styles.printerLine}/>
   </View>;
 }
-function FilmPreview({ photo, border, color, caption, filter, stickers, full=false, shotRef }: {
-  photo:string|null; border:BorderName; color:string; caption:string;filter:FilterName;stickers:Sticker[];full?:boolean;shotRef?:React.Ref<View>;
+function FilmPreview({ photo, border, color, caption, filter, stickers, qr=null, full=false, shotRef }: {
+  photo:string|null; border:BorderName; color:string; caption:string;filter:FilterName;stickers:Sticker[];qr?:QrLayout|null;full?:boolean;shotRef?:React.Ref<View>;
 }) {
   const w=full?600:246, h=full?800:328, s=w/600;
   const tint=filter==='warm'?'rgba(255,161,81,0.16)':filter==='cool'?'rgba(66,143,245,0.17)':filter==='mono'?'rgba(0,0,0,0.08)':'transparent';
@@ -63,6 +67,7 @@ function FilmPreview({ photo, border, color, caption, filter, stickers, full=fal
     <View style={{height:48*s,justifyContent:'center',alignItems:'center'}}>
       <Text numberOfLines={2} style={{fontSize:Math.max(10,21*s),color:C.ink,fontWeight:'600',textAlign:'center'}}>{caption}</Text>
     </View>
+    {qr&&<ArchiveQr qr={qr} scale={s}/>}
   </View>;
 }
 function MonoButton({ name, label, onPress }: {name:IconName;label:string;onPress:()=>void}) {
@@ -71,6 +76,7 @@ function MonoButton({ name, label, onPress }: {name:IconName;label:string;onPres
 export default function App() {
   const [screen,setScreen]=useState<Screen>('home');
   const [photo,setPhoto]=useState<string|null>(null);
+  const [archiveQr,setArchiveQr]=useState<QrLayout|null>(null);
   const [metrics,setMetrics]=useState<Analysis|null>(null);
   const [lookStack,setLookStack]=useState<LookApplication[]>([]);
   const [lookHistory,setLookHistory]=useState<LookApplication[][]>([]);
@@ -182,14 +188,14 @@ export default function App() {
       const res=await DocumentPicker.getDocumentAsync({type:mode==='photo'?'image/*':['image/png','image/jpeg','image/webp'],copyToCacheDirectory:true,multiple:false});
       if(res.canceled||!res.assets?.[0])return;
       const asset=res.assets[0];
-      if(mode==='photo'){setPhoto(asset.uri);setScreen('editor');setMessage('Image loaded from Files.');}
+      if(mode==='photo'){setArchiveQr(null);setPhoto(asset.uri);setScreen('editor');setMessage('Image loaded from Files.');}
       else {const id=uid();setStickers(list=>[...list,{id,uri:asset.uri,name:asset.name||'Sticker',x:200,y:220,size:145}]);setSelectedSticker(id);show('Sticker added to layers.');}
     } catch(e){show('Could not select file: '+String(e));}
   },[]);
   const openGallery=useCallback(async()=>{
     try {
       const res=await ImagePicker.launchImageLibraryAsync({mediaTypes:['images'],allowsEditing:false,quality:1});
-      if(!res.canceled && res.assets?.[0]){setPhoto(res.assets[0].uri);setScreen('editor');show('Photo selected from gallery.');}
+      if(!res.canceled && res.assets?.[0]){setArchiveQr(null);setPhoto(res.assets[0].uri);setScreen('editor');show('Photo selected from gallery.');}
     } catch(e){show('Could not open gallery: '+String(e));}
   },[]);
   const syncDevices=useCallback(async()=>{
@@ -233,12 +239,13 @@ export default function App() {
         }
         for(const sticker of stickers){try{const im=await load(sticker.uri);ctx.drawImage(im,imageX+sticker.x,imageY+sticker.y,sticker.size,sticker.size);}catch{}}
         ctx.fillStyle=C.ink;ctx.font='600 21px sans-serif';ctx.textAlign='center';ctx.fillText(caption,WIDTH/2,HEIGHT-23,WIDTH-40);
+        if(archiveQr){ctx.fillStyle='#FFFFFF';ctx.fillRect(archiveQr.x,archiveQr.y,archiveQr.side,archiveQr.side);ctx.fillStyle='#000000';for(const r of qrRuns(archiveQr))ctx.fillRect(archiveQr.x+r.x,archiveQr.y+r.y,r.w,r.h);verifyPrintQr(ctx.getImageData(0,0,WIDTH,HEIGHT).data,WIDTH,HEIGHT,archiveQr);}
         const a=document.createElement('a');a.download='instax-600x800.png';a.href=cv.toDataURL('image/png');a.click();
         show('600 × 800 PNG downloaded. No camera print command was sent.');
       } else {
         if(!previewRef.current)throw new Error('The image is not ready yet.');
         const uri=await captureRef(previewRef,{format:'png',quality:1,result:'tmpfile',width:WIDTH,height:HEIGHT});
-        await Sharing.shareAsync(uri,{mimeType:'image/png',dialogTitle:'Share the 600 × 800 Instax design'});
+        await Sharing.shareAsync(archiveQr?await finalizeNativeQr(uri,archiveQr):uri,{mimeType:'image/png',dialogTitle:'Share the 600 × 800 Instax design'});
         show('The 600 × 800 image is ready in the share sheet.');
       }
     }catch(e){show('Export error: '+String(e));}
@@ -302,7 +309,7 @@ export default function App() {
       </ScrollView>}
       {screen==='editor'&&<ScrollView contentContainerStyle={[styles.content,{backgroundColor:C.dark,paddingBottom:104}]} showsVerticalScrollIndicator={false}>
         <View style={styles.editorHeader}><Round name="chevron-back-outline" inverted onPress={()=>selectNav('home')} size={52}/><View style={styles.statusChip}><Text style={{color:C.white,fontSize:15,fontWeight:'600'}}>{activeDevice?.name||'LiPlay Studio'}</Text><Text style={{color:C.neon,fontSize:12}}>● {activeDevice?.connected?'Connected':'Preview Mode'}</Text></View><Text style={{color:C.muted,fontSize:14}}>600/800</Text></View>
-        <View style={styles.printerAndPhoto}><View style={styles.mockPrinter}><PrinterShape/></View><View style={{marginTop:-8,alignItems:'center'}}><FilmPreview shotRef={previewRef} photo={compareOriginal?photo:(processedCurrent||photo)} border={border} color={borderColor} caption={caption} filter={filter} stickers={stickers}/></View></View>
+        <View style={styles.printerAndPhoto}><View style={styles.mockPrinter}><PrinterShape/></View><View style={{marginTop:-8,alignItems:'center'}}><FilmPreview shotRef={previewRef} photo={compareOriginal?photo:(processedCurrent||photo)} border={border} color={borderColor} caption={caption} filter={filter} stickers={stickers} qr={archiveQr}/></View></View>
         <View style={styles.toolRow}>
           <Round name="grid-outline" selected onPress={()=>selectNav('frames')} size={60}/>
           <Round name="images-outline" inverted onPress={()=>void openFile('photo')} size={60}/>
@@ -359,6 +366,7 @@ export default function App() {
         </View>
         <Text style={styles.editorLabel}>FILTERS</Text>
         <View style={styles.chipsRow}>{FILTERS.map(f=><Chip key={f} active={filter===f} onPress={()=>setFilter(f)}>{f.toUpperCase()}</Chip>)}</View>
+        {archiveQr&&<View style={{gap:8}}><Text style={{color:C.neon,fontWeight:'700'}}>Sound Archive QR · Drive folder</Text><Pill outline onPress={()=>setArchiveQr(null)}>Remove QR</Pill></View>}
         <Text style={styles.editorLabel}>PHOTO AREA · 600 × 800</Text>
         <TextInput placeholder="Print caption..." placeholderTextColor="#888888" value={caption} onChangeText={setCaption} style={styles.darkInput}/>
         <View style={{flexDirection:'row',gap:10,marginTop:14}}><Pill onPress={()=>void exportImage()} icon="download-outline">600 × 800 PNG</Pill><Pill dark outline onPress={()=>show('Camera print commands are not verified; printing is safely disabled.')} icon="print-outline">Print</Pill></View>
@@ -406,6 +414,7 @@ export default function App() {
         <FeedbackPanel/>
         <CameraSpecifications/>
         <MiniFilms/>
+        <SoundArchive onApply={(uri,qr)=>{setPhoto(uri);setArchiveQr(qr);setScreen('editor');show('Drive QR added to the new print composition.');}}/>
         <Acknowledgements/>
       </ScrollView>}
       {screen!=='connect'&&screen!=='editor'&&Navigation}

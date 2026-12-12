@@ -29,7 +29,11 @@
     "react-native-web": "^0.21.0",
     "expo-image-manipulator": "~14.0.8",
     "expo-file-system": "~19.0.23",
-    "upng-js": "^2.1.0"
+    "upng-js": "^2.1.0",
+    "@noble/hashes": "^1.8.0",
+    "fflate": "^0.8.2",
+    "qrcode": "^1.5.4",
+    "jsqr": "^1.4.0"
   },
   "devDependencies": {
     "@types/react": "~19.1.10",
@@ -37,6 +41,7 @@
     "electron": "^36.0.0",
     "typescript": "~5.9.2",
     "wait-on": "^8.0.0",
-    "@types/upng-js": "^2.1.5"
+    "@types/upng-js": "^2.1.5",
+    "@types/qrcode": "^1.5.5"
   }
 }

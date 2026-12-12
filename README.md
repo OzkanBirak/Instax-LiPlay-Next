@@ -29,6 +29,10 @@ The desktop command starts the Expo web server and opens an Electron window. A n
 
 Settings > Mini Films lists all 23 Mini products in the supplied Fujifilm US catalogue (18 film designs including White 2-Pack, and five multipacks). Rounded Material 3 Expressive-inspired cards open a responsive details modal with official packaging, independently summarized descriptions, exposure counts, film dimensions, and a Purchase button that opens an encoded Amazon.com search for that exact Mini film. SQUARE and WIDE are excluded. No affiliate ID or automatic checkout is used. The supplied HTML contains packaging with printed examples, not standalone sample photos; the app links to the individual manufacturer page for additional examples. Official image URLs require internet access. No image files are redistributed by the repository.
 
+## Sound Archive (experimental)
+
+Settings > Sound Archive imports a user-confirmed photo/audio pair, extracts JPEG EXIF capture time when available, preserves original bytes in a dated ZIP with SHA-256 manifest, and creates an on-device, decoded Drive-folder QR for the 600 × 800 print export. Manual Drive import is available on all platforms. A regular web browser can optionally authorize a configured Google Web OAuth client and upload the three files using Drive API v3, with private default sharing and an explicit link-sharing option. No account credentials are committed. Direct camera audio acquisition, native OAuth, persistent upload queues, and actual hardware printing remain unverified or unimplemented. See [Sound Archive setup and research](docs/SOUND_ARCHIVE.md).
+
 ## Smart Print Engine
 
 An **independent experimental** filter engine uses the names of eleven classic Snapseed 2.22 Looks as references.
@@ -152,6 +156,10 @@ Thank you to the open-source maintainers, researchers and authors listed below. 
 
 ### Runtime dependencies
 
+- [@noble/hashes](https://www.npmjs.com/package/@noble/hashes) - ^1.8.0 - npm package; upstream license and package metadata.
+- [fflate](https://www.npmjs.com/package/fflate) - ^0.8.2 - npm package; upstream license and package metadata.
+- [qrcode](https://www.npmjs.com/package/qrcode) - ^1.5.4 - npm package; upstream license and package metadata.
+- [jsqr](https://www.npmjs.com/package/jsqr) - ^1.4.0 - npm package; upstream license and package metadata.
 - [@expo/vector-icons](https://www.npmjs.com/package/@expo/vector-icons) - ^14.1.0 - npm package; see upstream package metadata and license.
 - [@react-native-async-storage/async-storage](https://www.npmjs.com/package/@react-native-async-storage/async-storage) - 2.2.0 - npm package; see upstream package metadata and license.
 - [expo](https://www.npmjs.com/package/expo) - ~54.0.0 - npm package; see upstream package metadata and license.
@@ -171,6 +179,7 @@ Thank you to the open-source maintainers, researchers and authors listed below. 
 
 ### Development and testing dependencies
 
+- [@types/qrcode](https://www.npmjs.com/package/@types/qrcode) - ^1.5.5 - npm type declarations.
 - [@types/react](https://www.npmjs.com/package/@types/react) - ~19.1.10 - npm package; see upstream package metadata and license.
 - [concurrently](https://www.npmjs.com/package/concurrently) - ^9.0.0 - npm package; see upstream package metadata and license.
 - [electron](https://www.npmjs.com/package/electron) - ^36.0.0 - npm package; see upstream package metadata and license.
@@ -182,3 +191,19 @@ Thank you to the open-source maintainers, researchers and authors listed below. 
 
 - [Node.js](https://nodejs.org/) - Runtime used by the development and CI tools.
 - [GitHub Actions - setup-node](https://github.com/actions/setup-node) - CI action used to configure Node.js.
+
+### Sound Archive and Drive research
+
+- [Fujifilm Sound Print service notice](https://www.instax.com/news/en/mini_liplay_20230718/) - Manufacturer service notice about captured images and audio data.
+- [Fujifilm LiPlay how to use](https://www.instax.com/mini_liplay/en/support/howtouse/) - Official Audio Print download and camera usage guidance.
+- [Google Drive API scopes](https://developers.google.com/workspace/drive/api/guides/api-specific-auth) - Minimal drive.file authorization.
+- [Google Drive file resource](https://developers.google.com/workspace/drive/api/reference/rest/v3/files) - File metadata, checksums and webViewLink.
+- [Google Drive resumable uploads](https://developers.google.com/workspace/drive/api/guides/manage-uploads) - Drive v3 resumable media transfers.
+- [Google Drive sharing](https://developers.google.com/workspace/drive/api/guides/manage-sharing) - Permission management; private by default.
+- [Google Drive resource keys](https://developers.google.com/workspace/drive/api/guides/resource-keys) - Preserve links returned by Drive.
+- [Google Drive quotas](https://developers.google.com/workspace/drive/api/guides/quotas) - Quota and service limits.
+- [Google Identity Services token model](https://developers.google.com/identity/oauth2/web/guides/use-token-model) - Browser-only authorization using session-memory tokens.
+- [Google OAuth native apps](https://developers.google.com/identity/protocols/oauth2/native-app) - Reference for future native PKCE/system-browser authorization.
+- [Google OAuth best practices](https://developers.google.com/identity/protocols/oauth2/resources/best-practices) - Credential and token protection guidance.
+- [InstantLink reverse engineering](https://wu-hongjun.github.io/InstantLink/development/reverse-engineering/) - Community Bluetooth capture methodology; no code reused.
+- [InstantLink repository](https://github.com/wu-hongjun/InstantLink) - Community protocol research reference only.
