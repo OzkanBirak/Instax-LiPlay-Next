@@ -347,7 +347,7 @@ export default function App() {
           </View>}
           <View style={styles.chipsRow}>
             <Chip active={compareOriginal} onPress={()=>setCompareOriginal(v=>!v)}>{compareOriginal?'Önizleme: Orijinal':'Orijinali göster'}</Chip>
-            <Chip active={false} onPress={undoLook}>Geri al{lookHistory.length?' ('+lookHistory.length+')':''}</Chip>
+            <Chip active={false} onPress={undoLook}>{`Geri al${lookHistory.length?' ('+lookHistory.length+')':''}`}</Chip>
             <Chip active={!lookStack.length} onPress={resetLooks}>Sıfırla</Chip>
           </View>
           {Platform.OS!=='web'&&<Text style={{color:C.neon,fontSize:12}}>Android: Filtreler Expo Bitmap/PNG işleme hattından geçirilir. İşlem bitmeden dışa aktarılamaz; fiziksel film sonucu henüz kalibre edilmemiştir.</Text>}
