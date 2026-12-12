@@ -24,3 +24,5 @@ jobs:
         run: npm run typecheck
       - name: Test filter engine
         run: npm run test:engine
+      - name: Verify English copy
+        run: npm run test:language
