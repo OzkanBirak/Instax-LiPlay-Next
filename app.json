@@ -1,0 +1,30 @@
+{
+  "expo": {
+    "name": "Instax LiPlay Next",
+    "slug": "instax-liplay-next",
+    "scheme": "instaxliplaynext",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": false,
+    "android": {
+      "package": "dev.instax.liplaynext",
+      "permissions": [
+        "BLUETOOTH",
+        "BLUETOOTH_ADMIN",
+        "BLUETOOTH_CONNECT",
+        "BLUETOOTH_SCAN",
+        "ACCESS_FINE_LOCATION",
+        "READ_MEDIA_IMAGES"
+      ]
+    },
+    "web": {
+      "bundler": "metro",
+      "name": "Instax LiPlay Next"
+    },
+    "plugins": [
+      "expo-document-picker",
+      "expo-image-picker"
+    ]
+  }
+}

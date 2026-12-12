@@ -1,2 +1,41 @@
-# instax-LiPlay-next
-This so enhances your Instax LiPlay hybrid camera printer experience. 
+# Instax LiPlay Next
+
+React Native + Expo uygulaması: Android'de yerel, Windows ve Linux'ta React Native Web tabanlı masaüstü arayüzü.
+
+## Çalıştırma
+
+```bash
+npm install
+npm run android
+npm run web
+npm run desktop
+```
+
+`npm run desktop` Expo web geliştirme sunucusunu açar ve Electron penceresinde gösterir. Masaüstünde gerçek Bluetooth Classic iletişimi henüz uygulanmadı.
+
+## İlk sürümün kapsamı
+
+- Görsellerdeki siyah/beyaz, neon sarısı, yuvarlatılmış özel tasarım sistemi
+- 600 × 800 piksel hedefli baskı kompozisyonu
+- Galeri ve Android sistem Dosyalar seçicisi (uyumlu sticker dosyaları dahil)
+- Metin, renklendirme, çerçeve şekli, çıkartma boyutu ve konumu içeren editör
+- Çoklu kayıtlı kamera profili, Android'de eşleştirilmiş Bluetooth cihazlarının listelenmesi, kullanıcı eylemiyle RFCOMM bağlantısı
+- Üç kısayol için uygulama içi çerçeve/filtre eşlemeleri
+- Web'de PNG dışa aktarma, Android'de görüntü paylaşımı
+- Bilinmeyen kamera baskı ve kısayol paketleri **bilerek gönderilmez**
+
+## İnceleme sonuçları
+
+Yüklenen orijinal `com.fujifilm.instaxminiLiPlay` 5.9.0 (70) APK'sında `com/fujifilm/bluetooth/BtcConnectionService`, `BluetoothSocket`, `createRfcommSocketToServiceRecord`, `createInsecureRfcommSocketToServiceRecord` ve standart SPP UUID `00001101-0000-1000-8000-00805F9B34FB` bulundu. Üç DEX dosyası, ayrıca `InstaxBo19Service` ve üç özel çerçeve baskı sayacı içeriyor. Bu bulgular RFCOMM kullanımını destekliyor ancak seri protokolün komutlarını doğrulamıyor.
+
+Fujifilm resmi FAQ: aynı kameraya eşzamanlı **bir** telefon bağlanabilir; başka telefon için önce eşleştirmenin silinmesi istenir. https://www.instax.com/mini_liplay/en/support/faq/
+
+600 × 800, burada düzenleme tuvalinin ölçüsüdür. Kamera protokolünün beklediği son baskı formatının bundan ibaret olduğu doğrulanmadı.
+
+Detaylı durum ve araştırma adımları: [docs/PROTOCOL.md](docs/PROTOCOL.md).
+
+## Sticker desteği hakkında
+
+Samsung, WhatsApp ve Telegram stickerlarının özel saklama alanlarına erişim iddia edilmez. Kullanıcının paylaştığı/dışa aktardığı PNG ve WebP dosyaları Android Documents seçicisinden alınabilir. Uygulamalardan doğrudan `ACTION_SEND` alma için ek native intent entegrasyonu gereklidir.
+
+Bu proje Fujifilm ile bağlantılı veya onun tarafından onaylanmış değildir.

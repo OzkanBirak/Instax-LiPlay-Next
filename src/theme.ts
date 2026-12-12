@@ -1,0 +1,10 @@
+export const C = { dark:'#212121', darkElevated:'#343636', ink:'#171717', neon:'#FFFF1E', canvas:'#EEEEEE', white:'#FFFFFF', muted:'#858585', taupe:'#C3B9AC' } as const;
+export const WIDTH = 600;
+export const HEIGHT = 800;
+export type FilterName = 'normal' | 'warm' | 'cool' | 'mono';
+export type BorderName = 'classic' | 'double' | 'neon' | 'none';
+export type DeviceProfile = { id: string; name: string; address: string; connected?: boolean };
+export type Sticker = { id: string; uri: string; name: string; x: number; y: number; size: number };
+export type FramePreset = { id: string; name: string; border: BorderName; color: string; caption: string; filter: FilterName };
+export const DEFAULT_PRESETS: FramePreset[] = [{id:'classic',name:'Classic',border:'classic',color:'#FFFFFF',caption:'',filter:'normal'},{id:'neon',name:'Neon',border:'neon',color:'#FFFF1E',caption:'',filter:'normal'}];
+export const uid = () => Math.random().toString(36).slice(2,10);
