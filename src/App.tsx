@@ -21,6 +21,7 @@ import Acknowledgements from './Acknowledgements';
 import AboutProject from './AboutProject';
 import FeedbackPanel from './FeedbackPanel';
 import StickerLibrary from './StickerLibrary';
+import { PhotographyTipCard, PhotographyTipsSettings, usePhotographyTips } from './PhotographyTips';
 import { LIBRARY_KEY, MAX_LAYERS, readLibraryIndex, type LibrarySticker } from './stickerModel';
 import { useIncomingStickers } from './incomingStickers';
 
@@ -77,6 +78,7 @@ function MonoButton({ name, label, onPress }: {name:IconName;label:string;onPres
   return <TouchableOpacity style={styles.monoButton} onPress={onPress}><Ionicons name={name} size={22} color={C.ink}/><Text style={{fontWeight:'600',fontSize:13,marginTop:8}}>{label}</Text></TouchableOpacity>;
 }
 export default function App() {
+  const photographyTips=usePhotographyTips();
   const [screen,setScreen]=useState<Screen>('home');
   const [photo,setPhoto]=useState<string|null>(null);
   const [archiveQr,setArchiveQr]=useState<QrLayout|null>(null);
@@ -294,6 +296,7 @@ export default function App() {
       {screen==='home'&&<ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={styles.topRow}><Round name="menu-outline" onPress={()=>selectNav('settings')} size={56}/><Round name="notifications-outline" inverted onPress={()=>show('No notifications.')} size={56}/></View>
         <Text style={styles.heroTitle}>Printer{'\n'}Module</Text>
+        <PhotographyTipCard controller={photographyTips}/>
         <TouchableOpacity onPress={()=>selectNav('devices')} style={styles.heroCard}>
           <View style={styles.connectionBadge}><Text style={{fontSize:15,fontWeight:'700',color:C.white}}>{activeDevice?.name||'Dual Portable'}</Text><Text style={{fontSize:13,color:C.neon}}>● {activeDevice?.connected?'Connected':'Not connected'}</Text></View>
           <PrinterShape/>
@@ -420,6 +423,8 @@ export default function App() {
         <View style={styles.settingRow}><Ionicons name="images-outline" size={24}/><Text style={{fontWeight:'600'}}>Print Canvas</Text><Text>600 × 800 px</Text></View>
         <View style={styles.settingRow}><Ionicons name="bluetooth-outline" size={24}/><Text style={{fontWeight:'600'}}>Bluetooth</Text><Text>RFCOMM / SPP</Text></View>
         <View style={styles.settingRow}><Ionicons name="desktop-outline" size={24}/><Text style={{fontWeight:'600'}}>Platform</Text><Text>{Platform.OS}</Text></View>
+        <SectionHeading title="Preferences"/>
+        <PhotographyTipsSettings controller={photographyTips}/>
         <SectionHeading title="Application Modules"/>
         <Pill onPress={()=>selectNav('devices')} icon="bluetooth-outline">Device Management</Pill>
         <View style={{marginTop:12}}><Pill onPress={()=>selectNav('frames')} icon="layers-outline">Frame Studio</Pill></View>

@@ -25,6 +25,12 @@ npm run desktop
 
 The desktop command starts the Expo web server and opens an Electron window. A native Windows/Linux RFCOMM bridge is not implemented.
 
+## Photography Tips
+
+Enable **Settings > Preferences > Show photography tips on startup** to show an English LiPlay tip on Home after launch. The feature is off by default. The 28 offline tips rotate in order across launches without immediate repetition until the catalogue wraps. Next tip advances manually; Got it or the close icon dismisses the current card without disabling future tips. Enabling the preference also prepares a tip for the current session when returning to Home. The preference and rotation position are saved locally using AsyncStorage. No notifications, timers, network access, or camera commands are needed.
+
+The tips cover exposure compensation, lighting, flash, focus, composition, printing, film care, camera care and creative sound/frame use. Device-specific settings are based on [official specifications](https://www.instax.com/mini_liplay/en/spec/), [official user manuals](https://www.instax.com/mini_liplay/en/support/manuals/) and [usage guidance](https://www.instax.com/mini_liplay/en/support/howtouse/); the educational suggestions are original copy rather than manufacturer promises.
+
 ## Mini Films
 
 Settings > Mini Films lists all 23 Mini products in the supplied Fujifilm US catalogue (18 film designs including White 2-Pack, and five multipacks). Rounded Material 3 Expressive-inspired cards open a responsive details modal with official packaging, independently summarized descriptions, exposure counts, film dimensions, and a Purchase button that opens an encoded Amazon.com search for that exact Mini film. SQUARE and WIDE are excluded. No affiliate ID or automatic checkout is used. The supplied HTML contains packaging with printed examples, not standalone sample photos; the detail window includes a labeled close-up cropped from the original packaging and links to the individual manufacturer page for additional examples. Official image URLs require internet access. No image files are redistributed by the repository.
@@ -116,6 +122,7 @@ Thank you to the open-source maintainers, researchers and authors listed below. 
 
 ### Official Fujifilm resources
 
+- [Official instax mini LiPlay user manuals](https://www.instax.com/mini_liplay/en/support/manuals/) - Manufacturer operation and photography reference for the English startup tips.
 - [Fujifilm US instax mini film catalogue](https://www.fujifilm.com/us/en/consumer/instax/film) - User-supplied catalogue snapshot dated 12 December 2026; product names and packaging imagery from Fujifilm. Live image URLs and detail pages are referenced, not redistributed.
 - [instax mini LiPlay - product website](https://instax.com/mini_liplay/en/) - Manufacturer product reference.
 - [Product specifications](https://www.instax.com/mini_liplay/en/spec/) - Official hardware and print specification source, also supplied as a PDF.

@@ -11,6 +11,8 @@ const files = [
   'src/App.tsx',
   'src/Acknowledgements.tsx',
   'src/AboutProject.tsx',
+  'src/PhotographyTips.tsx',
+  'src/photographyTips.ts',
   'src/credits.ts',
   'src/imageEngine.ts',
   'src/deviceTransport.android.ts',
@@ -146,4 +148,28 @@ test('Keyboard sticker receiver is registered and uses bounded user-reviewed imp
   assert.ok(native.includes('EditorInfoCompat.setContentMimeTypes'));assert.ok(native.includes('InputConnectionCompat.createWrapper'));assert.ok(native.includes('info.requestPermission()'));assert.ok(native.includes('info.releasePermission()'));assert.ok(native.includes('MAX_BYTES'));
   const ui=fs.readFileSync(path.join(root,'src/StickerLibrary.tsx'),'utf8');assert.ok(ui.includes('Import from Samsung Keyboard'));assert.ok(ui.includes('Save selected sticker'));assert.ok(ui.includes('importFiles([keyboardFrames[frameIndex]],source)'));
   const frames=fs.readFileSync(path.join(dir,'android/src/main/java/dev/instax/keyboard/StickerFrames.kt'),'utf8');assert.ok(frames.includes('MAX_SAMPLES = 8'));assert.ok(frames.includes('MAX_FRAMES = 120'));
+});
+
+
+test('Photography tips rotate across launches and respect the opt-in preference',()=>{
+  const ts=require('typescript');
+  const source=fs.readFileSync(path.join(root,'src/photographyTips.ts'),'utf8');
+  const compiled=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText;
+  const m={exports:{}};new Function('module','exports',compiled)(m,m.exports);
+  const {PHOTOGRAPHY_TIPS,readTipsPreference,takeNextTip}=m.exports;
+  assert.equal(PHOTOGRAPHY_TIPS.length,28);
+  assert.deepEqual(readTipsPreference(null),{enabled:false,nextIndex:0});
+  assert.deepEqual(readTipsPreference('invalid'),{enabled:false,nextIndex:0});
+  assert.equal(takeNextTip(readTipsPreference(null)).tip,null);
+  assert.equal(readTipsPreference('{"enabled":true,"nextIndex":-1}').enabled,false);
+  let pref={enabled:true,nextIndex:0};const seen=new Set();
+  for(let i=0;i<PHOTOGRAPHY_TIPS.length;i++){
+    const result=takeNextTip(pref);assert.ok(result.tip.title&&result.tip.body);seen.add(result.tip.id);
+    pref=readTipsPreference(JSON.stringify(result.preference));
+  }
+  assert.equal(seen.size,28);assert.equal(pref.nextIndex,0);
+  assert.equal(takeNextTip(pref).tip.id,PHOTOGRAPHY_TIPS[0].id);
+  assert.equal(takeNextTip({...pref,enabled:false}).tip,null);
+  for(const file of ['src/photographyTips.ts','src/PhotographyTips.tsx'])assert.doesNotMatch(fs.readFileSync(path.join(root,file),'utf8'),/\u2014/);
+  const app=fs.readFileSync(path.join(root,'src/App.tsx'),'utf8');assert.ok(app.includes('<PhotographyTipCard controller={photographyTips}/>'));assert.ok(app.includes('<PhotographyTipsSettings controller={photographyTips}/>'));
 });
