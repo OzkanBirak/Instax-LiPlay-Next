@@ -9,7 +9,7 @@ import { captureRef } from 'react-native-view-shot';
 import { C, DEFAULT_PRESETS, HEIGHT, WIDTH, uid, type BorderName, type DeviceProfile, type FilterName, type FramePreset, type Sticker } from './theme';
 import { connectDevice, disconnectDevice, discoverPaired } from './deviceTransport';
 
-import { analyze, recommend, enhance, type Mode, type Metrics } from './smartPrint';
+import { analyzePixels, recommendLook, renderLooks, OTHER_LOOKS, LOOKS, type Analysis, type LookId, type LookApplication } from './imageEngine';
 
 type Screen = 'home' | 'connect' | 'devices' | 'editor' | 'frames' | 'shortcuts' | 'settings';
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
@@ -65,26 +65,63 @@ function MonoButton({ name, label, onPress }: {name:IconName;label:string;onPres
 export default function App() {
   const [screen,setScreen]=useState<Screen>('home');
   const [photo,setPhoto]=useState<string|null>(null);
-  const [metrics,setMetrics]=useState<Metrics|null>(null);
-  const [modes,setModes]=useState<Mode[]>([]);
+  const [metrics,setMetrics]=useState<Analysis|null>(null);
+  const [lookStack,setLookStack]=useState<LookApplication[]>([]);
+  const [lookHistory,setLookHistory]=useState<LookApplication[][]>([]);
+  const [selectedLook,setSelectedLook]=useState<LookId>('portrait');
+  const [showOtherLooks,setShowOtherLooks]=useState(false);
+  const [compareOriginal,setCompareOriginal]=useState(false);
+  const [strengthDraft,setStrengthDraft]=useState('100');
   const [processed,setProcessed]=useState<string|null>(null);
-  const [previousModes,setPreviousModes]=useState<Mode[]>([]);
-  useEffect(()=>{setModes([]);setPreviousModes([]);setMetrics(null);setProcessed(null);},[photo]);
+  useEffect(()=>{setLookStack([]);setLookHistory([]);setMetrics(null);setProcessed(null);setCompareOriginal(false);},[photo]);
   useEffect(()=>{
     if(Platform.OS!=='web'||!photo)return;
     let cancelled=false;
     const im=new window.Image();
     im.onload=()=>{if(cancelled)return;try{
-      const cv=document.createElement('canvas');cv.width=600;cv.height=800;
+      const cv=document.createElement('canvas');cv.width=WIDTH;cv.height=HEIGHT;
       const ctx=cv.getContext('2d');if(!ctx)return;
-      const scale=Math.max(600/im.width,800/im.height);
-      ctx.drawImage(im,(600-im.width*scale)/2,(800-im.height*scale)/2,im.width*scale,im.height*scale);
-      const pixels=ctx.getImageData(0,0,600,800);const m=analyze(pixels.data,600,800);setMetrics(m);
-      if(modes.length){enhance(pixels.data,m,modes);ctx.putImageData(pixels,0,0);setProcessed(cv.toDataURL('image/png'));}else setProcessed(null);
-    }catch{setMetrics(null);setProcessed(null);}};
-    im.src=photo;return()=>{cancelled=true;};
-  },[photo,modes]);
-  const toggleMode=(mode:Mode)=>{setPreviousModes(modes);setModes(old=>old.includes(mode)?old.filter(x=>x!==mode):[...old,mode]);};
+      const scale=Math.max(WIDTH/im.width,HEIGHT/im.height);
+      ctx.drawImage(im,(WIDTH-im.width*scale)/2,(HEIGHT-im.height*scale)/2,im.width*scale,im.height*scale);
+      const pixels=ctx.getImageData(0,0,WIDTH,HEIGHT);
+      const measured=analyzePixels(pixels.data,WIDTH,HEIGHT);
+      setMetrics(measured);
+      if(lookStack.length){
+        const rendered=renderLooks(pixels.data,WIDTH,HEIGHT,lookStack);
+        pixels.data.set(rendered);
+        ctx.putImageData(pixels,0,0);
+        setProcessed(cv.toDataURL('image/png'));
+      }else setProcessed(null);
+    }catch(e){setMetrics(null);setProcessed(null);show('Filtre işleme hatası: '+String(e));}};
+    im.onerror=()=>{if(!cancelled)show('Fotoğraf analizi için resim açılamadı.');};
+    im.src=photo;
+    return()=>{cancelled=true;};
+  },[photo,lookStack]);
+  const changeLooks=(next:LookApplication[])=>{
+    setLookHistory(old=>[...old.slice(-29),lookStack]);
+    setLookStack(next);
+  };
+  const toggleLook=(id:LookId)=>{
+    setSelectedLook(id);
+    const exists=lookStack.some(l=>l.id===id);
+    const next=exists?lookStack.filter(l=>l.id!==id):[...lookStack.filter(l=>LOOKS.find(x=>x.id===l.id)?.category==='smart'||LOOKS.find(x=>x.id===id)?.category==='smart'),{id,strength:1}];
+    setStrengthDraft('100');
+    changeLooks(next);
+  };
+  const setLookStrength=(strength:number)=>{
+    const v=Math.max(0,Math.min(100,Math.round(strength)));
+    const previous=lookStack.find(l=>l.id===selectedLook);
+    if(!previous)return;
+    if(previous.strength===v/100)return;
+    changeLooks(lookStack.map(l=>l.id===selectedLook?{...l,strength:v/100}:l));
+    setStrengthDraft(String(v));
+  };
+  const undoLook=()=>{
+    if(!lookHistory.length)return;
+    setLookStack(lookHistory[lookHistory.length-1]);
+    setLookHistory(old=>old.slice(0,-1));
+  };
+  const resetLooks=()=>{if(lookStack.length)changeLooks([]);};
   const [devices,setDevices]=useState<DeviceProfile[]>([]);
   const [activeId,setActiveId]=useState<string|null>(null);
   const [presets,setPresets]=useState<FramePreset[]>(DEFAULT_PRESETS);
@@ -235,7 +272,7 @@ export default function App() {
       </ScrollView>}
       {screen==='editor'&&<ScrollView contentContainerStyle={[styles.content,{backgroundColor:C.dark,paddingBottom:104}]} showsVerticalScrollIndicator={false}>
         <View style={styles.editorHeader}><Round name="chevron-back-outline" inverted onPress={()=>selectNav('home')} size={52}/><View style={styles.statusChip}><Text style={{color:C.white,fontSize:15,fontWeight:'600'}}>{activeDevice?.name||'LiPlay Studio'}</Text><Text style={{color:C.neon,fontSize:12}}>● {activeDevice?.connected?'Connected':'Preview Mode'}</Text></View><Text style={{color:C.muted,fontSize:14}}>600/800</Text></View>
-        <View style={styles.printerAndPhoto}><View style={styles.mockPrinter}><PrinterShape/></View><View style={{marginTop:-8,alignItems:'center'}}><FilmPreview shotRef={previewRef} photo={processed||photo} border={border} color={borderColor} caption={caption} filter={filter} stickers={stickers}/></View></View>
+        <View style={styles.printerAndPhoto}><View style={styles.mockPrinter}><PrinterShape/></View><View style={{marginTop:-8,alignItems:'center'}}><FilmPreview shotRef={previewRef} photo={compareOriginal?photo:(processed||photo)} border={border} color={borderColor} caption={caption} filter={filter} stickers={stickers}/></View></View>
         <View style={styles.toolRow}>
           <Round name="grid-outline" selected onPress={()=>selectNav('frames')} size={60}/>
           <Round name="images-outline" inverted onPress={()=>void openFile('photo')} size={60}/>
@@ -243,14 +280,53 @@ export default function App() {
           <Round name="text-outline" inverted onPress={()=>show('Metin alanı aşağıda.')} size={60}/>
           <Round name="happy-outline" inverted onPress={()=>void openFile('sticker')} size={60}/>
         </View>
-        <Text style={styles.editorLabel}>SMART PRINT ENGINE</Text>
-        {Platform.OS==='web'?<View style={{backgroundColor:'#343636',borderRadius:20,padding:15,gap:10}}>
-          <Text style={{color:C.white,fontWeight:'700'}}>{metrics?(recommend(metrics)==='portrait'?'Önerilen: Portrait':recommend(metrics)==='rich'?'Önerilen: Instax Rich Mode':'Belirgin bir otomatik öneri yok'):'Fotoğraf analizi bekleniyor'}</Text>
-          <Text style={{color:'#CCCCCC',fontSize:13}}>Portrait: parlak alanları dengeler. Instax Rich Mode (Experimental): soluk baskı riskini azaltmayı, canlı ve gerçekçi renkleri hedefler. Fiziksel baskı sonucu garanti edilmez.</Text>
-          <View style={styles.chipsRow}><Chip active={modes.includes('portrait')} onPress={()=>toggleMode('portrait')}>Portrait</Chip><Chip active={modes.includes('rich')} onPress={()=>toggleMode('rich')}>Instax Rich Mode</Chip></View>
-          {modes.length===2&&<Text style={{color:C.neon}}>Uyarı: İki filtre birlikte renk ve ton bozulması, detay kaybı oluşturabilir.</Text>}
-          <View style={styles.chipsRow}><Chip active={false} onPress={()=>{setModes(previousModes);setPreviousModes(modes);}}>Geri al</Chip><Chip active={!modes.length} onPress={()=>{setPreviousModes(modes);setModes([]);}}>Orijinal</Chip></View>
-        </View>:<Text style={{color:'#CCCCCC'}}>Akıllı piksel işleme Android yerel görüntü adaptörünü bekliyor.</Text>}
+        <Text style={styles.editorLabel}>SMART PRINT ENGINE · DENEYSEL</Text>
+        <View style={{backgroundColor:'#343636',borderRadius:20,padding:15,gap:11}}>
+          <Text style={{color:C.white,fontWeight:'700'}}>
+            {metrics?(recommendLook(metrics)==='portrait'?'Önerilen: Portrait':recommendLook(metrics)==='rich'?'Önerilen: Instax Rich Mode':'Fotoğraf için otomatik filtre gerekli görünmüyor'):'Fotoğraf analizi bekleniyor'}
+          </Text>
+          <Text style={{color:'#CCCCCC',fontSize:12,lineHeight:19}}>Portrait aşırı parlak gökyüzü ve arka planı dengelemeyi hedefler. Instax Rich Mode (Accentuate referanslı) normal pozlanan fotoğraflarda daha canlı ve gerçekçi baskı renklerini amaçlar. Bunlar Snapseed'in doğrulanmış orijinal parametreleri değildir.</Text>
+          <View style={styles.chipsRow}>
+            <Chip active={lookStack.some(l=>l.id==='portrait')} onPress={()=>toggleLook('portrait')}>Portrait</Chip>
+            <Chip active={lookStack.some(l=>l.id==='rich')} onPress={()=>toggleLook('rich')}>Instax Rich Mode</Chip>
+          </View>
+          {lookStack.some(l=>l.id==='portrait')&&lookStack.some(l=>l.id==='rich')&&
+            <Text style={{color:C.neon,fontSize:12,lineHeight:18}}>Uyarı: Portrait ve Rich birlikte kullanıldığında ten, gökyüzü geçişleri ve ince detaylarda renk/ton bozulması oluşabilir.</Text>}
+          <TouchableOpacity accessibilityRole="button" onPress={()=>setShowOtherLooks(v=>!v)} style={{paddingVertical:10,flexDirection:'row',justifyContent:'space-between',alignItems:'center',borderTopWidth:1,borderColor:'#565656'}}>
+            <Text style={{color:C.white,fontWeight:'700',fontSize:15}}>Diğer filtreler (9)</Text>
+            <Ionicons name={showOtherLooks?'chevron-up-outline':'chevron-down-outline'} size={20} color={C.neon}/>
+          </TouchableOpacity>
+          {showOtherLooks&&<View style={{gap:8}}>
+            {OTHER_LOOKS.map(item=><TouchableOpacity key={item.id} accessibilityRole="button" onPress={()=>toggleLook(item.id)} style={{padding:10,borderRadius:12,backgroundColor:lookStack.some(l=>l.id===item.id)?C.neon:'#434545'}}>
+              <Text style={{fontWeight:'700',color:lookStack.some(l=>l.id===item.id)?C.ink:C.white}}>{item.label}{lookStack.some(l=>l.id===item.id)?' ✓':''}</Text>
+              <Text style={{fontSize:12,color:lookStack.some(l=>l.id===item.id)?C.ink:'#CFCFCF',marginTop:3}}>{item.description}</Text>
+            </TouchableOpacity>)}
+          </View>}
+          {lookStack.some(l=>l.id===selectedLook)&&<View style={{gap:8,marginTop:3}}>
+            <Text style={{color:C.white,fontWeight:'600'}}>{LOOKS.find(l=>l.id===selectedLook)?.label} · Yoğunluk (%0–100)</Text>
+            <View style={styles.chipsRow}>
+              {[0,25,50,75,100].map(v=><Chip key={v} active={Math.round((lookStack.find(l=>l.id===selectedLook)?.strength||0)*100)===v} onPress={()=>setLookStrength(v)}>{v+'%'}</Chip>)}
+            </View>
+            <View style={{flexDirection:'row',alignItems:'center',gap:12}}>
+              <Text style={{color:C.white}}>Özel değer</Text>
+              <TextInput
+                accessibilityLabel="Filtre yoğunluğu yüzde"
+                keyboardType="numeric"
+                value={strengthDraft}
+                onChangeText={setStrengthDraft}
+                onEndEditing={()=>setLookStrength(Number(strengthDraft)||0)}
+                style={{backgroundColor:'#202121',color:C.white,borderRadius:10,padding:9,minWidth:65,textAlign:'center'}}
+              />
+              <Text style={{color:C.white}}>%</Text>
+            </View>
+          </View>}
+          <View style={styles.chipsRow}>
+            <Chip active={compareOriginal} onPress={()=>setCompareOriginal(v=>!v)}>{compareOriginal?'Önizleme: Orijinal':'Orijinali göster'}</Chip>
+            <Chip active={false} onPress={undoLook}>Geri al{lookHistory.length?' ('+lookHistory.length+')':''}</Chip>
+            <Chip active={!lookStack.length} onPress={resetLooks}>Sıfırla</Chip>
+          </View>
+          {Platform.OS!=='web'&&<Text style={{color:C.neon,fontSize:12}}>Android: Piksel bazlı önizleme/dışa aktarım henüz desteklenmiyor; filtre seçimi baskıya uygulanmaz.</Text>}
+        </View>
         <Text style={styles.editorLabel}>FİLTRELER</Text>
         <View style={styles.chipsRow}>{FILTERS.map(f=><Chip key={f} active={filter===f} onPress={()=>setFilter(f)}>{f.toUpperCase()}</Chip>)}</View>
         <Text style={styles.editorLabel}>FOTOĞRAF ALANI · 600 × 800</Text>
@@ -262,7 +338,7 @@ export default function App() {
         <Header title="Frame Studio"/>
         <Text style={styles.pageTitle}>Create{'\n'}Frames</Text>
         <Text style={styles.sectionCaption}>Kendi çerçeveni üret; PNG/WebP sticker katmanları, renk, kenarlık ve tipografiyi düzenle.</Text>
-        <View style={{alignItems:'center',marginVertical:25}}><FilmPreview photo={processed||photo} border={border} color={borderColor} caption={caption} filter={filter} stickers={stickers}/></View>
+        <View style={{alignItems:'center',marginVertical:25}}><FilmPreview photo={compareOriginal?photo:(processed||photo)} border={border} color={borderColor} caption={caption} filter={filter} stickers={stickers}/></View>
         <Text style={styles.fieldLabel}>ÇERÇEVE ADI</Text><TextInput value={frameName} onChangeText={setFrameName} style={styles.lightInput}/>
         <SectionHeading title="Çerçeve stili"/>
         <View style={styles.chipsRow}>{BORDERS.map(b=><Chip key={b} active={border===b} onPress={()=>setBorder(b)}>{b}</Chip>)}</View>
