@@ -11,17 +11,17 @@ export type LookId =
 export type LookApplication = { id: LookId; strength: number };
 export type LookInfo = { id: LookId; label: string; description: string; category: 'smart' | 'other'; experimental: true };
 export const LOOKS: LookInfo[] = [
-  {id:'portrait',label:'Portrait',description:'Parlak alan dengesi ve yumuşak ten geçişleri.',category:'smart',experimental:true},
-  {id:'rich',label:'Instax Rich Mode',description:'Accentuate referanslı, canlı ve doğal renk denemesi.',category:'smart',experimental:true},
-  {id:'smooth',label:'Smooth',description:'Yumuşak mikro-kontrast ve nazik ton geçişleri.',category:'other',experimental:true},
-  {id:'pop',label:'Pop',description:'Doygun renkler ve belirgin detaylar.',category:'other',experimental:true},
-  {id:'fadedGlow',label:'Faded Glow',description:'Kaldırılmış siyahlar ve soluk, ışıklı görünüm.',category:'other',experimental:true},
-  {id:'morning',label:'Morning',description:'Hafif sıcak, yumuşak sabah tonları.',category:'other',experimental:true},
-  {id:'bright',label:'Bright',description:'Açık orta tonlar ve korunan parlak alanlar.',category:'other',experimental:true},
-  {id:'fineArt',label:'Fine Art',description:'Yumuşak ton eğrili siyah-beyaz.',category:'other',experimental:true},
-  {id:'push',label:'Push',description:'Yüksek kontrastlı siyah-beyaz.',category:'other',experimental:true},
-  {id:'structure',label:'Structure',description:'Yerel detay vurgulu siyah-beyaz.',category:'other',experimental:true},
-  {id:'silhouette',label:'Silhouette',description:'Koyu orta tonlu, sert siyah-beyaz.',category:'other',experimental:true},
+  {id:'portrait',label:'Portrait',description:'Balanced highlights and smooth skin tones.',category:'smart',experimental:true},
+  {id:'rich',label:'Instax Rich Mode',description:'Experimental rich, natural colors inspired by Accentuate.',category:'smart',experimental:true},
+  {id:'smooth',label:'Smooth',description:'Soft micro-contrast and gentle tonal transitions.',category:'other',experimental:true},
+  {id:'pop',label:'Pop',description:'Saturated colors and enhanced details.',category:'other',experimental:true},
+  {id:'fadedGlow',label:'Faded Glow',description:'Lifted blacks and a faded, luminous look.',category:'other',experimental:true},
+  {id:'morning',label:'Morning',description:'Subtly warm, soft morning tones.',category:'other',experimental:true},
+  {id:'bright',label:'Bright',description:'Brighter midtones with protected highlights.',category:'other',experimental:true},
+  {id:'fineArt',label:'Fine Art',description:'Black and white with a gentle tone curve.',category:'other',experimental:true},
+  {id:'push',label:'Push',description:'High-contrast black and white.',category:'other',experimental:true},
+  {id:'structure',label:'Structure',description:'Black and white with enhanced local detail.',category:'other',experimental:true},
+  {id:'silhouette',label:'Silhouette',description:'Bold black and white with dark midtones.',category:'other',experimental:true},
 ];
 export const OTHER_LOOKS=LOOKS.filter(l=>l.category==='other');
 export type Analysis = {

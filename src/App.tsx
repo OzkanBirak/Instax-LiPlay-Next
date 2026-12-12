@@ -97,8 +97,8 @@ export default function App() {
         setProcessed(cv.toDataURL('image/png'));
         setProcessedFor(photo+'|'+JSON.stringify(lookStack));
       }else {setProcessed(null);setProcessedFor(null);}
-    }catch(e){setMetrics(null);setProcessed(null);show('Filtre işleme hatası: '+String(e));}};
-    im.onerror=()=>{if(!cancelled)show('Fotoğraf analizi için resim açılamadı.');};
+    }catch(e){setMetrics(null);setProcessed(null);show('Filter processing error: '+String(e));}};
+    im.onerror=()=>{if(!cancelled)show('Could not open the image for photo analysis.');};
     im.src=photo;
     return()=>{cancelled=true;};
   },[photo,lookStack]);
@@ -116,7 +116,7 @@ export default function App() {
       if(cancelled)return;
       setProcessed(null);
       setProcessedFor(null);
-      setMessage('Android görüntü işleme hatası: '+String(err));
+      setMessage('Android image processing error: '+String(err));
     });
     return()=>{cancelled=true;};
   },[photo,lookStack]);
@@ -153,7 +153,7 @@ export default function App() {
   const [borderColor,setBorderColor]=useState('#FFFFFF');
   const [filter,setFilter]=useState<FilterName>('normal');
   const [caption,setCaption]=useState('');
-  const [frameName,setFrameName]=useState('Yeni çerçeve');
+  const [frameName,setFrameName]=useState('New frame');
   const [stickers,setStickers]=useState<Sticker[]>([]);
   const [selectedSticker,setSelectedSticker]=useState<string|null>(null);
   const [message,setMessage]=useState('');
@@ -177,42 +177,42 @@ export default function App() {
       const res=await DocumentPicker.getDocumentAsync({type:mode==='photo'?'image/*':['image/png','image/jpeg','image/webp'],copyToCacheDirectory:true,multiple:false});
       if(res.canceled||!res.assets?.[0])return;
       const asset=res.assets[0];
-      if(mode==='photo'){setPhoto(asset.uri);setScreen('editor');setMessage('Dosyalardan görüntü yüklendi.');}
-      else {const id=uid();setStickers(list=>[...list,{id,uri:asset.uri,name:asset.name||'Sticker',x:200,y:220,size:145}]);setSelectedSticker(id);show('Çıkartma katmanlara eklendi.');}
-    } catch(e){show('Dosya seçilemedi: '+String(e));}
+      if(mode==='photo'){setPhoto(asset.uri);setScreen('editor');setMessage('Image loaded from Files.');}
+      else {const id=uid();setStickers(list=>[...list,{id,uri:asset.uri,name:asset.name||'Sticker',x:200,y:220,size:145}]);setSelectedSticker(id);show('Sticker added to layers.');}
+    } catch(e){show('Could not select file: '+String(e));}
   },[]);
   const openGallery=useCallback(async()=>{
     try {
       const res=await ImagePicker.launchImageLibraryAsync({mediaTypes:['images'],allowsEditing:false,quality:1});
-      if(!res.canceled && res.assets?.[0]){setPhoto(res.assets[0].uri);setScreen('editor');show('Galeriden fotoğraf seçildi.');}
-    } catch(e){show('Galeri açılamadı: '+String(e));}
+      if(!res.canceled && res.assets?.[0]){setPhoto(res.assets[0].uri);setScreen('editor');show('Photo selected from gallery.');}
+    } catch(e){show('Could not open gallery: '+String(e));}
   },[]);
   const syncDevices=useCallback(async()=>{
     try{
       const found=await discoverPaired();
       setDevices(old=>{const table=new Map(old.map(d=>[d.address,d]));found.forEach(d=>table.set(d.address,{...table.get(d.address),...d,connected:table.get(d.address)?.connected||false}));return Array.from(table.values());});
-      show(found.length?found.length+' eşleştirilmiş Instax aygıtı bulundu.':'Eşleştirilmiş LiPlay bulunamadı. Önce sistem Bluetooth ayarlarından eşleştirin.');
+      show(found.length?found.length+' paired Instax devices found.':'No paired LiPlay found. Pair it in Android Bluetooth settings first.');
     }catch(e){show('Bluetooth: '+String(e));}
   },[]);
   const toggleConnect=useCallback(async(d:DeviceProfile)=>{
     try {
-      if(d.connected){await disconnectDevice(d);setDevices(list=>list.map(x=>x.id===d.id?{...x,connected:false}:x));if(activeId===d.id)setActiveId(null);show('Bağlantı kapatıldı.');}
-      else { await connectDevice(d);setDevices(list=>list.map(x=>({...x,connected:x.id===d.id})));setActiveId(d.id);show('RFCOMM bağlantısı açıldı. Baskı protokolü henüz hazır değil.'); }
-    }catch(e){show('Bağlantı: '+String(e));}
+      if(d.connected){await disconnectDevice(d);setDevices(list=>list.map(x=>x.id===d.id?{...x,connected:false}:x));if(activeId===d.id)setActiveId(null);show('Connection closed.');}
+      else { await connectDevice(d);setDevices(list=>list.map(x=>({...x,connected:x.id===d.id})));setActiveId(d.id);show('RFCOMM connection established. The print protocol is not implemented yet.'); }
+    }catch(e){show('Connection: '+String(e));}
   },[activeId]);
-  const applyPreset=(p:FramePreset)=>{setBorder(p.border);setBorderColor(p.color);setCaption(p.caption);setFilter(p.filter);setScreen('editor');show(p.name+' uygulandı.');};
+  const applyPreset=(p:FramePreset)=>{setBorder(p.border);setBorderColor(p.color);setCaption(p.caption);setFilter(p.filter);setScreen('editor');show(p.name+' applied.');};
   const saveFrame=()=>{
-    const preset:FramePreset={id:uid(),name:frameName.trim()||'Yeni çerçeve',border,color:borderColor,caption,filter};
-    setPresets(list=>[...list,preset]);show('Çerçeve kaydedildi. Kısayollar ekranından eşleyebilirsin.');
+    const preset:FramePreset={id:uid(),name:frameName.trim()||'New frame',border,color:borderColor,caption,filter};
+    setPresets(list=>[...list,preset]);show('Frame saved. Assign it on the Shortcuts screen.');
   };
   const updateShortcut=(slot:number,p:FramePreset)=>setShortcuts(old=>old.map((v,i)=>i===slot?{frameId:p.id,filter:p.filter}:v));
   const exportImage=async()=>{
     try {
       if(Platform.OS==='android'&&lookStack.length>0&&!processedCurrent)
-        throw new Error('Seçilen filtrelerin işlenmesi henüz tamamlanmadı veya bir hata oluştu.');
+        throw new Error('The selected filters have not finished processing, or processing failed.');
       if(Platform.OS==='web'){
         const cv=document.createElement('canvas');cv.width=WIDTH;cv.height=HEIGHT;
-        const ctx=cv.getContext('2d');if(!ctx)throw new Error('Canvas kullanılamıyor.');
+        const ctx=cv.getContext('2d');if(!ctx)throw new Error('Canvas is unavailable.');
         ctx.fillStyle='#FFFFFF';ctx.fillRect(0,0,WIDTH,HEIGHT);
         const imageX=14,imageY=14,imageW=WIDTH-28,imageH=HEIGHT-76;
         ctx.fillStyle='#EAEAEA';ctx.fillRect(imageX,imageY,imageW,imageH);
@@ -229,14 +229,14 @@ export default function App() {
         for(const sticker of stickers){try{const im=await load(sticker.uri);ctx.drawImage(im,imageX+sticker.x,imageY+sticker.y,sticker.size,sticker.size);}catch{}}
         ctx.fillStyle=C.ink;ctx.font='600 21px sans-serif';ctx.textAlign='center';ctx.fillText(caption,WIDTH/2,HEIGHT-23,WIDTH-40);
         const a=document.createElement('a');a.download='instax-600x800.png';a.href=cv.toDataURL('image/png');a.click();
-        show('600 × 800 PNG indirildi. Bu, kamera baskı komutu değildir.');
+        show('600 × 800 PNG downloaded. No camera print command was sent.');
       } else {
-        if(!previewRef.current)throw new Error('Görüntü henüz hazır değil.');
+        if(!previewRef.current)throw new Error('The image is not ready yet.');
         const uri=await captureRef(previewRef,{format:'png',quality:1,result:'tmpfile',width:WIDTH,height:HEIGHT});
-        await Sharing.shareAsync(uri,{mimeType:'image/png',dialogTitle:'600 × 800 Instax tasarımını paylaş'});
-        show('600 × 800 çıktı paylaşım panelinde açıldı.');
+        await Sharing.shareAsync(uri,{mimeType:'image/png',dialogTitle:'Share the 600 × 800 Instax design'});
+        show('The 600 × 800 image is ready in the share sheet.');
       }
-    }catch(e){show('Dışa aktarma hatası: '+String(e));}
+    }catch(e){show('Export error: '+String(e));}
   };
   const selected=stickers.find(s=>s.id===selectedSticker);
   const updateSticker=(id:string,patch:Partial<Sticker>)=>setStickers(list=>list.map(s=>s.id===id?{...s,...patch}:s));
@@ -258,16 +258,16 @@ export default function App() {
     {!small&&<View style={styles.desktopRail}>
       <Text style={{fontSize:14,fontWeight:'700',letterSpacing:2,color:C.ink}}>INSTAX / NEXT</Text>
       <Text style={{fontSize:43,lineHeight:48,marginTop:20,color:C.ink,fontWeight:'500'}}>Print.{"\n"}Create.{"\n"}Repeat.</Text>
-      <Text style={{color:C.muted,fontSize:15,lineHeight:23,marginTop:16}}>Kamera bağlantısı, çerçeve tasarımı ve 600 × 800 kompozisyon için bağımsız çalışma alanı.</Text>
+      <Text style={{color:C.muted,fontSize:15,lineHeight:23,marginTop:16}}>An independent workspace for camera connections, frame design, and 600 × 800 print compositions.</Text>
       <View style={{height:1,backgroundColor:'#CCCCCC',marginVertical:35}}/>
       <Text style={{fontSize:12,fontWeight:'700',letterSpacing:1.5,color:C.muted}}>WORKSPACE</Text>
-      {([['home','Ana ekran','home-outline'],['devices','Cihazlar','bluetooth-outline'],['editor','Baskı stüdyosu','image-outline'],['frames','Çerçeveler','albums-outline'],['shortcuts','Kısayollar','grid-outline']] as [Screen,string,IconName][]).map(([s,l,i])=><TouchableOpacity key={s} onPress={()=>selectNav(s)} style={[styles.railLink,screen===s&&{backgroundColor:C.neon}]}><Ionicons name={i} size={18} color={C.ink}/><Text style={{fontWeight:'600',fontSize:15}}>{l}</Text></TouchableOpacity>)}
+      {([['home','Home','home-outline'],['devices','Devices','bluetooth-outline'],['editor','Print Studio','image-outline'],['frames','Frames','albums-outline'],['shortcuts','Shortcuts','grid-outline']] as [Screen,string,IconName][]).map(([s,l,i])=><TouchableOpacity key={s} onPress={()=>selectNav(s)} style={[styles.railLink,screen===s&&{backgroundColor:C.neon}]}><Ionicons name={i} size={18} color={C.ink}/><Text style={{fontWeight:'600',fontSize:15}}>{l}</Text></TouchableOpacity>)}
       <Text style={{position:'absolute',bottom:40,color:C.muted,fontSize:12}}>LiPlay Next · Preview build v0.1</Text>
     </View>}
     <View style={[styles.phone,screen==='editor'&&{backgroundColor:C.dark},screen==='connect'&&{backgroundColor:C.dark}]}>
       <View style={styles.dynamicIsland}/>
       {screen==='home'&&<ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <View style={styles.topRow}><Round name="menu-outline" onPress={()=>selectNav('settings')} size={56}/><Round name="notifications-outline" inverted onPress={()=>show('Bildirim yok.')} size={56}/></View>
+        <View style={styles.topRow}><Round name="menu-outline" onPress={()=>selectNav('settings')} size={56}/><Round name="notifications-outline" inverted onPress={()=>show('No notifications.')} size={56}/></View>
         <Text style={styles.heroTitle}>Printer{'\n'}Module</Text>
         <TouchableOpacity onPress={()=>selectNav('devices')} style={styles.heroCard}>
           <View style={styles.connectionBadge}><Text style={{fontSize:15,fontWeight:'700',color:C.white}}>{activeDevice?.name||'Dual Portable'}</Text><Text style={{fontSize:13,color:C.neon}}>● {activeDevice?.connected?'Connected':'Not connected'}</Text></View>
@@ -283,17 +283,17 @@ export default function App() {
       {screen==='connect'&&<View style={{flex:1}}>
         <View style={{paddingHorizontal:22,paddingTop:27}}><Round name="chevron-back-outline" inverted onPress={()=>selectNav('home')}/></View>
         <View style={{margin:26,borderRadius:48,backgroundColor:C.canvas,flex:1,maxHeight:400,alignItems:'center',justifyContent:'center',overflow:'hidden'}}><Text style={{fontSize:19,color:C.muted,marginBottom:50}}>Press and Hold the Button</Text><Ionicons name="chevron-down-outline" size={90} color={C.white}/><View style={{marginTop:30,width:150,height:210,borderRadius:90,backgroundColor:'#F4F4F4',justifyContent:'center',alignItems:'center'}}><View style={{width:58,height:44,borderRadius:30,borderWidth:1,borderColor:'#DDDDDD'}}/><View style={{width:13,height:13,backgroundColor:C.white,borderRadius:7,marginTop:16}}/></View></View>
-        <View style={{paddingHorizontal:30,flex:1,justifyContent:'space-evenly'}}><Text style={{fontSize:35,lineHeight:41,color:C.white}}>Connect{'\n'}Your Printer</Text><Text style={{fontSize:14,color:'#B9B9B9',lineHeight:20}}>Kamerada Bluetooth eşleştirme modunu aç. Android ayarlarından eşleştir, ardından cihazları tara.</Text><Pill onPress={()=>{selectNav('devices');void syncDevices();}} icon="arrow-forward">Cihazlara geç</Pill></View>
+        <View style={{paddingHorizontal:30,flex:1,justifyContent:'space-evenly'}}><Text style={{fontSize:35,lineHeight:41,color:C.white}}>Connect{'\n'}Your Printer</Text><Text style={{fontSize:14,color:'#B9B9B9',lineHeight:20}}>Enable Bluetooth pairing on the camera, pair it in Android settings, then scan for devices.</Text><Pill onPress={()=>{selectNav('devices');void syncDevices();}} icon="arrow-forward">View Devices</Pill></View>
       </View>}
       {screen==='devices'&&<ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <Header title="Bluetooth"/>
         <Text style={styles.pageTitle}>Your{'\n'}Printers</Text>
-        <SectionHeading title="Kayıtlı cihazlar" caption="Birden fazla cihaz profili kaydedilebilir. Kamera aynı anda tek telefon kabul eder."/>
-        {!devices.length&&<View style={styles.emptyState}><Ionicons name="bluetooth-outline" size={40} color={C.muted}/><Text style={styles.emptyText}>Henüz kayıtlı LiPlay bulunmuyor.</Text></View>}
+        <SectionHeading title="Saved Devices" caption="You can save multiple device profiles. Only one phone can connect to the camera at a time."/>
+        {!devices.length&&<View style={styles.emptyState}><Ionicons name="bluetooth-outline" size={40} color={C.muted}/><Text style={styles.emptyText}>No saved LiPlay camera found.</Text></View>}
         {devices.map(d=><View key={d.id} style={styles.deviceRow}><View style={{flex:1}}><Text style={{fontSize:17,fontWeight:'700'}}>{d.name}</Text><Text style={{color:C.muted,fontSize:12,marginTop:3}}>{d.address}</Text><Text style={{color:d.connected?'#268E57':C.muted,marginTop:6,fontSize:12}}>{d.connected?'● RFCOMM connected':'○ Paired / saved'}</Text></View><Pill onPress={()=>void toggleConnect(d)}>{d.connected?'Disconnect':'Connect'}</Pill></View>)}
-        <Pill onPress={()=>void syncDevices()} icon="refresh-outline">Eşleştirilmişleri Tara</Pill>
-        <View style={{marginTop:12}}><Pill dark onPress={()=>selectNav('connect')} icon="help-outline">Eşleştirme rehberi</Pill></View>
-        <Text style={styles.notice}>Android dışında cihaz profilleri görüntülenir fakat RFCOMM yerel köprüsü henüz bulunmuyor. Fotoğraf basma, protokol doğrulanana kadar kapalı.</Text>
+        <Pill onPress={()=>void syncDevices()} icon="refresh-outline">Scan Paired Devices</Pill>
+        <View style={{marginTop:12}}><Pill dark onPress={()=>selectNav('connect')} icon="help-outline">Pairing Guide</Pill></View>
+        <Text style={styles.notice}>Device profiles are visible on desktop, but a native RFCOMM bridge is not yet available outside Android. Printing remains disabled until the protocol is verified.</Text>
       </ScrollView>}
       {screen==='editor'&&<ScrollView contentContainerStyle={[styles.content,{backgroundColor:C.dark,paddingBottom:104}]} showsVerticalScrollIndicator={false}>
         <View style={styles.editorHeader}><Round name="chevron-back-outline" inverted onPress={()=>selectNav('home')} size={52}/><View style={styles.statusChip}><Text style={{color:C.white,fontSize:15,fontWeight:'600'}}>{activeDevice?.name||'LiPlay Studio'}</Text><Text style={{color:C.neon,fontSize:12}}>● {activeDevice?.connected?'Connected':'Preview Mode'}</Text></View><Text style={{color:C.muted,fontSize:14}}>600/800</Text></View>
@@ -301,24 +301,24 @@ export default function App() {
         <View style={styles.toolRow}>
           <Round name="grid-outline" selected onPress={()=>selectNav('frames')} size={60}/>
           <Round name="images-outline" inverted onPress={()=>void openFile('photo')} size={60}/>
-          <Round name="options-outline" inverted onPress={()=>show('Filtreleri aşağıdaki panelden değiştirebilirsin.')} size={60}/>
-          <Round name="text-outline" inverted onPress={()=>show('Metin alanı aşağıda.')} size={60}/>
+          <Round name="options-outline" inverted onPress={()=>show('Change filters in the panel below.')} size={60}/>
+          <Round name="text-outline" inverted onPress={()=>show('The caption field is below.')} size={60}/>
           <Round name="happy-outline" inverted onPress={()=>void openFile('sticker')} size={60}/>
         </View>
-        <Text style={styles.editorLabel}>SMART PRINT ENGINE · DENEYSEL</Text>
+        <Text style={styles.editorLabel}>SMART PRINT ENGINE · EXPERIMENTAL</Text>
         <View style={{backgroundColor:'#343636',borderRadius:20,padding:15,gap:11}}>
           <Text style={{color:C.white,fontWeight:'700'}}>
-            {metrics?(recommendLook(metrics)==='portrait'?'Önerilen: Portrait':recommendLook(metrics)==='rich'?'Önerilen: Instax Rich Mode':'Fotoğraf için otomatik filtre gerekli görünmüyor'):'Fotoğraf analizi bekleniyor'}
+            {metrics?(recommendLook(metrics)==='portrait'?'Recommended: Portrait':recommendLook(metrics)==='rich'?'Recommended: Instax Rich Mode':'No automatic filter appears necessary for this photo'):'Waiting for photo analysis'}
           </Text>
-          <Text style={{color:'#CCCCCC',fontSize:12,lineHeight:19}}>Portrait aşırı parlak gökyüzü ve arka planı dengelemeyi hedefler. Instax Rich Mode (Accentuate referanslı) normal pozlanan fotoğraflarda daha canlı ve gerçekçi baskı renklerini amaçlar. Bunlar Snapseed'in doğrulanmış orijinal parametreleri değildir.</Text>
+          <Text style={{color:'#CCCCCC',fontSize:12,lineHeight:19}}>Portrait aims to balance overexposed skies and backgrounds. Instax Rich Mode (inspired by Accentuate) aims for vivid, natural colors in balanced photos. These are not verified original Snapseed parameters.</Text>
           <View style={styles.chipsRow}>
             <Chip active={lookStack.some(l=>l.id==='portrait')} onPress={()=>toggleLook('portrait')}>Portrait</Chip>
             <Chip active={lookStack.some(l=>l.id==='rich')} onPress={()=>toggleLook('rich')}>Instax Rich Mode</Chip>
           </View>
           {lookStack.some(l=>l.id==='portrait')&&lookStack.some(l=>l.id==='rich')&&
-            <Text style={{color:C.neon,fontSize:12,lineHeight:18}}>Uyarı: Portrait ve Rich birlikte kullanıldığında ten, gökyüzü geçişleri ve ince detaylarda renk/ton bozulması oluşabilir.</Text>}
+            <Text style={{color:C.neon,fontSize:12,lineHeight:18}}>Warning: Combining Portrait and Rich may introduce color or tonal artifacts in skin, sky gradients, and fine details.</Text>}
           <TouchableOpacity accessibilityRole="button" onPress={()=>setShowOtherLooks(v=>!v)} style={{paddingVertical:10,flexDirection:'row',justifyContent:'space-between',alignItems:'center',borderTopWidth:1,borderColor:'#565656'}}>
-            <Text style={{color:C.white,fontWeight:'700',fontSize:15}}>Diğer filtreler (9)</Text>
+            <Text style={{color:C.white,fontWeight:'700',fontSize:15}}>Other Filters (9)</Text>
             <Ionicons name={showOtherLooks?'chevron-up-outline':'chevron-down-outline'} size={20} color={C.neon}/>
           </TouchableOpacity>
           {showOtherLooks&&<View style={{gap:8}}>
@@ -328,14 +328,14 @@ export default function App() {
             </TouchableOpacity>)}
           </View>}
           {lookStack.some(l=>l.id===selectedLook)&&<View style={{gap:8,marginTop:3}}>
-            <Text style={{color:C.white,fontWeight:'600'}}>{LOOKS.find(l=>l.id===selectedLook)?.label} · Yoğunluk (%0–100)</Text>
+            <Text style={{color:C.white,fontWeight:'600'}}>{LOOKS.find(l=>l.id===selectedLook)?.label} · Intensity (0–100%)</Text>
             <View style={styles.chipsRow}>
               {[0,25,50,75,100].map(v=><Chip key={v} active={Math.round((lookStack.find(l=>l.id===selectedLook)?.strength||0)*100)===v} onPress={()=>setLookStrength(v)}>{v+'%'}</Chip>)}
             </View>
             <View style={{flexDirection:'row',alignItems:'center',gap:12}}>
-              <Text style={{color:C.white}}>Özel değer</Text>
+              <Text style={{color:C.white}}>Custom Value</Text>
               <TextInput
-                accessibilityLabel="Filtre yoğunluğu yüzde"
+                accessibilityLabel="Filter intensity percentage"
                 keyboardType="numeric"
                 value={strengthDraft}
                 onChangeText={setStrengthDraft}
@@ -346,57 +346,57 @@ export default function App() {
             </View>
           </View>}
           <View style={styles.chipsRow}>
-            <Chip active={compareOriginal} onPress={()=>setCompareOriginal(v=>!v)}>{compareOriginal?'Önizleme: Orijinal':'Orijinali göster'}</Chip>
-            <Chip active={false} onPress={undoLook}>{`Geri al${lookHistory.length?' ('+lookHistory.length+')':''}`}</Chip>
-            <Chip active={!lookStack.length} onPress={resetLooks}>Sıfırla</Chip>
+            <Chip active={compareOriginal} onPress={()=>setCompareOriginal(v=>!v)}>{compareOriginal?'Preview: Original':'Show Original'}</Chip>
+            <Chip active={false} onPress={undoLook}>{`Undo${lookHistory.length?' ('+lookHistory.length+')':''}`}</Chip>
+            <Chip active={!lookStack.length} onPress={resetLooks}>Reset</Chip>
           </View>
-          {Platform.OS!=='web'&&<Text style={{color:C.neon,fontSize:12}}>Android: Filtreler Expo Bitmap/PNG işleme hattından geçirilir. İşlem bitmeden dışa aktarılamaz; fiziksel film sonucu henüz kalibre edilmemiştir.</Text>}
+          {Platform.OS!=='web'&&<Text style={{color:C.neon,fontSize:12}}>Android: Filters are processed through the Expo bitmap/PNG pipeline. Export is unavailable until processing finishes; physical film results are not yet calibrated.</Text>}
         </View>
-        <Text style={styles.editorLabel}>FİLTRELER</Text>
+        <Text style={styles.editorLabel}>FILTERS</Text>
         <View style={styles.chipsRow}>{FILTERS.map(f=><Chip key={f} active={filter===f} onPress={()=>setFilter(f)}>{f.toUpperCase()}</Chip>)}</View>
-        <Text style={styles.editorLabel}>FOTOĞRAF ALANI · 600 × 800</Text>
-        <TextInput placeholder="Baskı alt yazısı..." placeholderTextColor="#888888" value={caption} onChangeText={setCaption} style={styles.darkInput}/>
-        <View style={{flexDirection:'row',gap:10,marginTop:14}}><Pill onPress={()=>void exportImage()} icon="download-outline">600 × 800 PNG</Pill><Pill dark outline onPress={()=>show('Gerçek baskı komutları henüz doğrulanmadı; yazdırma güvenli şekilde kapalı.')} icon="print-outline">Print</Pill></View>
+        <Text style={styles.editorLabel}>PHOTO AREA · 600 × 800</Text>
+        <TextInput placeholder="Print caption..." placeholderTextColor="#888888" value={caption} onChangeText={setCaption} style={styles.darkInput}/>
+        <View style={{flexDirection:'row',gap:10,marginTop:14}}><Pill onPress={()=>void exportImage()} icon="download-outline">600 × 800 PNG</Pill><Pill dark outline onPress={()=>show('Camera print commands are not verified; printing is safely disabled.')} icon="print-outline">Print</Pill></View>
         <View style={{height:30}}/>
       </ScrollView>}
       {screen==='frames'&&<ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <Header title="Frame Studio"/>
         <Text style={styles.pageTitle}>Create{'\n'}Frames</Text>
-        <Text style={styles.sectionCaption}>Kendi çerçeveni üret; PNG/WebP sticker katmanları, renk, kenarlık ve tipografiyi düzenle.</Text>
+        <Text style={styles.sectionCaption}>Create custom frames with PNG/WebP stickers, colors, borders, and typography.</Text>
         <View style={{alignItems:'center',marginVertical:25}}><FilmPreview photo={compareOriginal?photo:(processedCurrent||photo)} border={border} color={borderColor} caption={caption} filter={filter} stickers={stickers}/></View>
-        <Text style={styles.fieldLabel}>ÇERÇEVE ADI</Text><TextInput value={frameName} onChangeText={setFrameName} style={styles.lightInput}/>
-        <SectionHeading title="Çerçeve stili"/>
+        <Text style={styles.fieldLabel}>FRAME NAME</Text><TextInput value={frameName} onChangeText={setFrameName} style={styles.lightInput}/>
+        <SectionHeading title="Frame Style"/>
         <View style={styles.chipsRow}>{BORDERS.map(b=><Chip key={b} active={border===b} onPress={()=>setBorder(b)}>{b}</Chip>)}</View>
-        <SectionHeading title="Renk paleti"/>
-        <View style={styles.chipsRow}>{['#FFFFFF','#212121','#FFFF1E','#FF709A','#83D8D0','#9F8DF3'].map(c=><TouchableOpacity accessibilityLabel={'Renk '+c} onPress={()=>setBorderColor(c)} key={c} style={[styles.colorDot,{backgroundColor:c,borderWidth:borderColor===c?3:1,borderColor:borderColor===c?C.ink:'#CCCCCC'}]}/>)}</View>
-        <SectionHeading title="Metin & tipografi"/>
-        <TextInput value={caption} placeholder="Fotoğrafın altına bir not ekle" onChangeText={setCaption} style={styles.lightInput}/>
-        <SectionHeading title="Çıkartma katmanları" caption="Samsung / WhatsApp / Telegram uygulamalarından dışa aktardığın PNG veya WebP dosyalarını Dosyalar'dan içe aktar."/>
-        <Pill onPress={()=>void openFile('sticker')} icon="add-circle-outline">Sticker dosyası ekle</Pill>
+        <SectionHeading title="Color Palette"/>
+        <View style={styles.chipsRow}>{['#FFFFFF','#212121','#FFFF1E','#FF709A','#83D8D0','#9F8DF3'].map(c=><TouchableOpacity accessibilityLabel={'Color '+c} onPress={()=>setBorderColor(c)} key={c} style={[styles.colorDot,{backgroundColor:c,borderWidth:borderColor===c?3:1,borderColor:borderColor===c?C.ink:'#CCCCCC'}]}/>)}</View>
+        <SectionHeading title="Text & Typography"/>
+        <TextInput value={caption} placeholder="Add a note beneath your photo" onChangeText={setCaption} style={styles.lightInput}/>
+        <SectionHeading title="Sticker Layers" caption="Import PNG or WebP stickers exported from Samsung, WhatsApp, or Telegram using the system Files picker."/>
+        <Pill onPress={()=>void openFile('sticker')} icon="add-circle-outline">Add Sticker File</Pill>
         {stickers.map(st=><TouchableOpacity key={st.id} onPress={()=>setSelectedSticker(st.id)} style={[styles.layerRow,selectedSticker===st.id&&{borderColor:C.ink}]}><Image source={{uri:st.uri}} style={{width:36,height:36}}/><Text numberOfLines={1} style={{flex:1}}>{st.name}</Text><Ionicons name="reorder-three" size={24}/></TouchableOpacity>)}
-        {selected&&<View style={styles.layerPanel}><Text style={{fontWeight:'700',marginBottom:12}}>Seçili katman: {selected.name}</Text><Text style={{fontSize:12,color:C.muted}}>KONUM</Text><View style={styles.chipsRow}><MonoButton name="arrow-back" label="Sol" onPress={()=>updateSticker(selected.id,{x:Math.max(0,selected.x-20)})}/><MonoButton name="arrow-forward" label="Sağ" onPress={()=>updateSticker(selected.id,{x:Math.min(540,selected.x+20)})}/><MonoButton name="arrow-up" label="Yukarı" onPress={()=>updateSticker(selected.id,{y:Math.max(0,selected.y-20)})}/><MonoButton name="arrow-down" label="Aşağı" onPress={()=>updateSticker(selected.id,{y:Math.min(630,selected.y+20)})}/></View><View style={{marginTop:12,flexDirection:'row',gap:10}}><Pill onPress={()=>updateSticker(selected.id,{size:Math.min(500,selected.size+20)})}>Boyut +</Pill><Pill dark onPress={()=>updateSticker(selected.id,{size:Math.max(30,selected.size-20)})}>Boyut −</Pill></View><TouchableOpacity onPress={()=>{setStickers(old=>old.filter(s=>s.id!==selected.id));setSelectedSticker(null);}} style={{marginTop:15}}><Text style={{color:'#A84242'}}>Katmanı sil</Text></TouchableOpacity></View>}
-        <SectionHeading title="Hazır çerçeveler"/>
+        {selected&&<View style={styles.layerPanel}><Text style={{fontWeight:'700',marginBottom:12}}>Selected layer: {selected.name}</Text><Text style={{fontSize:12,color:C.muted}}>POSITION</Text><View style={styles.chipsRow}><MonoButton name="arrow-back" label="Left" onPress={()=>updateSticker(selected.id,{x:Math.max(0,selected.x-20)})}/><MonoButton name="arrow-forward" label="Right" onPress={()=>updateSticker(selected.id,{x:Math.min(540,selected.x+20)})}/><MonoButton name="arrow-up" label="Up" onPress={()=>updateSticker(selected.id,{y:Math.max(0,selected.y-20)})}/><MonoButton name="arrow-down" label="Down" onPress={()=>updateSticker(selected.id,{y:Math.min(630,selected.y+20)})}/></View><View style={{marginTop:12,flexDirection:'row',gap:10}}><Pill onPress={()=>updateSticker(selected.id,{size:Math.min(500,selected.size+20)})}>Size +</Pill><Pill dark onPress={()=>updateSticker(selected.id,{size:Math.max(30,selected.size-20)})}>Size −</Pill></View><TouchableOpacity onPress={()=>{setStickers(old=>old.filter(s=>s.id!==selected.id));setSelectedSticker(null);}} style={{marginTop:15}}><Text style={{color:'#A84242'}}>Delete Layer</Text></TouchableOpacity></View>}
+        <SectionHeading title="Saved Frames"/>
         <View style={styles.chipsRow}>{presets.map(p=><Chip key={p.id} active={false} onPress={()=>applyPreset(p)}>{p.name}</Chip>)}</View>
-        <View style={{marginTop:22}}><Pill onPress={saveFrame} icon="save-outline">Çerçeveyi kaydet</Pill></View>
+        <View style={{marginTop:22}}><Pill onPress={saveFrame} icon="save-outline">Save Frame</Pill></View>
         <View style={{height:85}}/>
       </ScrollView>}
       {screen==='shortcuts'&&<ScrollView contentContainerStyle={styles.content}>
         <Header title="Shortcuts"/><Text style={styles.pageTitle}>Quick{'\n'}Actions</Text>
-        <Text style={[styles.sectionCaption,{marginBottom:24}]}>Üç fiziksel tuş için uygulama tarafında filtre/çerçeve reçeteleri hazırla. Kameraya aktarma protokol doğrulaması bekliyor.</Text>
-        {shortcuts.map((slot,i)=><View key={i} style={styles.shortcutBlock}><View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}><Text style={{fontSize:21,fontWeight:'700'}}>BUTTON 0{i+1}</Text><View style={{backgroundColor:C.neon,borderRadius:24,paddingHorizontal:13,paddingVertical:8}}><Ionicons name="flash-outline" size={19}/></View></View><Text style={{marginTop:8,color:C.muted}}>Çerçeve: {presets.find(p=>p.id===slot.frameId)?.name||'Bilinmiyor'} · Filtre: {slot.filter}</Text><View style={[styles.chipsRow,{marginTop:13}]}>{presets.map(p=><Chip key={p.id} active={slot.frameId===p.id} onPress={()=>updateShortcut(i,p)}>{p.name}</Chip>)}</View><View style={[styles.chipsRow,{marginTop:10}]}>{FILTERS.map(f=><Chip key={f} active={slot.filter===f} onPress={()=>setShortcuts(old=>old.map((v,j)=>i===j?{...v,filter:f}:v))}>{f}</Chip>)}</View></View>)}
-        <Text style={styles.notice}>Bu atamalar yalnızca uygulamanın yerel belleğine kaydedilir. Kamera üzerindeki fiziksel tuşların davranışını henüz değiştirmez.</Text>
+        <Text style={[styles.sectionCaption,{marginBottom:24}]}>Prepare local frame/filter assignments for the three physical shortcut buttons. Transferring them to the camera requires a verified protocol.</Text>
+        {shortcuts.map((slot,i)=><View key={i} style={styles.shortcutBlock}><View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}><Text style={{fontSize:21,fontWeight:'700'}}>BUTTON 0{i+1}</Text><View style={{backgroundColor:C.neon,borderRadius:24,paddingHorizontal:13,paddingVertical:8}}><Ionicons name="flash-outline" size={19}/></View></View><Text style={{marginTop:8,color:C.muted}}>Frame: {presets.find(p=>p.id===slot.frameId)?.name||'Unknown'} · Filter: {slot.filter}</Text><View style={[styles.chipsRow,{marginTop:13}]}>{presets.map(p=><Chip key={p.id} active={slot.frameId===p.id} onPress={()=>updateShortcut(i,p)}>{p.name}</Chip>)}</View><View style={[styles.chipsRow,{marginTop:10}]}>{FILTERS.map(f=><Chip key={f} active={slot.filter===f} onPress={()=>setShortcuts(old=>old.map((v,j)=>i===j?{...v,filter:f}:v))}>{f}</Chip>)}</View></View>)}
+        <Text style={styles.notice}>These assignments are stored locally in the app and do not yet change the behavior of the camera's physical buttons.</Text>
         <View style={{height:90}}/>
       </ScrollView>}
       {screen==='settings'&&<ScrollView contentContainerStyle={styles.content}>
         <Header title="Settings"/><Text style={styles.pageTitle}>Project{'\n'}Settings</Text>
-        <SectionHeading title="Instax LiPlay Next" caption="Bağımsız React Native + Expo istemcisi, sürüm 0.1"/>
-        <View style={styles.settingRow}><Ionicons name="images-outline" size={24}/><Text style={{fontWeight:'600'}}>Baskı tuvali</Text><Text>600 × 800 px</Text></View>
+        <SectionHeading title="Instax LiPlay Next" caption="Independent React Native + Expo client, version 0.1"/>
+        <View style={styles.settingRow}><Ionicons name="images-outline" size={24}/><Text style={{fontWeight:'600'}}>Print Canvas</Text><Text>600 × 800 px</Text></View>
         <View style={styles.settingRow}><Ionicons name="bluetooth-outline" size={24}/><Text style={{fontWeight:'600'}}>Bluetooth</Text><Text>RFCOMM / SPP</Text></View>
         <View style={styles.settingRow}><Ionicons name="desktop-outline" size={24}/><Text style={{fontWeight:'600'}}>Platform</Text><Text>{Platform.OS}</Text></View>
-        <SectionHeading title="Uygulama modülleri"/>
-        <Pill onPress={()=>selectNav('devices')} icon="bluetooth-outline">Cihaz Yönetimi</Pill>
+        <SectionHeading title="Application Modules"/>
+        <Pill onPress={()=>selectNav('devices')} icon="bluetooth-outline">Device Management</Pill>
         <View style={{marginTop:12}}><Pill onPress={()=>selectNav('frames')} icon="layers-outline">Frame Studio</Pill></View>
-        <Text style={styles.notice}>Kamera firmware'i değiştirilmez. Test edilmemiş baskı komutları gönderilmez.</Text>
+        <Text style={styles.notice}>Camera firmware is not modified. Unverified print commands are never sent.</Text>
       </ScrollView>}
       {screen!=='connect'&&screen!=='editor'&&Navigation}
       {Boolean(message)&&<TouchableOpacity onPress={()=>setMessage('')} style={[styles.message,screen==='editor'&&{backgroundColor:'#4B4B4B'}]}><Ionicons name="information-circle-outline" color={C.neon} size={21}/><Text style={{fontSize:12,color:C.white,flex:1}}>{message}</Text><Ionicons name="close" color={C.white} size={16}/></TouchableOpacity>}
