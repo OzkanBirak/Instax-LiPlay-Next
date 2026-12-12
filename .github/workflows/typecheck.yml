@@ -15,3 +15,5 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Typecheck
         run: npm run typecheck
+      - name: Test filter engine
+        run: npm run test:engine
