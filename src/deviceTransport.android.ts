@@ -3,7 +3,7 @@ import BluetoothClassic from 'react-native-bluetooth-classic';
 import type { DeviceProfile } from './theme';
 
 async function ensurePermissions() {
-  if (Platform.Version >= 31) {
+  if (Number(Platform.Version) >= 31) {
     const result = await PermissionsAndroid.requestMultiple([PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT, PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN]);
     if (Object.values(result).some(v => v !== PermissionsAndroid.RESULTS.GRANTED)) throw new Error('Bluetooth izinleri gerekli.');
   } else {
