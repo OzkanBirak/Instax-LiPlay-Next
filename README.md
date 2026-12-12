@@ -66,3 +66,7 @@ Passing these tests does not establish real-camera compatibility or physical-fil
 ## Disclaimer
 
 This project is not affiliated with or endorsed by Fujifilm, Snapseed, or Google.
+
+## Feedback and bug reports
+
+Open **Settings → Feedback & Bug Reports** to prepare a report, then review and submit it on [GitHub Issues](https://github.com/OzkanBirak/instax-LiPlay-next/issues). A GitHub account is required; reports are public. Optional app/platform details are included only when selected. No automatic diagnostic uploads occur.
