@@ -97,6 +97,9 @@ test('Mini catalog includes exactly the supplied Mini entries and safe Amazon se
   assert.equal(new Set(MINI_FILMS.map(f=>f.id)).size,23);
   for(const f of MINI_FILMS){assert.equal(f.format,'mini');assert.ok(f.boxUrl.startsWith('https://asset.fujifilm.com/'));assert.ok(f.detailUrl.startsWith('https://www.fujifilm.com/us/en/consumer/instax/film/'));const u=new URL(amazonFilmSearch(f));assert.equal(u.hostname,'www.amazon.com');assert.ok(u.searchParams.get('k').toLowerCase().includes('instax mini'));}
   assert.equal(MINI_FILMS.filter(f=>f.group==='Multi-packs').length,5);
+  assert.deepEqual([1,2,3].map(page=>MINI_FILMS.filter(f=>f.cataloguePage===page).length),[8,12,3]);
+  for(const film of MINI_FILMS)for(const crop of [film.packageCrop,film.exampleCrop]){assert.ok([crop.x,crop.y,crop.w,crop.h].every(Number.isInteger));assert.ok(crop.x>=0&&crop.y>=0&&crop.w>0&&crop.h>0&&crop.x+crop.w<=600&&crop.y+crop.h<=400);}
+  const ui=fs.readFileSync(path.join(root,'src/MiniFilms.tsx'),'utf8');assert.ok(ui.includes('film.packageCrop'));assert.ok(ui.includes('film.exampleCrop'));assert.ok(ui.includes('LOCAL_FILM_ARTWORK'));assert.ok(ui.includes('Retry image'));
   assert.ok(fs.readFileSync(path.join(root,'src/App.tsx'),'utf8').includes('<MiniFilms/>'));
 });
 

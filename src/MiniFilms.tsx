@@ -1,25 +1,29 @@
 import React, { useState } from 'react';
 import { Image, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { MINI_FILMS, FILM_SOURCE, amazonFilmSearch, type MiniFilm } from './miniFilms';
+import { MINI_FILMS, FILM_SOURCE, amazonFilmSearch, type MiniFilm, type FilmCrop } from './miniFilms';
+import {LOCAL_FILM_ARTWORK} from './miniFilmLocalArtwork';
 
-function FilmImage({film, large=false}: {film:MiniFilm;large?:boolean}) {
+// Local user-provided artwork is preferred when present; otherwise use the official URL.
+function CatalogueArtwork({film,crop,example=false,large=false}:{film:MiniFilm;crop:FilmCrop;example?:boolean;large?:boolean}){
+  const [size,setSize]=useState({width:0,height:0});
+  const [remote,setRemote]=useState(!LOCAL_FILM_ARTWORK[film.id]);
   const [failed,setFailed]=useState(false);
-  return <View style={[s.imageWell,large&&s.largeWell]}>
-    {failed?<View style={s.fallback}><Ionicons name="image-outline" size={26} color="#777"/><Text style={s.small}>Image unavailable offline</Text></View>:
-      <Image source={{uri:film.boxUrl}} accessibilityLabel={film.name+' film packaging with example prints'} onError={()=>setFailed(true)} resizeMode="contain" style={s.image}/>}
+  const [attempt,setAttempt]=useState(0);
+  const scale=Math.max(0,Math.min((size.width-12)/crop.w,(size.height-12)/crop.h));
+  const source=remote?{uri:film.boxUrl}:LOCAL_FILM_ARTWORK[film.id];
+  return <View onLayout={e=>{const {width,height}=e.nativeEvent.layout;setSize(old=>old.width===width&&old.height===height?old:{width,height});}} style={[s.imageWell,large&&s.largeWell,example&&{height:220}]}>
+    {failed?<View style={s.fallback}><Ionicons name="image-outline" size={26} color="#777"/><Text style={s.small}>Artwork unavailable</Text><Pressable accessibilityRole="button" onPress={()=>{setRemote(!LOCAL_FILM_ARTWORK[film.id]);setFailed(false);setAttempt(n=>n+1);}}><Text style={s.link}>Retry image</Text></Pressable></View>:
+      scale>0&&<View style={{width:crop.w*scale,height:crop.h*scale,overflow:'hidden',alignSelf:'center',marginTop:(size.height-crop.h*scale)/2}}>
+        <Image key={attempt+'-'+remote} source={source} accessibilityLabel={film.name+(example?' example print artwork cropped from packaging':' original film packaging')} onError={()=>{if(!remote)setRemote(true);else setFailed(true);}} resizeMode="stretch" style={{position:'absolute',width:600*scale,height:400*scale,left:-crop.x*scale,top:-crop.y*scale}}/>
+      </View>}
   </View>;
 }
-// Crop coordinates were checked against the 600 x 400 images in the supplied catalogue.
-function PackageExample({film}:{film:MiniFilm}) {
-  const [failed,setFailed]=useState(false);
-  const {width}=useWindowDimensions();
-  const crop=film.id==='monochrome'?{x:300,y:238,w:103,h:157}:film.id==='rainbow'?{x:187,y:145,w:226,h:207}:film.group==='Multi-packs'?{x:102,y:108,w:396,h:168}:{x:180,y:88,w:240,h:204};
-  const scale=Math.min(1.5,(Math.min(width-88,408))/crop.w,230/crop.h);
-  if(failed)return <Text style={s.small}>Example artwork unavailable offline.</Text>;
-  return <View style={{alignSelf:'center',width:crop.w*scale,height:crop.h*scale,overflow:'hidden',borderRadius:16,backgroundColor:'#fff'}}>
-    <Image accessibilityLabel={film.name+' example print artwork cropped from the package'} source={{uri:film.boxUrl}} onError={()=>setFailed(true)} resizeMode="stretch" style={{position:'absolute',width:600*scale,height:400*scale,left:-crop.x*scale,top:-crop.y*scale}}/>
-  </View>;
+function FilmImage({film,large=false}:{film:MiniFilm;large?:boolean}){
+  return <CatalogueArtwork film={film} crop={film.packageCrop} large={large}/>;
+}
+function PackageExample({film}:{film:MiniFilm}){
+  return <CatalogueArtwork film={film} crop={film.exampleCrop} example/>;
 }
 async function external(url:string) {
   if (Platform.OS==='web') { window.open(url,'_blank','noopener,noreferrer'); return; }
@@ -36,7 +40,7 @@ export default function MiniFilms() {
   return <View style={s.container}>
     <Pressable accessibilityRole="button" accessibilityState={{expanded}} onPress={()=>setExpanded(v=>!v)} style={s.header}>
       <View style={s.headerIcon}><Ionicons name="film-outline" size={24} color="#212121"/></View>
-      <View style={{flex:1}}><Text style={s.heading}>Mini Films</Text><Text style={s.small}>23 compatible designs and packs</Text></View>
+      <View style={{flex:1}}><Text style={s.heading}>Mini Films</Text><Text style={s.small}>{MINI_FILMS.length} compatible designs and packs</Text></View>
       <Ionicons name={expanded?'chevron-up':'chevron-down'} size={22} color="#212121"/>
     </Pressable>
     {expanded&&<View style={{gap:12,marginTop:12}}>
@@ -48,7 +52,7 @@ export default function MiniFilms() {
         <View style={s.arrow}><Ionicons name="arrow-forward" size={18} color="#212121"/></View>
       </Pressable>)}</View>
       <Pressable accessibilityRole="link" onPress={()=>void open(FILM_SOURCE)}><Text style={s.link}>Official Fujifilm film catalogue</Text></Pressable>
-      <Text style={s.small}>Images from Fujifilm. Designs and availability vary by country. An internet connection is needed for images.</Text>
+      <Text style={s.small}>Images from Fujifilm. Designs and availability vary by country. Official images require internet unless local catalogue artwork has been installed.</Text>
       {!!error&&!selected&&<Text accessibilityLiveRegion="polite" style={s.small}>{error}</Text>}
     </View>}
     <Modal visible={!!selected} transparent animationType="fade" onRequestClose={()=>setSelected(null)}>
@@ -65,7 +69,7 @@ export default function MiniFilms() {
             <View style={s.spec}><Text style={s.specLabel}>Image size</Text><Text style={s.specValue}>46 × 62 mm</Text></View>
             <Text style={s.subheading}>Example prints</Text>
             <PackageExample key={selected.id} film={selected}/>
-            <Text style={s.small}>Close-up of the example print artwork on the original Fujifilm box. Not a standalone test photograph. Open the official product page for more imagery and details.</Text>
+            <Text style={s.small}>Close-up of the example print artwork on the original Fujifilm box (catalogue page {selected.cataloguePage}). Not a standalone test photograph. Open the official product page for more imagery and details.</Text>
             <Pressable accessibilityRole="link" onPress={()=>void open(selected.detailUrl)}><Text style={s.link}>View official product details and examples</Text></Pressable>
             {!!error&&<Text accessibilityLiveRegion="polite" style={s.small}>{error}</Text>}
           </ScrollView>

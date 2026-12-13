@@ -102,7 +102,7 @@ export const CREDIT_GROUPS: CreditGroup[] = [
       },
       {
         "name": "Fujifilm US instax mini film catalogue",
-        "detail": "User-supplied catalogue snapshot dated 12 December 2026; product names and packaging imagery from Fujifilm. Live image URLs and detail pages are referenced, not redistributed.",
+        "detail": "User-supplied HTML snapshot dated 12 December 2026 and PDF dated 13 December 2026, pages 1-3. All 23 Mini entries and product-specific packaging crops verified. Live image URLs and detail pages are referenced; optional user-installed artwork is not redistributed by the repository.",
         "url": "https://www.fujifilm.com/us/en/consumer/instax/film"
       },
       {
