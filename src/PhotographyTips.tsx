@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { C } from './theme';
-import { TIPS_STORAGE_KEY, readTipsPreference, takeNextTip, type TipsPreference, type PhotographyTip } from './photographyTips';
+import { PHOTOGRAPHY_TIPS, TIPS_STORAGE_KEY, readTipsPreference, takeNextTip, type TipsPreference, type PhotographyTip } from './photographyTips';
 
 // A single controller lives at App scope, so navigation and re-renders do not consume tips.
 export function usePhotographyTips(){
@@ -50,7 +50,7 @@ export function PhotographyTipCard({controller}:{controller:TipsController}){
       <View style={s.iconWell}><Ionicons name="bulb-outline" size={25} color={C.ink}/></View>
       <View style={{flex:1}}>
         <Text style={s.kicker}>LIPLAY PHOTOGRAPHY TIPS</Text>
-        <Text style={s.category}>{tip.category}</Text>
+        <Text style={s.category}>{tip.category} · {PHOTOGRAPHY_TIPS.findIndex(item=>item.id===tip.id)+1} / {PHOTOGRAPHY_TIPS.length}</Text>
       </View>
       <Pressable accessibilityRole="button" accessibilityLabel="Dismiss photography tip for this session" disabled={busy} onPress={dismiss} style={s.close}><Ionicons name="close" size={23} color={C.ink}/></Pressable>
     </View>
@@ -75,23 +75,23 @@ export function PhotographyTipsSettings({controller}:{controller:TipsController}
       <Switch accessibilityLabel="Show photography tips on startup" value={controller.enabled} disabled={!controller.ready||controller.busy} onValueChange={controller.setEnabled} trackColor={{false:'#B9B9B9',true:C.neon}} thumbColor={controller.enabled?C.ink:'#F9F9F9'}/>
     </View>
     {!!controller.error&&<Text accessibilityLiveRegion="polite" style={s.error}>{controller.error}</Text>}
-    <Text style={s.description}>When enabled, tips appear on Home. Dismissing a tip does not disable future tips.</Text>
+    <Text style={s.description}>{PHOTOGRAPHY_TIPS.length} offline tips. When enabled, a new tip appears on Home after each app launch. Dismiss it without disabling future tips.</Text>
   </View>;
 }
 const s=StyleSheet.create({
-  card:{marginBottom:18,borderRadius:28,padding:17,backgroundColor:'#F7F7F3',gap:12,borderWidth:1,borderColor:'#D6D6D0'},
+  card:{marginBottom:18,borderRadius:28,padding:17,backgroundColor:C.white,gap:12,borderWidth:1,borderColor:'#D6D6D0'},
   top:{flexDirection:'row',alignItems:'center',gap:10},
   iconWell:{width:46,height:46,borderRadius:17,backgroundColor:C.neon,alignItems:'center',justifyContent:'center'},
   kicker:{fontSize:10,letterSpacing:1,fontWeight:'800',color:'#555'},
   category:{fontSize:13,fontWeight:'600',color:'#555',marginTop:3},
-  close:{width:44,height:44,borderRadius:22,backgroundColor:'#E9E9E4',alignItems:'center',justifyContent:'center'},
+  close:{width:44,height:44,borderRadius:22,backgroundColor:C.canvas,alignItems:'center',justifyContent:'center'},
   title:{fontSize:22,fontWeight:'800',color:C.ink},
   body:{fontSize:14,lineHeight:21,color:'#333'},
   actions:{flexDirection:'row',justifyContent:'flex-end',flexWrap:'wrap',gap:8},
-  dismiss:{minHeight:44,paddingHorizontal:16,borderRadius:24,justifyContent:'center',backgroundColor:'#E8E8E2'},
+  dismiss:{minHeight:44,paddingHorizontal:16,borderRadius:24,justifyContent:'center',backgroundColor:C.canvas},
   next:{minHeight:44,paddingHorizontal:16,borderRadius:24,backgroundColor:C.neon,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:8},
   actionText:{fontSize:13,fontWeight:'700',color:C.ink},
-  settings:{padding:14,borderRadius:24,backgroundColor:'#F7F7F3',gap:10,marginVertical:12},
+  settings:{padding:14,borderRadius:24,backgroundColor:C.white,gap:10,marginVertical:12},
   settingTitle:{fontSize:14,fontWeight:'700',color:C.ink},
   description:{fontSize:12,lineHeight:18,color:'#555'},
   error:{fontSize:12,lineHeight:18,color:'#873838'}

@@ -251,6 +251,21 @@ export const CREDIT_GROUPS: CreditGroup[] = [
     "title": "Runtime dependencies",
     "entries": [
       {
+        "name": "expo-asset",
+        "detail": "~12.0.14 - SDK 54-compatible Expo native dependency.",
+        "url": "https://www.npmjs.com/package/expo-asset"
+      },
+      {
+        "name": "expo-font",
+        "detail": "~14.0.12 - SDK 54-compatible Expo native dependency.",
+        "url": "https://www.npmjs.com/package/expo-font"
+      },
+      {
+        "name": "expo-system-ui",
+        "detail": "~6.0.9 - SDK 54-compatible Expo native dependency.",
+        "url": "https://www.npmjs.com/package/expo-system-ui"
+      },
+      {
         "name": "expo-share-intent",
         "url": "https://www.npmjs.com/package/expo-share-intent",
         "detail": "^5.0.0 - npm package; upstream license and package metadata."
@@ -287,7 +302,7 @@ export const CREDIT_GROUPS: CreditGroup[] = [
       },
       {
         "name": "@expo/vector-icons",
-        "detail": "^14.1.0 - npm package; see upstream package metadata and license.",
+        "detail": "^15.0.3 - SDK 54-compatible icon library.",
         "url": "https://www.npmjs.com/package/@expo/vector-icons"
       },
       {

@@ -167,9 +167,12 @@ test('Photography tips rotate across launches and respect the opt-in preference'
     const result=takeNextTip(pref);assert.ok(result.tip.title&&result.tip.body);seen.add(result.tip.id);
     pref=readTipsPreference(JSON.stringify(result.preference));
   }
-  assert.equal(seen.size,28);assert.equal(pref.nextIndex,0);
+  assert.equal(seen.size,36);assert.equal(pref.nextIndex,0);
   assert.equal(takeNextTip(pref).tip.id,PHOTOGRAPHY_TIPS[0].id);
   assert.equal(takeNextTip({...pref,enabled:false}).tip,null);
+  assert.equal(new Set(PHOTOGRAPHY_TIPS.map(t=>t.id)).size,PHOTOGRAPHY_TIPS.length);
+  assert.ok(PHOTOGRAPHY_TIPS.some(t=>t.body.includes('-2 EV to +2 EV')));
+  assert.equal(readTipsPreference('{"enabled":true,"nextIndex":37}').nextIndex,1);
   for(const file of ['src/photographyTips.ts','src/PhotographyTips.tsx'])assert.doesNotMatch(fs.readFileSync(path.join(root,file),'utf8'),/\u2014/);
   const app=fs.readFileSync(path.join(root,'src/App.tsx'),'utf8');assert.ok(app.includes('<PhotographyTipCard controller={photographyTips}/>'));assert.ok(app.includes('<PhotographyTipsSettings controller={photographyTips}/>'));
 });

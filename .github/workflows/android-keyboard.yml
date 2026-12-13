@@ -26,10 +26,10 @@ jobs:
           git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
           git fetch --no-tags --depth=1 origin "${GITHUB_REF}"
           git checkout --detach FETCH_HEAD
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: '22'
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
@@ -38,6 +38,7 @@ jobs:
       - name: Check local Expo module registration
         run: |
           npx expo-modules-autolinking resolve --platform android > /tmp/expo-autolinking.json
+          node -e 'const a=require("/tmp/expo-autolinking.json"); for(const m of a.modules){console.log(m.packageName,m.packageVersion||"",JSON.stringify((m.projects||[]).map(p=>({name:p.name,publication:p.publication})))); for(const p of m.projects||[]){if(p.publication&&!p.publication.version)throw Error("Missing publication version: "+m.packageName+" / "+p.name)}}'
           grep -q 'dev.instax.keyboard.KeyboardStickerModule' /tmp/expo-autolinking.json
       - name: Generate Android project
         run: npx expo prebuild --platform android --no-install

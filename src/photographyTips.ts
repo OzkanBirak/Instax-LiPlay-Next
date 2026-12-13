@@ -168,6 +168,54 @@ export const PHOTOGRAPHY_TIPS:readonly PhotographyTip[]=[
     "category": "Creativity",
     "title": "Match the film to the mood",
     "body": "Use a classic white border for a timeless look or try a patterned Mini film for a more playful composition."
+  },
+  {
+    "id": "exposure-range",
+    "category": "Exposure",
+    "title": "Fine-tune the light",
+    "body": "The instax mini LiPlay offers exposure compensation from -2 EV to +2 EV in 1/3 EV steps. Start with a small adjustment and review the LCD before printing."
+  },
+  {
+    "id": "white-balance",
+    "category": "Lighting",
+    "title": "Look for consistent light",
+    "body": "When possible, avoid mixing warm indoor bulbs with cool daylight. Moving your subject closer to one light source can help colors look more consistent."
+  },
+  {
+    "id": "silhouette",
+    "category": "Exposure",
+    "title": "Make a silhouette",
+    "body": "Position your subject in front of a bright sky or window, then try a small negative exposure adjustment to emphasize the outline. Review the result before printing."
+  },
+  {
+    "id": "flash-obstruction",
+    "category": "Flash",
+    "title": "Keep the flash clear",
+    "body": "Check that your fingers or camera strap do not cover the flash or lens. This is especially important when shooting vertically or holding the LiPlay for a selfie."
+  },
+  {
+    "id": "portrait-distance",
+    "category": "Composition",
+    "title": "Choose a flattering distance",
+    "body": "Step back a little for portraits instead of holding the camera very close to a face. Use the LCD to check the framing and keep important features away from the edges."
+  },
+  {
+    "id": "print-handling",
+    "category": "Film Care",
+    "title": "Handle prints by the border",
+    "body": "Hold a freshly ejected Mini print gently by its border. Let it develop without pressing or rubbing the image area."
+  },
+  {
+    "id": "print-selection",
+    "category": "Printing",
+    "title": "Save film for your favorites",
+    "body": "Take a few different digital compositions, then review them on the camera LCD. Print the one with the best expression, focus and lighting rather than every attempt."
+  },
+  {
+    "id": "sound-quiet",
+    "category": "Creativity",
+    "title": "Record a clearer memory",
+    "body": "When recording sound with the LiPlay, move away from loud background noise and avoid rubbing the microphone area. Keep a backup of your accessible original recording."
   }
 ];
 export const TIPS_STORAGE_KEY='liplay-next-photography-tips-v1';

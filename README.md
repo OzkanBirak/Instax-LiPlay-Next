@@ -31,7 +31,7 @@ The desktop command starts the Expo web server and opens an Electron window. A n
 
 ## Photography Tips
 
-Enable **Settings > Preferences > Show photography tips on startup** to show an English LiPlay tip on Home after launch. The feature is off by default. The 28 offline tips rotate in order across launches without immediate repetition until the catalogue wraps. Next tip advances manually; Got it or the close icon dismisses the current card without disabling future tips. Enabling the preference also prepares a tip for the current session when returning to Home. The preference and rotation position are saved locally using AsyncStorage. No notifications, timers, network access, or camera commands are needed.
+Enable **Settings > Preferences > Show photography tips on startup** to show an English LiPlay tip on Home after launch. The feature is off by default. The 36 offline tips rotate in order across launches without immediate repetition until the catalogue wraps. A category and catalogue position are shown on the card. Next tip advances manually; Got it or the close icon dismisses the current card without disabling future tips. Enabling the preference also prepares a tip for the current session when returning to Home. The preference and rotation position are saved locally using AsyncStorage. No notifications, timers, network access, or camera commands are needed.
 
 The tips cover exposure compensation, lighting, flash, focus, composition, printing, film care, camera care and creative sound/frame use. Device-specific settings are based on [official specifications](https://www.instax.com/mini_liplay/en/spec/), [official user manuals](https://www.instax.com/mini_liplay/en/support/manuals/) and [usage guidance](https://www.instax.com/mini_liplay/en/support/howtouse/); the educational suggestions are original copy rather than manufacturer promises.
 
@@ -174,6 +174,9 @@ Thank you to the open-source maintainers, researchers and authors listed below. 
 
 ### Runtime dependencies
 
+- [expo-asset](https://www.npmjs.com/package/expo-asset) - ~12.0.14 - SDK 54-compatible Expo native dependency.
+- [expo-font](https://www.npmjs.com/package/expo-font) - ~14.0.12 - SDK 54-compatible Expo native dependency.
+- [expo-system-ui](https://www.npmjs.com/package/expo-system-ui) - ~6.0.9 - SDK 54-compatible Expo native dependency.
 - [expo-share-intent](https://www.npmjs.com/package/expo-share-intent) - ^5.0.0 - npm package; upstream license and package metadata.
 - [expo-linking](https://www.npmjs.com/package/expo-linking) - ~8.0.12 - npm package; upstream license and package metadata.
 - [expo-constants](https://www.npmjs.com/package/expo-constants) - ~18.0.14 - npm package; upstream license and package metadata.
@@ -181,7 +184,7 @@ Thank you to the open-source maintainers, researchers and authors listed below. 
 - [fflate](https://www.npmjs.com/package/fflate) - ^0.8.2 - npm package; upstream license and package metadata.
 - [qrcode](https://www.npmjs.com/package/qrcode) - ^1.5.4 - npm package; upstream license and package metadata.
 - [jsqr](https://www.npmjs.com/package/jsqr) - ^1.4.0 - npm package; upstream license and package metadata.
-- [@expo/vector-icons](https://www.npmjs.com/package/@expo/vector-icons) - ^14.1.0 - npm package; see upstream package metadata and license.
+- [@expo/vector-icons](https://www.npmjs.com/package/@expo/vector-icons) - ^15.0.3 - SDK 54-compatible icon library.
 - [@react-native-async-storage/async-storage](https://www.npmjs.com/package/@react-native-async-storage/async-storage) - 2.2.0 - npm package; see upstream package metadata and license.
 - [expo](https://www.npmjs.com/package/expo) - ~54.0.0 - npm package; see upstream package metadata and license.
 - [expo-document-picker](https://www.npmjs.com/package/expo-document-picker) - ~14.0.0 - npm package; see upstream package metadata and license.
