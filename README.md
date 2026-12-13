@@ -29,6 +29,10 @@ npm run desktop
 
 The desktop command starts the Expo web server and opens an Electron window. A native Windows/Linux RFCOMM bridge is not implemented.
 
+## Handwriting & Date Stamp
+
+Print Studio includes an opt-in drawing surface for pen, touch and mouse input. Web/Electron uses Pointer Events (Windows Ink, Wacom and compatible iPad browsers); Android native builds use MotionEvent stylus pressure and historical samples. Native iOS uses a single-touch fallback with force when exposed. Pen-only mode is available on Android and web. Four timestamp styles, three date/time modes, four date formats, corner placement, adjustable size and a transparent style with 50% default opacity are included. Original JPEG EXIF capture time is used when available; otherwise select current time or enter a manual timestamp. Shared canonical 600 x 800 geometry keeps handwriting and date stamps independent of input photo resolution and screen layout. The final PNG composites annotations at output resolution and protects Sound Archive QR codes. Physical camera printing remains disabled. See [annotation documentation](docs/PRINT_ANNOTATIONS.md).
+
 ## Adaptive workspace
 
 The app uses available window dimensions instead of a simulated 420-pixel phone frame. Compact windows show a scrolling editor; windows at least 600 logical units wide show independently scrolling tools beside a persistent preview. Larger desktop and tablet windows provide a navigation rail where space permits. Android orientation is unlocked and system safe areas are respected. Native Android builds use AndroidX WindowManager: horizontal half-open (tabletop/Flex mode) puts the preview above the hinge and all editor controls below; vertical folding features use two panes with a swap button adjacent to the center. The unfolded inner display also uses a width-based side-by-side layout when no folding feature is reported. Editor state is shared while resizing or swapping. Unsupported devices fall back to window-size adaptation. A Chromium CI smoke test checks rendered desktop, tablet and compact layouts, swapping, caption retention and PNG dimensions. See [adaptive layout implementation and test matrix](docs/ADAPTIVE_LAYOUT.md).
@@ -178,6 +182,8 @@ Thank you to the open-source maintainers, researchers and authors listed below. 
 
 ### Runtime dependencies
 
+- [react-native-svg](https://www.npmjs.com/package/react-native-svg) - 15.12.1 - SDK 54 vector annotation preview.
+- [@react-native-community/slider](https://www.npmjs.com/package/@react-native-community/slider) - 5.0.1 - SDK 54 accessible brush and date stamp sliders.
 - [@expo/metro-runtime](https://www.npmjs.com/package/@expo/metro-runtime) - ~6.1.2 - SDK 54 web bundler runtime.
 - [react-native-safe-area-context](https://www.npmjs.com/package/react-native-safe-area-context) - ~5.6.0 - SDK 54 safe-area layout and system inset handling.
 - [expo-asset](https://www.npmjs.com/package/expo-asset) - ~12.0.14 - SDK 54-compatible Expo native dependency.
@@ -271,3 +277,11 @@ Thank you to the open-source maintainers, researchers and authors listed below. 
 - [Android adaptive window size classes](https://developer.android.com/develop/adaptive-apps/guides/use-window-size-classes) - Logical window width and adaptive pane layouts.
 - [Android fold-aware layouts](https://developer.android.com/develop/adaptive-apps/guides/foldables/make-your-app-fold-aware) - WindowInfoTracker, FoldingFeature, hinge bounds and tabletop/book postures.
 - [AndroidX WindowManager](https://developer.android.com/jetpack/androidx/releases/window) - Native window-java 1.4.0 dependency for fold posture callbacks.
+
+### Handwriting and print timestamp research
+
+- [MDN Pointer Events](https://developer.mozilla.org/en-US/docs/Web/API/Pointer_events) - Browser pen pressure, pointer capture and touch-action.
+- [Android MotionEvent](https://developer.android.com/reference/android/view/MotionEvent) - Native stylus tool type, historical samples and pressure.
+- [Apple Pencil input](https://developer.apple.com/documentation/uikit/handling-input-from-apple-pencil) - Apple Pencil force and input reference; native iPad hardware validation pending.
+- [Expo SVG](https://docs.expo.dev/versions/v54.0.0/sdk/svg/) - Shared vector preview renderer.
+- [Expo Slider](https://docs.expo.dev/versions/v54.0.0/sdk/slider/) - Date stamp opacity and brush width controls.

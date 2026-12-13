@@ -251,6 +251,16 @@ export const CREDIT_GROUPS: CreditGroup[] = [
     "title": "Runtime dependencies",
     "entries": [
       {
+        "name": "react-native-svg",
+        "url": "https://www.npmjs.com/package/react-native-svg",
+        "detail": "15.12.1 - SDK 54 vector annotation preview."
+      },
+      {
+        "name": "@react-native-community/slider",
+        "url": "https://www.npmjs.com/package/@react-native-community/slider",
+        "detail": "5.0.1 - SDK 54 accessible brush and date stamp sliders."
+      },
+      {
         "name": "@expo/metro-runtime",
         "url": "https://www.npmjs.com/package/@expo/metro-runtime",
         "detail": "~6.1.2 - SDK 54 web bundler runtime."
@@ -654,6 +664,36 @@ export const CREDIT_GROUPS: CreditGroup[] = [
         "name": "AndroidX WindowManager",
         "url": "https://developer.android.com/jetpack/androidx/releases/window",
         "detail": "Native window-java 1.4.0 dependency for fold posture callbacks."
+      }
+    ]
+  },
+  {
+    "title": "Handwriting and print timestamp research",
+    "entries": [
+      {
+        "name": "MDN Pointer Events",
+        "url": "https://developer.mozilla.org/en-US/docs/Web/API/Pointer_events",
+        "detail": "Browser pen pressure, pointer capture and touch-action."
+      },
+      {
+        "name": "Android MotionEvent",
+        "url": "https://developer.android.com/reference/android/view/MotionEvent",
+        "detail": "Native stylus tool type, historical samples and pressure."
+      },
+      {
+        "name": "Apple Pencil input",
+        "url": "https://developer.apple.com/documentation/uikit/handling-input-from-apple-pencil",
+        "detail": "Apple Pencil force and input reference; native iPad hardware validation pending."
+      },
+      {
+        "name": "Expo SVG",
+        "url": "https://docs.expo.dev/versions/v54.0.0/sdk/svg/",
+        "detail": "Shared vector preview renderer."
+      },
+      {
+        "name": "Expo Slider",
+        "url": "https://docs.expo.dev/versions/v54.0.0/sdk/slider/",
+        "detail": "Date stamp opacity and brush width controls."
       }
     ]
   }

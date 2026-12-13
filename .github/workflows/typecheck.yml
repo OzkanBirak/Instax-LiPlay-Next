@@ -32,3 +32,6 @@ jobs:
 
       - name: Test adaptive layouts
         run: npm run test:layout
+
+      - name: Test handwriting and date stamps
+        run: npm run test:annotations

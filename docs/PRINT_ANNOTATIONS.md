@@ -1,0 +1,25 @@
+# Handwriting and date stamps
+
+## Input and controls
+
+Open Print Studio > Handwriting & Date Stamp. Enable handwriting and draw on the actual preview. Select a color, brush width (2-24 output pixels), undo the last stroke or clear handwriting. Input coordinates are converted to the canonical 600 x 800 print. Pressure changes stroke thickness; non-pen devices use a constant baseline pressure. Web/Electron receives Pointer Events with pointer capture and coalesced events when available. Windows Ink, Wacom drivers and iPad browser pen input depend on OS/browser support. Android native builds receive MotionEvent tool type, pressure and historical samples via a local Expo module. Pen-only mode ignores non-pen input on these paths. Native iOS and older Android builds use single-touch React Native responder fallback, with force when exposed; pen-only mode is not supported by the fallback. No Wintab, PencilKit, tilt, hardware eraser, or full palm-rejection integration is claimed. Limits: 120 strokes, 1200 points per stroke, 12000 points total. A new photo clears handwriting; pane swap and resize keep committed strokes. Unfinished strokes are cancelled on layout changes.
+
+## Date and time
+
+Enable Date & time stamp. JPEG EXIF DateTimeOriginal is read from the original photo when accessible (existing bounded EXIF reader, 32 MiB limit). Unknown dates are not guessed from modification time. Choose Photo capture time, Current time (frozen on selection), or Manual. The input accepts YYYY-MM-DD HH:mm:ss. Date-only, date + time, and time-only formats use local capture fields and 24-hour time, without implicit timezone conversion. Four date orders/separators and four styles: Retro amber, Classic white, Dark label, Transparent. Transparent defaults to 50 percent opacity, adjustable from 0 to 100 percent. Size choices 14, 21, 28 output pixels high. The custom numerical glyphs use integer print-space cells rather than screen font metrics. Corner coordinates are inside the visible image area after border inset. If a stamp collides with the sound QR, it moves to another available corner.
+
+## Export
+
+The annotation preview is rendered as SVG over the base composition. On web the final canvas receives a shared RGBA raster pass at exactly 600 x 800. Android/iOS native view-shot captures only the base composition, then PNG decoding and the same raster pass add handwriting and timestamps at output resolution (not scaled from screen pixels). QR is painted last and decoded for verification. Output dimensions do not depend on original photo resolution, device pixel ratio, pane size or posture. Base photo quality still depends on the existing rendering pipeline. No original image file is overwritten. Direct camera printing remains disabled.
+
+## Tests
+
+Unit tests cover coordinate conversion, pressure, bounds, date parsing/formatting, opacity, QR avoidance and exact output pixels. Android CI compiles the native input module. Chromium smoke test covers mouse handwriting, timestamp activation, slider default, pane swap and PNG size. Device testing is still required on S Pen, Windows Ink, Wacom and iPad. Rebuild Android to load the new native module. Native iOS is not a validated release target.
+
+## Sources
+
+- [MDN Pointer Events](https://developer.mozilla.org/en-US/docs/Web/API/Pointer_events)
+- [Android MotionEvent](https://developer.android.com/reference/android/view/MotionEvent)
+- [Apple Pencil input](https://developer.apple.com/documentation/uikit/handling-input-from-apple-pencil)
+- [Expo SVG](https://docs.expo.dev/versions/v54.0.0/sdk/svg/)
+- [Expo Slider](https://docs.expo.dev/versions/v54.0.0/sdk/slider/)

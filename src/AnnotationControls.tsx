@@ -1,0 +1,40 @@
+import React from 'react';
+import {View,Text,Pressable,TextInput,StyleSheet,Platform,Switch} from 'react-native';
+import Slider from '@react-native-community/slider';
+import {C} from './theme';
+import {INK_COLORS,type StampOptions,type StampStyle,type StampCorner,type StampFormat,type StampMode,type StampLayout} from './printAnnotations';
+type Props={drawing:boolean;setDrawing:(v:boolean)=>void;penOnly:boolean;setPenOnly:(v:boolean)=>void;color:string;setColor:(v:string)=>void;width:number;setWidth:(v:number)=>void;undo:()=>void;clear:()=>void;count:number;stamp:StampOptions;setStamp:(v:StampOptions)=>void;time:string;setTime:(v:string)=>void;capture:string|null;source:'capture'|'now'|'manual';chooseSource:(v:'capture'|'now'|'manual')=>void;layout:StampLayout|null};
+function Choice({label,active,onPress,disabled=false}:{label:string;active:boolean;onPress:()=>void;disabled?:boolean}){return <Pressable accessibilityRole="button" accessibilityState={{selected:active,disabled}} disabled={disabled} onPress={onPress} style={[s.chip,active&&s.selected,disabled&&{opacity:0.45}]}><Text style={[s.label,active&&{color:C.ink}]}>{label}</Text></Pressable>;}
+export default function AnnotationControls(p:Props){
+ const change=(patch:Partial<StampOptions>)=>p.setStamp({...p.stamp,...patch});
+ return <View style={s.panel}>
+  <Text style={s.title}>Handwriting & Date Stamp</Text>
+  <View style={s.row}><Text style={s.heading}>Draw directly on the print</Text><Switch accessibilityLabel="Handwriting mode" value={p.drawing} onValueChange={p.setDrawing} trackColor={{true:C.neon,false:'#606060'}} thumbColor={C.white}/></View>
+  <Text style={s.note}>{p.drawing?'Draw on the preview with a pen, mouse or touch. Turn handwriting off to navigate normally.':'Enable handwriting, then draw on the print preview. Ink is part of the exported print.'}</Text>
+  {(Platform.OS==='android'||Platform.OS==='web')&&<View style={s.row}><Text style={s.label}>Pen only (ignore finger input)</Text><Switch accessibilityLabel="Pen only" value={p.penOnly} onValueChange={p.setPenOnly} trackColor={{true:C.neon,false:'#606060'}} thumbColor={C.white}/></View>}
+  <View style={s.wrap}>{INK_COLORS.map(color=><Pressable key={color} accessibilityRole="button" accessibilityLabel={'Ink '+color} accessibilityState={{selected:color===p.color}} onPress={()=>p.setColor(color)} style={{width:38,height:38,borderRadius:19,backgroundColor:color,borderWidth:color===p.color?3:1,borderColor:color===p.color?C.neon:'#999'}}/>)}</View>
+  <Text style={s.label}>Pen width: {p.width} px</Text>
+  <Slider accessibilityLabel="Pen width" minimumValue={2} maximumValue={24} step={1} value={p.width} onValueChange={p.setWidth} minimumTrackTintColor={C.neon} maximumTrackTintColor="#777" thumbTintColor={C.neon} style={{height:44,width:'100%'}}/>
+  <View style={s.wrap}><Choice label="Undo stroke" active={false} disabled={!p.count} onPress={p.undo}/><Choice label="Clear handwriting" active={false} disabled={!p.count} onPress={p.clear}/></View>
+  <View style={s.divider}/>
+  <View style={s.row}><Text style={s.heading}>Date & time stamp</Text><Switch accessibilityLabel="Date and time stamp" value={p.stamp.enabled} onValueChange={enabled=>change({enabled})} trackColor={{true:C.neon,false:'#606060'}} thumbColor={C.white}/></View>
+  {p.stamp.enabled&&<>
+   <Text style={s.note}>Use the original JPEG capture time if available, or choose an explicit time. The original photo file is not changed.</Text>
+   <View style={s.wrap}><Choice label="Photo capture time" active={p.source==='capture'} disabled={!p.capture} onPress={()=>p.chooseSource('capture')}/><Choice label="Current time" active={p.source==='now'} onPress={()=>p.chooseSource('now')}/><Choice label="Manual" active={p.source==='manual'} onPress={()=>p.chooseSource('manual')}/></View>
+   <TextInput accessibilityLabel="Stamp date and time" placeholder="YYYY-MM-DD HH:mm:ss" placeholderTextColor="#B0B0B0" value={p.time.replace('T',' ')} onChangeText={p.setTime} autoCorrect={false} autoCapitalize="none" style={s.input}/>
+   {!p.time&&<Text style={s.note}>No capture timestamp detected. Set the date and time yourself.</Text>}
+   <Text style={s.heading}>Style</Text>
+   <View style={s.wrap}>{([['retro','Retro amber'],['white','Classic white'],['dark','Dark label'],['transparent','Transparent']] as [StampStyle,string][]).map(([style,label])=><Choice key={style} label={label} active={p.stamp.style===style} onPress={()=>change({style})}/>)}</View>
+   {p.stamp.style==='transparent'&&<><Text style={s.label}>Opacity: {p.stamp.opacity}% ({100-p.stamp.opacity}% transparent)</Text><Slider accessibilityLabel="Date stamp opacity" minimumValue={0} maximumValue={100} step={1} value={p.stamp.opacity} onValueChange={opacity=>change({opacity})} minimumTrackTintColor={C.neon} maximumTrackTintColor="#777" thumbTintColor={C.neon} style={{height:44,width:'100%'}}/></>}
+   <Text style={s.heading}>Format</Text>
+   <View style={s.wrap}>{(['date','date-time','time'] as StampMode[]).map(mode=><Choice key={mode} label={mode==='date-time'?'Date + time':mode==='date'?'Date only':'Time only'} active={p.stamp.mode===mode} onPress={()=>change({mode})}/>)}</View>
+   {p.stamp.mode!=='time'&&<View style={s.wrap}>{(['YYYY-MM-DD','DD/MM/YYYY','MM/DD/YYYY','YYYY.MM.DD'] as StampFormat[]).map(format=><Choice key={format} label={format} active={p.stamp.format===format} onPress={()=>change({format})}/>)}</View>}
+   <Text style={s.heading}>Corner</Text>
+   <View style={s.wrap}>{(['top-left','top-right','bottom-left','bottom-right'] as StampCorner[]).map(corner=><Choice key={corner} label={corner.replace('-',' ')} active={p.stamp.corner===corner} onPress={()=>change({corner})}/>)}</View>
+   <Text style={s.label}>Print size: {p.stamp.size} px</Text>
+   <Slider accessibilityLabel="Date stamp size" minimumValue={14} maximumValue={28} step={7} value={p.stamp.size} onValueChange={size=>change({size})} minimumTrackTintColor={C.neon} maximumTrackTintColor="#777" thumbTintColor={C.neon} style={{height:44,width:'100%'}}/>
+   {p.layout?<Text style={s.note}>{p.layout.text}{p.layout.corner!==p.stamp.corner?' · Moved to '+p.layout.corner.replace('-',' ')+' to protect the sound QR.':''}</Text>:<Text style={s.note}>Enter a valid date and time before exporting.</Text>}
+  </>}
+ </View>;
+}
+const s=StyleSheet.create({panel:{backgroundColor:C.darkElevated,borderRadius:22,padding:14,gap:10},title:{fontSize:18,fontWeight:'800',color:C.white},heading:{fontSize:14,fontWeight:'700',color:C.white,flexShrink:1},label:{fontSize:13,fontWeight:'600',color:C.white,flexShrink:1},note:{fontSize:12,lineHeight:18,color:'#D0D0D0'},row:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8},wrap:{flexDirection:'row',flexWrap:'wrap',gap:7,alignItems:'center'},chip:{minHeight:42,justifyContent:'center',paddingHorizontal:12,paddingVertical:8,borderRadius:22,backgroundColor:'#505252'},selected:{backgroundColor:C.neon},divider:{height:1,backgroundColor:'#626262',marginVertical:5},input:{backgroundColor:C.dark,color:C.white,padding:12,borderRadius:14,fontSize:14}});

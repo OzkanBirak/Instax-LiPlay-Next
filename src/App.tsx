@@ -16,7 +16,12 @@ import MiniFilms from './MiniFilms';
 import SoundArchive from './SoundArchive';
 import ArchiveQr from './ArchiveQr';
 import { qrRuns, verifyPrintQr, type QrLayout } from './soundArchive';
-import { finalizeNativeQr } from './archiveStorage';
+import { finalizeNativeAnnotations, readArchiveMedia } from './archiveStorage';
+import { readExifCapture } from './soundArchive';
+import AnnotationOverlay from './AnnotationOverlay';
+import InkSurface from './InkSurface';
+import AnnotationControls from './AnnotationControls';
+import { DEFAULT_STAMP, MAX_STROKES, MAX_TOTAL_POINTS, appendPoints, dateStampLayout, localStampNow, paintAnnotations, type InkStroke, type InkEvent, type StampOptions, type StampLayout } from './printAnnotations';
 import Acknowledgements from './Acknowledgements';
 import AboutProject from './AboutProject';
 import RemoteShooting from './RemoteShooting';
@@ -63,12 +68,12 @@ function PrinterShape() {
     <View style={styles.printerLine}/>
   </View>;
 }
-function FilmPreview({ photo, border, color, caption, filter, stickers, qr=null, full=false, previewWidth=246, shotRef }: {
-  photo:string|null; border:BorderName; color:string; caption:string;filter:FilterName;stickers:Sticker[];qr?:QrLayout|null;full?:boolean;previewWidth?:number;shotRef?:React.Ref<View>;
+function FilmPreview({ photo, border, color, caption, filter, stickers, qr=null, full=false, previewWidth=246, shotRef, ink=[], stamp=null, drawing=false, penOnly=false, onInk }: {
+  photo:string|null; border:BorderName; color:string; caption:string;filter:FilterName;stickers:Sticker[];qr?:QrLayout|null;full?:boolean;previewWidth?:number;shotRef?:React.Ref<View>;ink?:InkStroke[];stamp?:StampLayout|null;drawing?:boolean;penOnly?:boolean;onInk?:(e:InkEvent)=>void;
 }) {
   const w=full?600:previewWidth, h=w*800/600, s=w/600;
   const tint=filter==='warm'?'rgba(255,161,81,0.16)':filter==='cool'?'rgba(66,143,245,0.17)':filter==='mono'?'rgba(0,0,0,0.08)':'transparent';
-  return <View ref={shotRef} collapsable={false} style={{width:w,height:h,backgroundColor:C.white,padding:14*s,paddingBottom:48*s,overflow:'hidden'}}>
+  return <View style={{width:w,height:h,position:'relative',overflow:'hidden'}}><View ref={shotRef} collapsable={false} style={{width:w,height:h,backgroundColor:C.white,padding:14*s,paddingBottom:48*s,overflow:'hidden'}}>
     <View style={{flex:1,overflow:'hidden',backgroundColor:'#EAEAEA',borderWidth:border==='none'?0:border==='neon'?9*s:border==='double'?6*s:2*s,borderColor:border==='neon'?C.neon:color}}>
       {photo ? <Image source={{uri:photo}} resizeMode="cover" style={[StyleSheet.absoluteFillObject,filter==='mono' && Platform.OS==='web'?({filter:'grayscale(100%)'} as any):null]}/> : <View style={[StyleSheet.absoluteFillObject,{alignItems:'center',justifyContent:'center'}]}><Ionicons name="image-outline" color="#B0B0B0" size={38*s}/></View>}
       <View pointerEvents="none" style={[StyleSheet.absoluteFillObject,{backgroundColor:tint}]}/>
@@ -78,7 +83,10 @@ function FilmPreview({ photo, border, color, caption, filter, stickers, qr=null,
     <View style={{height:48*s,justifyContent:'center',alignItems:'center'}}>
       <Text numberOfLines={2} style={{fontSize:21*s,color:C.ink,fontWeight:'600',textAlign:'center'}}>{caption}</Text>
     </View>
+    </View>
+    <AnnotationOverlay strokes={ink} stamp={stamp}/>
     {qr&&<ArchiveQr qr={qr} scale={s}/>}
+    {drawing&&onInk&&<InkSurface width={w} height={h} penOnly={penOnly} onInk={onInk}/>}
   </View>;
 }
 function MonoButton({ name, label, onPress }: {name:IconName;label:string;onPress:()=>void}) {
@@ -90,6 +98,25 @@ function Workspace() {
   const [screen,setScreen]=useState<Screen>('home');
   const [photo,setPhoto]=useState<string|null>(null);
   const [archiveQr,setArchiveQr]=useState<QrLayout|null>(null);
+  const [ink,setInk]=useState<InkStroke[]>([]),[draft,setDraft]=useState<InkStroke|null>(null);
+  const draftRef=useRef<InkStroke|null>(null);
+  const [drawing,setDrawing]=useState(false),[penOnly,setPenOnly]=useState(false),[inkColor,setInkColor]=useState('#171717'),[inkWidth,setInkWidth]=useState(6);
+  const [stampOptions,setStampOptions]=useState<StampOptions>(DEFAULT_STAMP);
+  const [stampTime,setStampTime]=useState(''),[photoTime,setPhotoTime]=useState<string|null>(null),[stampSource,setStampSource]=useState<'capture'|'now'|'manual'>('capture');
+  const stampTouched=useRef(false);
+  useEffect(()=>{let active=true;setInk([]);draftRef.current=null;setDraft(null);setDrawing(false);setPhotoTime(null);setStampTime('');setStampSource('capture');stampTouched.current=false;
+    if(photo)void readArchiveMedia(photo).then(bytes=>{if(!active)return;const found=readExifCapture(bytes);if(found){setPhotoTime(found.local);if(!stampTouched.current)setStampTime(found.local);}}).catch(()=>{});
+    return()=>{active=false;};
+  },[photo]);
+  const chooseStampSource=(source:'capture'|'now'|'manual')=>{stampTouched.current=true;setStampSource(source);if(source==='capture')setStampTime(photoTime||'');else if(source==='now')setStampTime(localStampNow());};
+  const handleInk=(event:InkEvent)=>{
+    if(event.phase==='cancel'){draftRef.current=null;setDraft(null);return;}
+    if(event.phase==='start'){const remaining=MAX_TOTAL_POINTS-ink.reduce((n,s)=>n+s.points.length,0);if(ink.length>=MAX_STROKES||remaining<=0){setMessage('Handwriting limit reached. Undo or clear strokes.');return;}draftRef.current=appendPoints({color:inkColor,width:inkWidth,points:[]},event.points,remaining);setDraft(draftRef.current);return;}
+    if(!draftRef.current)return;
+    if(event.phase==='move'){draftRef.current=appendPoints(draftRef.current,event.points,MAX_TOTAL_POINTS-ink.reduce((n,s)=>n+s.points.length,0));setDraft(draftRef.current);}
+    else if(event.phase==='end'){const finished=draftRef.current;draftRef.current=null;setDraft(null);if(finished.points.length)setInk(old=>[...old,finished]);}
+  };
+  const toggleDrawing=(value:boolean)=>{draftRef.current=null;setDraft(null);setDrawing(value);};
   const [metrics,setMetrics]=useState<Analysis|null>(null);
   const [lookStack,setLookStack]=useState<LookApplication[]>([]);
   const [lookHistory,setLookHistory]=useState<LookApplication[][]>([]);
@@ -177,6 +204,7 @@ function Workspace() {
   const [shortcuts,setShortcuts]=useState<Shortcut[]>(Array.from({length:3},()=>({frameId:'classic',filter:'normal'})));
   const [border,setBorder]=useState<BorderName>('classic');
   const [borderColor,setBorderColor]=useState('#FFFFFF');
+  const stampLayout=dateStampLayout(stampOptions,stampTime,archiveQr?{x:archiveQr.x,y:archiveQr.y,width:archiveQr.side,height:archiveQr.side}:null,border==='neon'?9:border==='double'?6:border==='none'?0:2);
   const [filter,setFilter]=useState<FilterName>('normal');
   const [caption,setCaption]=useState('');
   const [frameName,setFrameName]=useState('New frame');
@@ -204,6 +232,7 @@ function Workspace() {
   const railWidth=navigationRailWidth(viewportWidth,viewportHeight,fold,Platform.OS==='web');
   const mainWidth=Math.max(1,viewportWidth-railWidth);
   const editorLayout=getEditorLayout(mainWidth,viewportHeight,fold,swapped);
+  useEffect(()=>{draftRef.current=null;setDraft(null);},[screen,editorLayout.mode,editorLayout.preview.width,editorLayout.preview.height,swapped]);
   const ordinaryArea=singleArea(mainWidth,viewportHeight,fold);
   const wideHome=ordinaryArea.width>=760;
   const activeDevice=devices.find(d=>d.id===activeId);
@@ -253,6 +282,8 @@ function Workspace() {
   const updateShortcut=(slot:number,p:FramePreset)=>setShortcuts(old=>old.map((v,i)=>i===slot?{frameId:p.id,filter:p.filter}:v));
   const exportImage=async()=>{
     try {
+      if(draftRef.current)throw Error('Finish the current handwriting stroke before exporting.');
+      if(stampOptions.enabled&&!stampLayout)throw Error('Enter a valid date and time before exporting.');
       if(lookStack.length>0&&!processedCurrent)
         throw new Error('The selected filters have not finished processing, or processing failed.');
       if(Platform.OS!=='web'&&compareOriginal&&lookStack.length>0)throw new Error('Turn off Original preview to export the edited image.');
@@ -275,6 +306,7 @@ function Workspace() {
         ctx.save();const inset=border==='none'?0:border==='neon'?9:border==='double'?6:2;ctx.beginPath();ctx.rect(imageX+inset,imageY+inset,imageW-inset*2,imageH-inset*2);ctx.clip();
         for(const sticker of stickers){const im=await load(sticker.uri);ctx.drawImage(im,imageX+inset+sticker.x,imageY+inset+sticker.y,sticker.size,sticker.size);}ctx.restore();
         ctx.fillStyle=C.ink;ctx.font='600 21px sans-serif';ctx.textAlign='center';ctx.fillText(caption,WIDTH/2,HEIGHT-23,WIDTH-40);
+        if(ink.length||stampLayout){const pixels=ctx.getImageData(0,0,WIDTH,HEIGHT);paintAnnotations(pixels.data,ink,stampLayout);ctx.putImageData(pixels,0,0);}
         if(archiveQr){ctx.fillStyle='#FFFFFF';ctx.fillRect(archiveQr.x,archiveQr.y,archiveQr.side,archiveQr.side);ctx.fillStyle='#000000';for(const r of qrRuns(archiveQr))ctx.fillRect(archiveQr.x+r.x,archiveQr.y+r.y,r.w,r.h);verifyPrintQr(ctx.getImageData(0,0,WIDTH,HEIGHT).data,WIDTH,HEIGHT,archiveQr);}
         const a=document.createElement('a');a.download='instax-600x800.png';a.href=cv.toDataURL('image/png');a.click();
         show('600 × 800 PNG downloaded. No camera print command was sent.');
@@ -282,7 +314,7 @@ function Workspace() {
         if(!previewRef.current)throw new Error('The image is not ready yet.');
         for(const st of stickers)await new Promise<void>((resolve,reject)=>Image.getSize(st.uri,()=>resolve(),()=>reject(Error('A sticker file is missing or unreadable.'))));
         const uri=await captureRef(previewRef,{format:'png',quality:1,result:'tmpfile',width:WIDTH,height:HEIGHT});
-        await Sharing.shareAsync(archiveQr?await finalizeNativeQr(uri,archiveQr):uri,{mimeType:'image/png',dialogTitle:'Share the 600 × 800 Instax design'});
+        await Sharing.shareAsync(ink.length||stampLayout||archiveQr?await finalizeNativeAnnotations(uri,ink,stampLayout,archiveQr):uri,{mimeType:'image/png',dialogTitle:'Share the 600 × 800 Instax design'});
         show('The 600 × 800 image is ready in the share sheet.');
       }
     }catch(e){show('Export error: '+String(e));}
@@ -371,7 +403,7 @@ function Workspace() {
         <Text style={styles.notice}>Device profiles are visible on desktop, but a native RFCOMM bridge is not yet available outside Android. Printing remains disabled until the protocol is verified.</Text>
       </ScrollView>}
       {screen==='remote'&&<RemoteShooting device={activeDevice} onBack={()=>selectNav('home')} onDevices={()=>selectNav('devices')} onEdit={uri=>{setArchiveQr(null);setStickers([]);setSelectedSticker(null);setCaption('');setFilter('normal');setPhoto(uri);selectNav('editor');show('Local demo image loaded. No remote camera capture occurred.');}}/>}
-      {screen==='editor'&&<AdaptiveEditor layout={editorLayout} onSwap={()=>setSwapped(v=>!v)} header={<View style={styles.editorHeader}><Round name="chevron-back-outline" inverted onPress={()=>selectNav('home')} size={44}/><View style={styles.statusChip}><Text style={{color:C.white,fontSize:15,fontWeight:'600'}}>{activeDevice?.name||'LiPlay Studio'}</Text><Text style={{color:C.neon,fontSize:12}}>● {activeDevice?.connected?'Connected':'Preview Mode'}</Text></View></View>} renderPreview={width=><FilmPreview shotRef={previewRef} previewWidth={width} photo={compareOriginal?photo:(processedCurrent||photo)} border={border} color={borderColor} caption={caption} filter={filter} stickers={stickers} qr={archiveQr}/>} tools={<>
+      {screen==='editor'&&<AdaptiveEditor layout={editorLayout} onSwap={()=>setSwapped(v=>!v)} header={<View style={styles.editorHeader}><Round name="chevron-back-outline" inverted onPress={()=>selectNav('home')} size={44}/><View style={styles.statusChip}><Text style={{color:C.white,fontSize:15,fontWeight:'600'}}>{activeDevice?.name||'LiPlay Studio'}</Text><Text style={{color:C.neon,fontSize:12}}>● {activeDevice?.connected?'Connected':'Preview Mode'}</Text></View></View>} renderPreview={width=><FilmPreview shotRef={previewRef} previewWidth={width} photo={compareOriginal?photo:(processedCurrent||photo)} border={border} color={borderColor} caption={caption} filter={filter} stickers={stickers} qr={archiveQr} ink={draft?[...ink,draft]:ink} stamp={stampLayout} drawing={drawing} penOnly={penOnly} onInk={handleInk}/>} tools={<>
         <View style={styles.toolRow}>
           <Round name="grid-outline" selected onPress={()=>setFrameToolsOpen(v=>!v)} size={48}/>
           <Round name="images-outline" inverted onPress={()=>void openFile('photo')} size={48}/>
@@ -381,6 +413,7 @@ function Workspace() {
         </View>
         <TouchableOpacity accessibilityRole="button" accessibilityState={{expanded:frameToolsOpen}} onPress={()=>setFrameToolsOpen(v=>!v)} style={{backgroundColor:C.neon,padding:14,borderRadius:20,flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:6}}><Text style={{fontWeight:'700',color:C.ink,flex:1}}>Frames & Sticker Layers</Text><Ionicons name={frameToolsOpen?'chevron-up':'chevron-down'} size={20} color={C.ink}/></TouchableOpacity>
         {frameToolsOpen&&<View style={{backgroundColor:C.canvas,borderRadius:20,padding:12}}>{FrameTools}</View>}
+        <AnnotationControls drawing={drawing} setDrawing={toggleDrawing} penOnly={penOnly} setPenOnly={setPenOnly} color={inkColor} setColor={setInkColor} width={inkWidth} setWidth={setInkWidth} undo={()=>setInk(old=>old.slice(0,-1))} clear={()=>{setInk([]);draftRef.current=null;setDraft(null);}} count={ink.length} stamp={stampOptions} setStamp={setStampOptions} time={stampTime} setTime={value=>{stampTouched.current=true;setStampSource('manual');setStampTime(value);}} capture={photoTime} source={stampSource} chooseSource={chooseStampSource} layout={stampLayout}/>
         <Text style={styles.editorLabel}>SMART PRINT ENGINE · EXPERIMENTAL</Text>
         <View style={{backgroundColor:'#343636',borderRadius:20,padding:15,gap:11}}>
           <Text style={{color:C.white,fontWeight:'700'}}>

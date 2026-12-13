@@ -27,6 +27,13 @@ async function main(){
       await noOverflow();
     }
     await sideBySide(false);
+    await page.getByLabel('Handwriting mode',{exact:true}).click();
+    const surface=page.getByTestId('ink-surface');await surface.waitFor({state:'visible'});
+    const box=await surface.boundingBox();await page.mouse.move(box.x+box.width*0.2,box.y+box.height*0.2);await page.mouse.down();await page.mouse.move(box.x+box.width*0.7,box.y+box.height*0.25,{steps:12});await page.mouse.up();
+    await page.getByLabel('Handwriting mode',{exact:true}).click();
+    await page.getByLabel('Date and time stamp',{exact:true}).click();
+    await page.getByLabel('Stamp date and time',{exact:true}).fill('2026-12-13 09:07:00');
+    await page.getByText('Opacity: 50% (50% transparent)',{exact:true}).waitFor();
     await caption.fill('Responsive print test');
     await swap.click();await sideBySide(true);
     assert.equal(await caption.inputValue(),'Responsive print test');
