@@ -76,6 +76,11 @@ async function main(){
     const photoPng=await fs.readFile(await (await photoDownload).path());
     const photoRgba=new Uint8Array(UPNG.toRGBA8(UPNG.decode(Uint8Array.from(photoPng).buffer))[0]);
     const pixel=(400*600+300)*4;assert.ok(photoRgba[pixel]<40&&photoRgba[pixel+1]>70&&photoRgba[pixel+2]>120,'Saved photo is missing original image pixels');
+    const jpegDownload=page.waitForEvent('download');await page.getByText('Prepare Print JPEG',{exact:true}).click();
+    const jd=await jpegDownload;assert.match(jd.suggestedFilename(),/\.jpg$/);
+    const jpeg=await fs.readFile(await jd.path());assert.equal(jpeg.readUInt16BE(0),0xffd8);
+    const decoded=await page.evaluate(async data=>{const bmp=await createImageBitmap(new Blob([Uint8Array.from(data)],{type:'image/jpeg'}));const cv=document.createElement('canvas');cv.width=bmp.width;cv.height=bmp.height;const ctx=cv.getContext('2d');ctx.drawImage(bmp,0,0);const pixel=Array.from(ctx.getImageData(300,400,1,1).data);bmp.close();return {width:cv.width,height:cv.height,pixel};},Array.from(jpeg));
+    assert.equal(decoded.width,600);assert.equal(decoded.height,800);assert.ok(decoded.pixel[0]<40&&decoded.pixel[1]>70&&decoded.pixel[2]>120,'Prepared JPEG missing edited photo');
     assert.deepEqual(errors,[]);
     console.log('Desktop, tablet, compact resizing, pane swap, retained caption and PNG size passed.');
   }finally{await browser.close();}

@@ -130,3 +130,14 @@ test('fixture transfer ends in acknowledged cancellation, never print commit',as
  await assert.rejects(testPrintTransfer(jpegHeader,{...wire,kind:'hardware'}),/disabled/);
  await assert.rejects(testPrintTransfer(jpegHeader,{...wire,exchange:async()=>R(OPCODES.PRINT_IMAGE_DOWNLOAD_START)}),/chunk size/);assert.equal(closed,2);
 });
+
+test('BLE research probe requests only known service and always disconnects',async()=>{
+ const m={exports:{}};const source=fs.readFileSync(path.join(root,'../bleResearch.ts'),'utf8');
+ new Function('module','exports','require',ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(m,m.exports,n=>{assert.equal(n,'./protocol/instaxOpcodes');return load('instaxOpcodes');});
+ const uuids=load('instaxOpcodes').UPSTREAM_GATT,seen=[];let disconnects=0;
+ const gatt={connected:false,async connect(){this.connected=true;return {async getPrimaryService(uuid){seen.push(uuid);return {async getCharacteristic(id){seen.push(id);return {properties:{write:true,notify:true}};}};}};},disconnect(){this.connected=false;disconnects++;}};
+ const api={async requestDevice(options){assert.deepEqual(options.filters,[{services:[uuids.service]}]);return {gatt};}};
+ const r=await m.exports.probeBleService(api);assert.deepEqual(seen,[uuids.service,uuids.write,uuids.notify]);assert.equal(r.write,true);assert.equal(r.notify,true);assert.equal(disconnects,1);
+ gatt.connect=async function(){this.connected=true;return {getPrimaryService:async()=>{throw Error('missing service');}};};
+ await assert.rejects(m.exports.probeBleService(api),/missing service/);assert.equal(disconnects,2);
+});
