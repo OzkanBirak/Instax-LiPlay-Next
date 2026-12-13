@@ -35,3 +35,6 @@ jobs:
 
       - name: Test handwriting and date stamps
         run: npm run test:annotations
+
+      - name: Test timestamp provenance and save names
+        run: npm run test:timing

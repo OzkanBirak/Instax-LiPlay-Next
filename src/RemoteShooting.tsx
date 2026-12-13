@@ -3,17 +3,19 @@ import {Image,Pressable,ScrollView,StyleSheet,Text,View} from 'react-native';
 import {Ionicons} from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
 import {C,type DeviceProfile} from './theme';
+import {localStampNow} from './printAnnotations';
 import {remoteRequest,type Flash,type Timer} from './protocol/remoteShootingCodec';
 
-type Props={device?:DeviceProfile;onBack:()=>void;onDevices:()=>void;onEdit:(uri:string)=>void};
+type Props={device?:DeviceProfile;onBack:()=>void;onDevices:()=>void;onEdit:(uri:string,shutterTime:string)=>void};
 const hex=(bytes:Uint8Array)=>Array.from(bytes,b=>b.toString(16).padStart(2,'0').toUpperCase()).join(' ');
 export default function RemoteShooting({device,onBack,onDevices,onEdit}:Props){
  const [flash,setFlash]=useState<Flash>('auto'),[timer,setTimer]=useState<Timer>(0);
  const [demo,setDemo]=useState(false),[sample,setSample]=useState<string|null>(null),[captured,setCaptured]=useState(false),[remaining,setRemaining]=useState<number|null>(null),[message,setMessage]=useState('');
+ const [shutterTime,setShutterTime]=useState<string|null>(null);
  const timeout=useRef<ReturnType<typeof setTimeout>|null>(null);
  useEffect(()=>()=>{if(timeout.current!==null)clearTimeout(timeout.current);},[]);
  const cancel=()=>{if(timeout.current!==null)clearTimeout(timeout.current);timeout.current=null;setRemaining(null);};
- const captureDemo=()=>{if(!demo||!sample||remaining!==null)return;setCaptured(false);setMessage('');const tick=(n:number)=>{if(n===0){timeout.current=null;setRemaining(null);setCaptured(true);setMessage('Demo capture complete. No camera command was sent.');return;}setRemaining(n);timeout.current=setTimeout(()=>tick(n-1),1000);};tick(timer);};
+ const captureDemo=()=>{if(!demo||!sample||remaining!==null)return;setCaptured(false);setMessage('');const tick=(n:number)=>{if(n===0){timeout.current=null;setRemaining(null);setShutterTime(localStampNow());setCaptured(true);setMessage('Demo capture complete. No camera command was sent.');return;}setRemaining(n);timeout.current=setTimeout(()=>tick(n-1),1000);};tick(timer);};
  const pick=async()=>{try{const r=await DocumentPicker.getDocumentAsync({type:'image/*',multiple:false,copyToCacheDirectory:true});if(!r.canceled&&r.assets[0]){setSample(r.assets[0].uri);setCaptured(false);setMessage('Demo image loaded. This is not a live camera feed.');}}catch{setMessage('Could not open the image.');}};
  return <ScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
   <View style={s.header}><Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onBack} style={s.round}><Ionicons name="chevron-back" size={25} color={C.white}/></Pressable><Text style={s.headerText}>Remote Shooting</Text><View style={{width:48}}/></View>
@@ -30,7 +32,7 @@ export default function RemoteShooting({device,onBack,onDevices,onEdit}:Props){
   <View style={s.chips}>{([0,2,10] as const).map(v=><Pressable key={v} accessibilityRole="button" accessibilityState={{selected:timer===v}} disabled={remaining!==null} onPress={()=>setTimer(v)} style={[s.chip,timer===v&&s.selected]}><Ionicons name="timer-outline" size={18} color={timer===v?C.dark:C.white}/><Text style={[s.chipText,timer===v&&{color:C.dark}]}>{v===0?'Off':v+' s'}</Text></Pressable>)}</View>
   <View style={s.shutterRow}><Pressable accessibilityRole="button" accessibilityLabel="Demo shutter" disabled={!demo||!sample||remaining!==null} onPress={captureDemo} style={[s.shutterOuter,(!demo||!sample||remaining!==null)&&{opacity:.35}]}><View style={s.shutter}/></Pressable><Text style={s.small}>{demo?'Demo shutter':'Camera shutter disabled'}</Text></View>
   {remaining!==null&&<Pressable accessibilityRole="button" onPress={cancel} style={s.secondary}><Text style={s.label}>Cancel timer</Text></Pressable>}
-  {!demo?<Pressable accessibilityRole="button" onPress={()=>setDemo(true)} style={s.primary}><Text style={s.primaryText}>Try offline demo</Text></Pressable>:<><Pressable accessibilityRole="button" disabled={remaining!==null} onPress={()=>void pick()} style={s.secondary}><Text style={s.label}>Choose demo image from Files</Text></Pressable>{captured&&sample&&<Pressable accessibilityRole="button" onPress={()=>onEdit(sample)} style={s.primary}><Text style={s.primaryText}>Open in Print Studio</Text></Pressable>}<Pressable accessibilityRole="button" onPress={()=>{cancel();setDemo(false);setCaptured(false);setSample(null);setMessage('');}} style={s.secondary}><Text style={s.label}>Exit demo</Text></Pressable></>}
+  {!demo?<Pressable accessibilityRole="button" onPress={()=>setDemo(true)} style={s.primary}><Text style={s.primaryText}>Try offline demo</Text></Pressable>:<><Pressable accessibilityRole="button" disabled={remaining!==null} onPress={()=>void pick()} style={s.secondary}><Text style={s.label}>Choose demo image from Files</Text></Pressable>{captured&&sample&&shutterTime&&<Pressable accessibilityRole="button" onPress={()=>onEdit(sample,shutterTime)} style={s.primary}><Text style={s.primaryText}>Open in Print Studio</Text></Pressable>}<Pressable accessibilityRole="button" onPress={()=>{cancel();setDemo(false);setCaptured(false);setSample(null);setMessage('');}} style={s.secondary}><Text style={s.label}>Exit demo</Text></Pressable></>}
   {!!message&&<Text accessibilityLiveRegion="polite" style={s.small}>{message}</Text>}
   <View style={s.info}><Text style={s.label}>Protocol research</Text><Text style={s.small}>Official APK 5.9.0 bytecode confirms the remote command IDs and payload formats. Live transport, startup handshake, response timing and real camera behavior still require HCI captures. These bytes are shown for offline analysis only.</Text><Text selectable style={s.mono}>Start: {hex(remoteRequest.start())}{'\n'}Settings: {hex(remoteRequest.settings(flash,timer))}{'\n'}Shutter: {hex(remoteRequest.shutter())}{'\n'}Stop: {hex(remoteRequest.stop())}</Text></View>
  </ScrollView>;

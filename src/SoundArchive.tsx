@@ -1,14 +1,14 @@
 import React, { useState } from 'react';
 import { Image, Linking, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
-import { buildArchive, buildQr, captureTime, readExifCapture, driveFolderLink, restoreArchive, MAX_ARCHIVE_BYTES, MAX_ZIP_BYTES, type Media, type Archive, type QrLayout } from './soundArchive';
+import { buildArchive, buildQr, captureTime, readExifCapture, driveFolderLink, restoreArchive, MAX_ARCHIVE_BYTES, MAX_ZIP_BYTES, type Media, type Archive, type CaptureTime, type QrLayout } from './soundArchive';
 import { readArchiveMedia, saveLocalArchive, shareLocalArchive, restoreArchivePhoto } from './archiveStorage';
 import { authorizeDrive, canUseDriveAuth, loadGoogleIdentity, uploadArchive } from './driveArchive';
 
 type Picked=Media&{uri:string};
 function Action({label,onPress,disabled=false,secondary=false}:{label:string;onPress:()=>void;disabled?:boolean;secondary?:boolean}){return <Pressable disabled={disabled} accessibilityRole="button" onPress={onPress} style={[s.action,secondary&&s.secondary,disabled&&{opacity:.42}]}><Text style={s.actionText}>{label}</Text></Pressable>;}
 function Check({label,checked,onChange,disabled=false}:{label:string;checked:boolean;onChange:(v:boolean)=>void;disabled?:boolean}){return <Pressable disabled={disabled} accessibilityRole="checkbox" accessibilityState={{checked,disabled}} onPress={()=>onChange(!checked)} style={s.check}><View style={[s.box,checked&&{backgroundColor:'#FFFF1E'}]}><Text>{checked?'✓':''}</Text></View><Text style={{flex:1,color:'#333',fontSize:13,lineHeight:19}}>{label}</Text></Pressable>;}
-export default function SoundArchive({onApply}:{onApply:(photoUri:string,qr:QrLayout)=>void}){
+export default function SoundArchive({onApply}:{onApply:(photoUri:string,qr:QrLayout,capture:CaptureTime)=>void}){
   const [expanded,setExpanded]=useState(false),[photo,setPhoto]=useState<Picked|null>(null),[sound,setSound]=useState<Picked|null>(null);
   const [time,setTime]=useState(''),[offset,setOffset]=useState(''),[exif,setExif]=useState(false),[paired,setPaired]=useState(false);
   const [archive,setArchive]=useState<Archive|null>(null),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[link,setLink]=useState(''),[confirmed,setConfirmed]=useState(false),[saved,setSaved]=useState(false),[publicLink,setPublicLink]=useState(false);
@@ -77,7 +77,7 @@ export default function SoundArchive({onApply}:{onApply:(photoUri:string,qr:QrLa
       <Action label="Open Google Drive" secondary disabled={busy} onPress={()=>void Linking.openURL('https://drive.google.com/drive/my-drive').catch(()=>setMessage('Could not open Google Drive.'))}/>
       <TextInput accessibilityLabel="Google Drive folder link" editable={!busy} value={link} onChangeText={v=>{setLink(v);setConfirmed(false);}} autoCapitalize="none" autoCorrect={false} placeholder="https://drive.google.com/drive/folders/..." style={s.input}/>
       <Check label="I have verified that both original files and the manifest are in this Drive folder and that the intended viewers can access it." checked={confirmed} disabled={busy||!archive||!saved||!link.trim()} onChange={setConfirmed}/>
-      <Action label="Add Drive QR to Print Editor" disabled={busy||!photo||!archive||!saved||!confirmed||!link.trim()} onPress={()=>{try{onApply(photo!.uri,buildQr(driveFolderLink(link)));}catch(e){setMessage(String(e));}}}/>
+      <Action label="Add Drive QR to Print Editor" disabled={busy||!photo||!archive||!saved||!confirmed||!link.trim()} onPress={()=>{try{onApply(photo!.uri,buildQr(driveFolderLink(link)),archive!.capture);}catch(e){setMessage(String(e));}}}/>
       <Text style={s.body}>New QR only. Existing Fujifilm QR codes cannot be redirected. Hardware printing remains disabled; export a 600 × 800 PNG for the official app.</Text>
       {!!message&&<Text accessibilityLiveRegion="polite" style={s.status}>{message}</Text>}
     </View>}

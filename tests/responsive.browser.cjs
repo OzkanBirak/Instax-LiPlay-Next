@@ -49,8 +49,9 @@ async function main(){
     await page.setViewportSize({width:320,height:480});
     await caption.scrollIntoViewIfNeeded();await noOverflow();
     const downloadPromise=page.waitForEvent('download');
-    await page.getByText('600 × 800 PNG',{exact:true}).click();
+    await page.getByText('Save Photo',{exact:true}).click();
     const download=await downloadPromise;
+    assert.match(download.suggestedFilename(),/^instax-\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}-[a-zA-Z0-9]+\.png$/);
     const png=await fs.readFile(await download.path());
     assert.equal(png.readUInt32BE(16),600);assert.equal(png.readUInt32BE(20),800);
     const UPNG=require('upng-js');const rgba=new Uint8Array(UPNG.toRGBA8(UPNG.decode(Uint8Array.from(png).buffer))[0]);

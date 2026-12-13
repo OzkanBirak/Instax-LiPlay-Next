@@ -251,6 +251,11 @@ export const CREDIT_GROUPS: CreditGroup[] = [
     "title": "Runtime dependencies",
     "entries": [
       {
+        "name": "expo-media-library",
+        "detail": "~18.2.1 - SDK 54 photo-library saving of finished PNG compositions.",
+        "url": "https://www.npmjs.com/package/expo-media-library"
+      },
+      {
         "name": "react-native-svg",
         "url": "https://www.npmjs.com/package/react-native-svg",
         "detail": "15.12.1 - SDK 54 vector annotation preview."
@@ -694,6 +699,26 @@ export const CREDIT_GROUPS: CreditGroup[] = [
         "name": "Expo Slider",
         "url": "https://docs.expo.dev/versions/v54.0.0/sdk/slider/",
         "detail": "Date stamp opacity and brush width controls."
+      }
+    ]
+  },
+  {
+    "title": "Photo timestamp and save references",
+    "entries": [
+      {
+        "name": "Expo SDK 54 MediaLibrary",
+        "url": "https://docs.expo.dev/versions/v54.0.0/sdk/media-library/",
+        "detail": "Save finished images to the device photo library."
+      },
+      {
+        "name": "Expo SDK 54 ImagePicker",
+        "url": "https://docs.expo.dev/versions/v54.0.0/sdk/imagepicker/",
+        "detail": "Original EXIF tags and device camera capture."
+      },
+      {
+        "name": "Expo SDK 54 DocumentPicker",
+        "url": "https://docs.expo.dev/versions/v54.0.0/sdk/document-picker/",
+        "detail": "Picker-supplied file modification timestamps, not guaranteed capture timestamps."
       }
     ]
   }

@@ -3,8 +3,9 @@ import {View,Text,Pressable,TextInput,StyleSheet,Switch} from 'react-native';
 import Slider from './AnnotationSlider';
 import {INK_PEN_ONLY_SUPPORTED} from './InkSurface';
 import {C} from './theme';
+import type {AutomaticStamp,StampSource} from './photoTiming';
 import {INK_COLORS,type StampOptions,type StampStyle,type StampCorner,type StampFormat,type StampMode,type StampLayout} from './printAnnotations';
-type Props={drawing:boolean;setDrawing:(v:boolean)=>void;penOnly:boolean;setPenOnly:(v:boolean)=>void;color:string;setColor:(v:string)=>void;width:number;setWidth:(v:number)=>void;undo:()=>void;clear:()=>void;count:number;stamp:StampOptions;setStamp:(v:StampOptions)=>void;time:string;setTime:(v:string)=>void;capture:string|null;source:'capture'|'now'|'manual';chooseSource:(v:'capture'|'now'|'manual')=>void;layout:StampLayout|null};
+type Props={drawing:boolean;setDrawing:(v:boolean)=>void;penOnly:boolean;setPenOnly:(v:boolean)=>void;color:string;setColor:(v:string)=>void;width:number;setWidth:(v:number)=>void;undo:()=>void;clear:()=>void;count:number;stamp:StampOptions;setStamp:(v:StampOptions)=>void;time:string;setTime:(v:string)=>void;automatic:AutomaticStamp;source:StampSource;chooseSource:(v:StampSource)=>void;layout:StampLayout|null};
 function Choice({label,active,onPress,disabled=false}:{label:string;active:boolean;onPress:()=>void;disabled?:boolean}){return <Pressable accessibilityRole="button" accessibilityState={{selected:active,disabled}} disabled={disabled} onPress={onPress} style={[s.chip,active&&s.selected,disabled&&{opacity:0.45}]}><Text style={[s.label,active&&{color:C.ink}]}>{label}</Text></Pressable>;}
 export default function AnnotationControls(p:Props){
  const change=(patch:Partial<StampOptions>)=>p.setStamp({...p.stamp,...patch});
@@ -20,8 +21,9 @@ export default function AnnotationControls(p:Props){
   <View style={s.divider}/>
   <View style={s.row}><Text style={s.heading}>Date & time stamp</Text><Switch accessibilityLabel="Date and time stamp" value={p.stamp.enabled} onValueChange={enabled=>change({enabled})} trackColor={{true:C.neon,false:'#606060'}} thumbColor={C.white}/></View>
   {p.stamp.enabled&&<>
-   <Text style={s.note}>Use the original JPEG capture time if available, or choose an explicit time. The original photo file is not changed.</Text>
-   <View style={s.wrap}><Choice label="Photo capture time" active={p.source==='capture'} disabled={!p.capture} onPress={()=>p.chooseSource('capture')}/><Choice label="Current time" active={p.source==='now'} onPress={()=>p.chooseSource('now')}/><Choice label="Manual" active={p.source==='manual'} onPress={()=>p.chooseSource('manual')}/></View>
+   <Text style={s.note}>Automatic uses the original capture metadata, confirmed archive time or device shutter time as appropriate. File dates and import-time fallbacks are labeled. You can override any timestamp.</Text>
+   <View style={s.wrap}><Choice label="Automatic" active={p.source==='auto'} onPress={()=>p.chooseSource('auto')}/><Choice label="Current time" active={p.source==='now'} onPress={()=>p.chooseSource('now')}/><Choice label="Manual" active={p.source==='manual'} onPress={()=>p.chooseSource('manual')}/></View>
+   <Text style={s.note}>Source: {p.source==='auto'?p.automatic.label:p.source==='now'?'Current device time (set on selection)':'Manually entered date and time'}{p.source==='auto'&&p.automatic.offset?' · UTC'+p.automatic.offset:''}</Text>
    <TextInput accessibilityLabel="Stamp date and time" placeholder="YYYY-MM-DD HH:mm:ss" placeholderTextColor="#B0B0B0" value={p.time.replace('T',' ')} onChangeText={p.setTime} autoCorrect={false} autoCapitalize="none" style={s.input}/>
    {!p.time&&<Text style={s.note}>No capture timestamp detected. Set the date and time yourself.</Text>}
    <Text style={s.heading}>Style</Text>

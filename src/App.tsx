@@ -18,6 +18,8 @@ import ArchiveQr from './ArchiveQr';
 import { qrRuns, verifyPrintQr, type QrLayout } from './soundArchive';
 import { finalizeNativeAnnotations, readArchiveMedia } from './archiveStorage';
 import { readExifCapture } from './soundArchive';
+import {automaticStamp,editedPhotoName,type PhotoTiming,type AutomaticStamp,type StampSource} from './photoTiming';
+import {saveEditedPhoto} from './photoSave';
 import AnnotationOverlay from './AnnotationOverlay';
 import InkSurface from './InkSurface';
 import AnnotationControls from './AnnotationControls';
@@ -102,13 +104,35 @@ function Workspace() {
   const draftRef=useRef<InkStroke|null>(null);
   const [drawing,setDrawing]=useState(false),[penOnly,setPenOnly]=useState(false),[inkColor,setInkColor]=useState('#171717'),[inkWidth,setInkWidth]=useState(6);
   const [stampOptions,setStampOptions]=useState<StampOptions>(DEFAULT_STAMP);
-  const [stampTime,setStampTime]=useState(''),[photoTime,setPhotoTime]=useState<string|null>(null),[stampSource,setStampSource]=useState<'capture'|'now'|'manual'>('capture');
+  const [stampTime,setStampTime]=useState(''),[stampSource,setStampSource]=useState<StampSource>('auto');
+  const [photoTiming,setPhotoTiming]=useState<PhotoTiming|null>(null);
+  const [automatic,setAutomatic]=useState<AutomaticStamp>(()=>automaticStamp(null));
   const stampTouched=useRef(false);
-  useEffect(()=>{let active=true;setInk([]);draftRef.current=null;setDraft(null);setDrawing(false);setPhotoTime(null);setStampTime('');setStampSource('capture');stampTouched.current=false;
-    if(photo)void readArchiveMedia(photo).then(bytes=>{if(!active)return;const found=readExifCapture(bytes);if(found){setPhotoTime(found.local);if(!stampTouched.current)setStampTime(found.local);}}).catch(()=>{});
+  const [saving,setSaving]=useState(false);
+  const savingRef=useRef(false);
+  // Keep metadata associated with the selected original, never the filtered copy.
+  const loadPhoto=useCallback((uri:string,timing:PhotoTiming)=>{
+    stampTouched.current=false;
+    const initial=automaticStamp(timing);
+    setPhoto(uri);setPhotoTiming(timing);setAutomatic(initial);setStampTime(initial.value);setStampSource('auto');
+    setInk([]);draftRef.current=null;setDraft(null);setDrawing(false);
+    if(timing.origin==='remote-demo'||timing.origin==='remote-camera')setStampOptions(old=>({...old,enabled:true}));
+  },[]);
+  useEffect(()=>{
+    let active=true;
+    if(photo&&photoTiming&&!['archive','remote-demo','remote-camera'].includes(photoTiming.origin)){
+      void readArchiveMedia(photo).then(bytes=>{
+        if(!active)return;
+        const result=automaticStamp(photoTiming,readExifCapture(bytes));
+        setAutomatic(result);if(!stampTouched.current)setStampTime(result.value);
+      }).catch(()=>{}); // The picker metadata or clearly labeled fallback remains available.
+    }
     return()=>{active=false;};
-  },[photo]);
-  const chooseStampSource=(source:'capture'|'now'|'manual')=>{stampTouched.current=true;setStampSource(source);if(source==='capture')setStampTime(photoTime||'');else if(source==='now')setStampTime(localStampNow());};
+  },[photo,photoTiming]);
+  const chooseStampSource=(source:StampSource)=>{
+    stampTouched.current=source!=='auto';setStampSource(source);
+    if(source==='auto')setStampTime(automatic.value);else if(source==='now')setStampTime(localStampNow());
+  };
   const handleInk=(event:InkEvent)=>{
     if(event.phase==='cancel'){draftRef.current=null;setDraft(null);return;}
     if(event.phase==='start'){const remaining=MAX_TOTAL_POINTS-ink.reduce((n,s)=>n+s.points.length,0);if(ink.length>=MAX_STROKES||remaining<=0){setMessage('Handwriting limit reached. Undo or clear strokes.');return;}draftRef.current=appendPoints({color:inkColor,width:inkWidth,points:[]},event.points,remaining);setDraft(draftRef.current);return;}
@@ -246,21 +270,29 @@ function Workspace() {
   }).catch(()=>{}).finally(()=>setLoaded(true)); },[]);
   useEffect(()=>{if(loaded)AsyncStorage.setItem(STORE_KEY,JSON.stringify({devices:devices.map(d=>({...d,connected:false})),presets,shortcuts})).catch(()=>{});},[devices,presets,shortcuts,loaded]);
 
-  const openFile=useCallback(async (mode:'photo'|'sticker')=>{
+  const openFile=useCallback(async (mode:'photo'|'sticker'|'instax')=>{
     if(mode==='sticker'){setLibraryOpen(true);return;}
     try {
       const res=await DocumentPicker.getDocumentAsync({type:'image/*',copyToCacheDirectory:true,multiple:false});
       if(res.canceled||!res.assets?.[0])return;
       const asset=res.assets[0];
-      setArchiveQr(null);setPhoto(asset.uri);setScreen('editor');setMessage('Image loaded from Files.');
+      setArchiveQr(null);loadPhoto(asset.uri,{origin:mode==='instax'?'instax':'file',eventTime:localStampNow(),fileModified:asset.lastModified});setScreen('editor');setMessage(mode==='instax'?'Original LiPlay file loaded. Checking capture metadata.':'Image loaded from Files.');
     } catch(e){show('Could not select file: '+String(e));}
-  },[]);
+  },[loadPhoto]);
   const openGallery=useCallback(async()=>{
     try {
-      const res=await ImagePicker.launchImageLibraryAsync({mediaTypes:['images'],allowsEditing:false,quality:1});
-      if(!res.canceled && res.assets?.[0]){setArchiveQr(null);setPhoto(res.assets[0].uri);setScreen('editor');show('Photo selected from gallery.');}
+      const res=await ImagePicker.launchImageLibraryAsync({mediaTypes:['images'],allowsEditing:false,quality:1,exif:true});
+      if(!res.canceled && res.assets?.[0]){const asset=res.assets[0];setArchiveQr(null);loadPhoto(asset.uri,{origin:'gallery',eventTime:localStampNow(),pickerExif:asset.exif,fileModified:asset.file?.lastModified});setScreen('editor');show('Photo selected from gallery.');}
     } catch(e){show('Could not open gallery: '+String(e));}
-  },[]);
+  },[loadPhoto]);
+  const openDeviceCamera=useCallback(async()=>{
+    try{
+      const permission=await ImagePicker.requestCameraPermissionsAsync();if(!permission.granted){show('Camera permission was denied.');return;}
+      const result=await ImagePicker.launchCameraAsync({mediaTypes:['images'],allowsEditing:false,quality:1,exif:true});
+      if(result.canceled||!result.assets?.[0])return;
+      const asset=result.assets[0];setArchiveQr(null);loadPhoto(asset.uri,{origin:'device-camera',eventTime:localStampNow(),pickerExif:asset.exif});setScreen('editor');show('Device camera photo loaded.');
+    }catch(e){show('Could not open the device camera: '+String(e));}
+  },[loadPhoto]);
   const syncDevices=useCallback(async()=>{
     try{
       const found=await discoverPaired();
@@ -280,13 +312,16 @@ function Workspace() {
     setPresets(list=>[...list,preset]);show('Frame saved. Assign it on the Shortcuts screen.');
   };
   const updateShortcut=(slot:number,p:FramePreset)=>setShortcuts(old=>old.map((v,i)=>i===slot?{frameId:p.id,filter:p.filter}:v));
-  const exportImage=async()=>{
+  const exportImage=async(destination:'save'|'share'='save')=>{
+    if(savingRef.current)return;
+    savingRef.current=true;setSaving(true);
     try {
+      const name=editedPhotoName(new Date(),uid());
       if(draftRef.current)throw Error('Finish the current handwriting stroke before exporting.');
       if(stampOptions.enabled&&!stampLayout)throw Error('Enter a valid date and time before exporting.');
       if(lookStack.length>0&&!processedCurrent)
         throw new Error('The selected filters have not finished processing, or processing failed.');
-      if(Platform.OS!=='web'&&compareOriginal&&lookStack.length>0)throw new Error('Turn off Original preview to export the edited image.');
+      if(compareOriginal&&lookStack.length>0)throw new Error('Turn off Original preview to export the edited image.');
       if(Platform.OS==='web'){
         const cv=document.createElement('canvas');cv.width=WIDTH;cv.height=HEIGHT;
         const ctx=cv.getContext('2d');if(!ctx)throw new Error('Canvas is unavailable.');
@@ -308,16 +343,17 @@ function Workspace() {
         ctx.fillStyle=C.ink;ctx.font='600 21px sans-serif';ctx.textAlign='center';ctx.fillText(caption,WIDTH/2,HEIGHT-23,WIDTH-40);
         if(ink.length||stampLayout){const pixels=ctx.getImageData(0,0,WIDTH,HEIGHT);paintAnnotations(pixels.data,ink,stampLayout);ctx.putImageData(pixels,0,0);}
         if(archiveQr){ctx.fillStyle='#FFFFFF';ctx.fillRect(archiveQr.x,archiveQr.y,archiveQr.side,archiveQr.side);ctx.fillStyle='#000000';for(const r of qrRuns(archiveQr))ctx.fillRect(archiveQr.x+r.x,archiveQr.y+r.y,r.w,r.h);verifyPrintQr(ctx.getImageData(0,0,WIDTH,HEIGHT).data,WIDTH,HEIGHT,archiveQr);}
-        const a=document.createElement('a');a.download='instax-600x800.png';a.href=cv.toDataURL('image/png');a.click();
-        show('600 × 800 PNG downloaded. No camera print command was sent.');
+        const a=document.createElement('a');a.download=name;a.href=cv.toDataURL('image/png');a.click();
+        show('Edited 600 × 800 PNG download requested. No camera print command was sent.');
       } else {
         if(!previewRef.current)throw new Error('The image is not ready yet.');
         for(const st of stickers)await new Promise<void>((resolve,reject)=>Image.getSize(st.uri,()=>resolve(),()=>reject(Error('A sticker file is missing or unreadable.'))));
         const uri=await captureRef(previewRef,{format:'png',quality:1,result:'tmpfile',width:WIDTH,height:HEIGHT});
-        await Sharing.shareAsync(ink.length||stampLayout||archiveQr?await finalizeNativeAnnotations(uri,ink,stampLayout,archiveQr):uri,{mimeType:'image/png',dialogTitle:'Share the 600 × 800 Instax design'});
-        show('The 600 × 800 image is ready in the share sheet.');
+        const finished=ink.length||stampLayout||archiveQr?await finalizeNativeAnnotations(uri,ink,stampLayout,archiveQr):uri;
+        if(destination==='save'){await saveEditedPhoto(finished,name);show('Edited photo saved to your photo library (600 × 800 PNG).');}
+        else{if(!await Sharing.isAvailableAsync())throw Error('Sharing is unavailable on this device.');await Sharing.shareAsync(finished,{mimeType:'image/png',dialogTitle:'Share the 600 × 800 Instax design'});show('The edited image is ready in the share sheet.');}
       }
-    }catch(e){show('Export error: '+String(e));}
+    }catch(e){show('Export error: '+String(e));}finally{savingRef.current=false;setSaving(false);}
   };
   const addLibrarySticker=(item:LibrarySticker)=>{if(stickers.length>=MAX_LAYERS){show('Limit: 24 sticker layers.');return;}const id=uid();setStickers(old=>old.length<MAX_LAYERS?[...old,{id,assetId:item.id,name:item.name,uri:item.uri,x:200,y:220,size:145}]:old);setSelectedSticker(id);setLibraryOpen(false);if(screen!=='editor'&&screen!=='frames')setScreen('frames');show('Sticker added. Edit its position and size in Frame Studio.');};
   const stickerInUse=(id:string)=>stickers.some(s=>s.assetId===id)||presets.some(p=>p.stickers?.some(s=>s.assetId===id));
@@ -402,7 +438,7 @@ function Workspace() {
         <View style={{marginTop:12}}><Pill onPress={()=>selectNav('remote')} icon="camera-outline">Remote Shooting</Pill></View>
         <Text style={styles.notice}>Device profiles are visible on desktop, but a native RFCOMM bridge is not yet available outside Android. Printing remains disabled until the protocol is verified.</Text>
       </ScrollView>}
-      {screen==='remote'&&<RemoteShooting device={activeDevice} onBack={()=>selectNav('home')} onDevices={()=>selectNav('devices')} onEdit={uri=>{setArchiveQr(null);setStickers([]);setSelectedSticker(null);setCaption('');setFilter('normal');setPhoto(uri);selectNav('editor');show('Local demo image loaded. No remote camera capture occurred.');}}/>}
+      {screen==='remote'&&<RemoteShooting device={activeDevice} onBack={()=>selectNav('home')} onDevices={()=>selectNav('devices')} onEdit={(uri,shutterTime)=>{setArchiveQr(null);setStickers([]);setSelectedSticker(null);setCaption('');setFilter('normal');loadPhoto(uri,{origin:'remote-demo',eventTime:shutterTime});selectNav('editor');show('Local demo image loaded. No remote camera capture occurred.');}}/>}
       {screen==='editor'&&<AdaptiveEditor layout={editorLayout} onSwap={()=>setSwapped(v=>!v)} header={<View style={styles.editorHeader}><Round name="chevron-back-outline" inverted onPress={()=>selectNav('home')} size={44}/><View style={styles.statusChip}><Text style={{color:C.white,fontSize:15,fontWeight:'600'}}>{activeDevice?.name||'LiPlay Studio'}</Text><Text style={{color:C.neon,fontSize:12}}>● {activeDevice?.connected?'Connected':'Preview Mode'}</Text></View></View>} renderPreview={width=><FilmPreview shotRef={previewRef} previewWidth={width} photo={compareOriginal?photo:(processedCurrent||photo)} border={border} color={borderColor} caption={caption} filter={filter} stickers={stickers} qr={archiveQr} ink={draft?[...ink,draft]:ink} stamp={stampLayout} drawing={drawing} penOnly={penOnly} onInk={handleInk}/>} tools={<>
         <View style={styles.toolRow}>
           <Round name="grid-outline" selected onPress={()=>setFrameToolsOpen(v=>!v)} size={48}/>
@@ -413,7 +449,8 @@ function Workspace() {
         </View>
         <TouchableOpacity accessibilityRole="button" accessibilityState={{expanded:frameToolsOpen}} onPress={()=>setFrameToolsOpen(v=>!v)} style={{backgroundColor:C.neon,padding:14,borderRadius:20,flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:6}}><Text style={{fontWeight:'700',color:C.ink,flex:1}}>Frames & Sticker Layers</Text><Ionicons name={frameToolsOpen?'chevron-up':'chevron-down'} size={20} color={C.ink}/></TouchableOpacity>
         {frameToolsOpen&&<View style={{backgroundColor:C.canvas,borderRadius:20,padding:12}}>{FrameTools}</View>}
-        <AnnotationControls drawing={drawing} setDrawing={toggleDrawing} penOnly={penOnly} setPenOnly={setPenOnly} color={inkColor} setColor={setInkColor} width={inkWidth} setWidth={setInkWidth} undo={()=>setInk(old=>old.slice(0,-1))} clear={()=>{setInk([]);draftRef.current=null;setDraft(null);}} count={ink.length} stamp={stampOptions} setStamp={setStampOptions} time={stampTime} setTime={value=>{stampTouched.current=true;setStampSource('manual');setStampTime(value);}} capture={photoTime} source={stampSource} chooseSource={chooseStampSource} layout={stampLayout}/>
+        <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}><Pill dark outline onPress={()=>void openFile('instax')} icon="camera-outline">Import original LiPlay photo</Pill>{Platform.OS!=='web'&&<Pill dark outline onPress={()=>void openDeviceCamera()} icon="camera-outline">Take device photo</Pill>}</View>
+        <AnnotationControls drawing={drawing} setDrawing={toggleDrawing} penOnly={penOnly} setPenOnly={setPenOnly} color={inkColor} setColor={setInkColor} width={inkWidth} setWidth={setInkWidth} undo={()=>setInk(old=>old.slice(0,-1))} clear={()=>{setInk([]);draftRef.current=null;setDraft(null);}} count={ink.length} stamp={stampOptions} setStamp={setStampOptions} time={stampTime} setTime={value=>{stampTouched.current=true;setStampSource('manual');setStampTime(value);}} automatic={automatic} source={stampSource} chooseSource={chooseStampSource} layout={stampLayout}/>
         <Text style={styles.editorLabel}>SMART PRINT ENGINE · EXPERIMENTAL</Text>
         <View style={{backgroundColor:'#343636',borderRadius:20,padding:15,gap:11}}>
           <Text style={{color:C.white,fontWeight:'700'}}>
@@ -471,7 +508,7 @@ function Workspace() {
         {archiveQr&&<View style={{gap:8}}><Text style={{color:C.neon,fontWeight:'700'}}>Sound Archive QR · Drive folder</Text><Pill outline onPress={()=>setArchiveQr(null)}>Remove QR</Pill></View>}
         <Text style={styles.editorLabel}>PHOTO AREA · 600 × 800</Text>
         <TextInput placeholder="Print caption..." placeholderTextColor="#888888" value={caption} onChangeText={setCaption} style={styles.darkInput}/>
-        <View style={{flexDirection:'row',flexWrap:'wrap',gap:10,marginTop:14}}><Pill onPress={()=>void exportImage()} icon="download-outline">600 × 800 PNG</Pill><Pill dark outline onPress={()=>show('Camera print commands are not verified; printing is safely disabled.')} icon="print-outline">Print</Pill></View>
+        <View style={{flexDirection:'row',flexWrap:'wrap',gap:10,marginTop:14}}><Pill onPress={()=>void exportImage('save')} icon="download-outline">{saving?'Saving photo...':'Save Photo'}</Pill>{Platform.OS!=='web'&&<Pill dark outline onPress={()=>void exportImage('share')} icon="share-outline">Share PNG</Pill>}<Pill dark outline onPress={()=>show('Camera print commands are not verified; printing is safely disabled.')} icon="print-outline">Print</Pill></View>
         <View style={{height:30}}/>
       </>}/>}
       {screen==='frames'&&<ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
@@ -508,7 +545,7 @@ function Workspace() {
         <FeedbackPanel/>
         <CameraSpecifications/>
         <MiniFilms/>
-        <SoundArchive onApply={(uri,qr)=>{setStickers([]);setSelectedSticker(null);setCaption('');setFilter('normal');setPhoto(uri);setArchiveQr(qr);setScreen('editor');show('Drive QR added to the new print composition.');}}/>
+        <SoundArchive onApply={(uri,qr,capture)=>{setStickers([]);setSelectedSticker(null);setCaption('');setFilter('normal');loadPhoto(uri,{origin:'archive',eventTime:localStampNow(),confirmedCapture:capture.local,confirmedOffset:capture.offset});setArchiveQr(qr);setScreen('editor');show('Drive QR added to the new print composition.');}}/>
         <Acknowledgements/>
       </ScrollView>}
       {!railWidth&&screen!=='connect'&&screen!=='editor'&&screen!=='remote'&&Navigation}

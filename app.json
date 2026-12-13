@@ -36,6 +36,16 @@
             "image/*"
           ]
         }
+      ],
+      [
+        "expo-media-library",
+        {
+          "photosPermission": false,
+          "savePhotosPermission": "Allow Instax LiPlay Next to save your edited prints.",
+          "granularPermissions": [
+            "photo"
+          ]
+        }
       ]
     ]
   }

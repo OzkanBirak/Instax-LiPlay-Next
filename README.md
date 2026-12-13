@@ -33,6 +33,10 @@ The desktop command starts the Expo web server and opens an Electron window. A n
 
 Print Studio includes an opt-in drawing surface for pen, touch and mouse input. Web/Electron uses Pointer Events (Windows Ink, Wacom and compatible iPad browsers); Android native builds use MotionEvent stylus pressure and historical samples. Native iOS uses a single-touch fallback with force when exposed. Pen-only mode is available on Android and web. Four timestamp styles, three date/time modes, four date formats, corner placement, adjustable size and a transparent style with 50% default opacity are included. Original JPEG EXIF capture time is used when available; otherwise select current time or enter a manual timestamp. Shared canonical 600 x 800 geometry keeps handwriting and date stamps independent of input photo resolution and screen layout. The final PNG composites annotations at output resolution and protects Sound Archive QR codes. Physical camera printing remains disabled. See [annotation documentation](docs/PRINT_ANNOTATIONS.md).
 
+## Capture dates and Save Photo
+
+Automatic date stamps use original EXIF DateTimeOriginal for imported LiPlay and device photos, the confirmed Sound Archive capture time, or the device clock recorded at the remote demo shutter. The date stamp is enabled automatically for remote demo compositions. Files without capture metadata use a labeled picker modification date or device import time; explicit LiPlay imports with no original capture timestamp require user input. Device camera capture uses EXIF or the device clock at capture return. Current time and manual override are available. Save Photo exports the fully edited 600 x 800 PNG to browser downloads or the native photo library; Share PNG is a separate native action. Original files are never overwritten. Remote hardware capture remains disabled.
+
 ## Adaptive workspace
 
 The app uses available window dimensions instead of a simulated 420-pixel phone frame. Compact windows show a scrolling editor; windows at least 600 logical units wide show independently scrolling tools beside a persistent preview. Larger desktop and tablet windows provide a navigation rail where space permits. Android orientation is unlocked and system safe areas are respected. Native Android builds use AndroidX WindowManager: horizontal half-open (tabletop/Flex mode) puts the preview above the hinge and all editor controls below; vertical folding features use two panes with a swap button adjacent to the center. The unfolded inner display also uses a width-based side-by-side layout when no folding feature is reported. Editor state is shared while resizing or swapping. Unsupported devices fall back to window-size adaptation. A Chromium CI smoke test checks rendered desktop, tablet and compact layouts, swapping, caption retention and PNG dimensions. See [adaptive layout implementation and test matrix](docs/ADAPTIVE_LAYOUT.md).
@@ -182,6 +186,7 @@ Thank you to the open-source maintainers, researchers and authors listed below. 
 
 ### Runtime dependencies
 
+- [expo-media-library](https://www.npmjs.com/package/expo-media-library) - ~18.2.1 - SDK 54 photo-library saving of finished PNG compositions.
 - [react-native-svg](https://www.npmjs.com/package/react-native-svg) - 15.12.1 - SDK 54 vector annotation preview.
 - [@react-native-community/slider](https://www.npmjs.com/package/@react-native-community/slider) - 5.0.1 - SDK 54 accessible brush and date stamp sliders.
 - [@expo/metro-runtime](https://www.npmjs.com/package/@expo/metro-runtime) - ~6.1.2 - SDK 54 web bundler runtime.
@@ -285,3 +290,9 @@ Thank you to the open-source maintainers, researchers and authors listed below. 
 - [Apple Pencil input](https://developer.apple.com/documentation/uikit/handling-input-from-apple-pencil) - Apple Pencil force and input reference; native iPad hardware validation pending.
 - [Expo SVG](https://docs.expo.dev/versions/v54.0.0/sdk/svg/) - Shared vector preview renderer.
 - [Expo Slider](https://docs.expo.dev/versions/v54.0.0/sdk/slider/) - Date stamp opacity and brush width controls.
+
+### Photo timestamp and save references
+
+- [Expo SDK 54 MediaLibrary](https://docs.expo.dev/versions/v54.0.0/sdk/media-library/) - Save finished images to the device photo library.
+- [Expo SDK 54 ImagePicker](https://docs.expo.dev/versions/v54.0.0/sdk/imagepicker/) - Original EXIF tags and device camera capture.
+- [Expo SDK 54 DocumentPicker](https://docs.expo.dev/versions/v54.0.0/sdk/document-picker/) - Picker-supplied file modification timestamps, not guaranteed capture timestamps.
