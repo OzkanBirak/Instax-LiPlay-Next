@@ -1,6 +1,7 @@
 import React,{useRef} from 'react';
 import {pointFromSurface,type InkEvent} from './printAnnotations';
 import type {InkSurfaceProps} from './InkSurface';
+export const INK_PEN_ONLY_SUPPORTED=true;
 export default function InkSurface({penOnly,onInk}:InkSurfaceProps){
  const active=useRef<number|null>(null);
  const points=(e:React.PointerEvent<HTMLDivElement>)=>{

@@ -34,6 +34,8 @@ async function main(){
     await page.getByLabel('Date and time stamp',{exact:true}).click();
     await page.getByLabel('Stamp date and time',{exact:true}).fill('2026-12-13 09:07:00');
     await page.getByText('Opacity: 50% (50% transparent)',{exact:true}).waitFor();
+    const opacity=page.getByRole('slider',{name:'Date stamp opacity'});await opacity.focus();await opacity.press('ArrowRight');await page.getByText('Opacity: 51% (49% transparent)',{exact:true}).waitFor();await opacity.press('ArrowLeft');
+    await page.getByText('top left',{exact:true}).click();
     await caption.fill('Responsive print test');
     await swap.click();await sideBySide(true);
     assert.equal(await caption.inputValue(),'Responsive print test');
@@ -51,6 +53,11 @@ async function main(){
     const download=await downloadPromise;
     const png=await fs.readFile(await download.path());
     assert.equal(png.readUInt32BE(16),600);assert.equal(png.readUInt32BE(20),800);
+    const UPNG=require('upng-js');const rgba=new Uint8Array(UPNG.toRGBA8(UPNG.decode(Uint8Array.from(png).buffer))[0]);
+    // Ink crossed the middle of the print in canonical coordinates; its dark pixels must survive resize and swap.
+    let dark=0;for(let y=170;y<190;y++)for(let x=255;x<285;x++)if(rgba[(y*600+x)*4]<50)dark++;assert.ok(dark>10,'Handwriting missing from exported PNG');
+    // First glyph of 2026 at top-left has a half-opacity white cell over the gray placeholder.
+    const sample=rgba[(28*600+31)*4];assert.ok(sample>=243&&sample<=248,'Unexpected date opacity: '+sample);
     await page.setViewportSize({width:1280,height:850});await sideBySide(true);
     assert.equal(await caption.inputValue(),'Responsive print test');
     assert.deepEqual(errors,[]);

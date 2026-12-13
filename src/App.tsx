@@ -73,7 +73,7 @@ function FilmPreview({ photo, border, color, caption, filter, stickers, qr=null,
 }) {
   const w=full?600:previewWidth, h=w*800/600, s=w/600;
   const tint=filter==='warm'?'rgba(255,161,81,0.16)':filter==='cool'?'rgba(66,143,245,0.17)':filter==='mono'?'rgba(0,0,0,0.08)':'transparent';
-  return <View style={{width:w,height:h,position:'relative',overflow:'hidden'}}><View ref={shotRef} collapsable={false} style={{width:w,height:h,backgroundColor:C.white,padding:14*s,paddingBottom:48*s,overflow:'hidden'}}>
+  return <View style={{width:w,height:h,position:'relative',overflow:'hidden'}}><View ref={shotRef} collapsable={false} style={{width:w,height:h,backgroundColor:C.white,padding:14*s,paddingBottom:14*s,overflow:'hidden'}}>
     <View style={{flex:1,overflow:'hidden',backgroundColor:'#EAEAEA',borderWidth:border==='none'?0:border==='neon'?9*s:border==='double'?6*s:2*s,borderColor:border==='neon'?C.neon:color}}>
       {photo ? <Image source={{uri:photo}} resizeMode="cover" style={[StyleSheet.absoluteFillObject,filter==='mono' && Platform.OS==='web'?({filter:'grayscale(100%)'} as any):null]}/> : <View style={[StyleSheet.absoluteFillObject,{alignItems:'center',justifyContent:'center'}]}><Ionicons name="image-outline" color="#B0B0B0" size={38*s}/></View>}
       <View pointerEvents="none" style={[StyleSheet.absoluteFillObject,{backgroundColor:tint}]}/>

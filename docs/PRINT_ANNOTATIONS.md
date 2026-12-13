@@ -14,7 +14,7 @@ The annotation preview is rendered as SVG over the base composition. On web the 
 
 ## Tests
 
-Unit tests cover coordinate conversion, pressure, bounds, date parsing/formatting, opacity, QR avoidance and exact output pixels. Android CI compiles the native input module. Chromium smoke test covers mouse handwriting, timestamp activation, slider default, pane swap and PNG size. Device testing is still required on S Pen, Windows Ink, Wacom and iPad. Rebuild Android to load the new native module. Native iOS is not a validated release target.
+Unit tests cover coordinate conversion, pressure, bounds, date parsing/formatting, opacity, QR avoidance and exact output pixels. Android CI compiles the native input module. Chromium smoke test covers mouse handwriting, timestamp activation, changing opacity with the keyboard, pane swap, PNG size and pixel checks for both ink and the 50 percent date overlay. Device testing is still required on S Pen, Windows Ink, Wacom and iPad. Rebuild Android to load the new native module. Native iOS is not a validated release target.
 
 ## Sources
 

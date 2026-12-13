@@ -1,6 +1,7 @@
 import React from 'react';
-import {View,Text,Pressable,TextInput,StyleSheet,Platform,Switch} from 'react-native';
-import Slider from '@react-native-community/slider';
+import {View,Text,Pressable,TextInput,StyleSheet,Switch} from 'react-native';
+import Slider from './AnnotationSlider';
+import {INK_PEN_ONLY_SUPPORTED} from './InkSurface';
 import {C} from './theme';
 import {INK_COLORS,type StampOptions,type StampStyle,type StampCorner,type StampFormat,type StampMode,type StampLayout} from './printAnnotations';
 type Props={drawing:boolean;setDrawing:(v:boolean)=>void;penOnly:boolean;setPenOnly:(v:boolean)=>void;color:string;setColor:(v:string)=>void;width:number;setWidth:(v:number)=>void;undo:()=>void;clear:()=>void;count:number;stamp:StampOptions;setStamp:(v:StampOptions)=>void;time:string;setTime:(v:string)=>void;capture:string|null;source:'capture'|'now'|'manual';chooseSource:(v:'capture'|'now'|'manual')=>void;layout:StampLayout|null};
@@ -11,7 +12,7 @@ export default function AnnotationControls(p:Props){
   <Text style={s.title}>Handwriting & Date Stamp</Text>
   <View style={s.row}><Text style={s.heading}>Draw directly on the print</Text><Switch accessibilityLabel="Handwriting mode" value={p.drawing} onValueChange={p.setDrawing} trackColor={{true:C.neon,false:'#606060'}} thumbColor={C.white}/></View>
   <Text style={s.note}>{p.drawing?'Draw on the preview with a pen, mouse or touch. Turn handwriting off to navigate normally.':'Enable handwriting, then draw on the print preview. Ink is part of the exported print.'}</Text>
-  {(Platform.OS==='android'||Platform.OS==='web')&&<View style={s.row}><Text style={s.label}>Pen only (ignore finger input)</Text><Switch accessibilityLabel="Pen only" value={p.penOnly} onValueChange={p.setPenOnly} trackColor={{true:C.neon,false:'#606060'}} thumbColor={C.white}/></View>}
+  {INK_PEN_ONLY_SUPPORTED&&<View style={s.row}><Text style={s.label}>Pen only (ignore finger input)</Text><Switch accessibilityLabel="Pen only" value={p.penOnly} onValueChange={p.setPenOnly} trackColor={{true:C.neon,false:'#606060'}} thumbColor={C.white}/></View>}
   <View style={s.wrap}>{INK_COLORS.map(color=><Pressable key={color} accessibilityRole="button" accessibilityLabel={'Ink '+color} accessibilityState={{selected:color===p.color}} onPress={()=>p.setColor(color)} style={{width:38,height:38,borderRadius:19,backgroundColor:color,borderWidth:color===p.color?3:1,borderColor:color===p.color?C.neon:'#999'}}/>)}</View>
   <Text style={s.label}>Pen width: {p.width} px</Text>
   <Slider accessibilityLabel="Pen width" minimumValue={2} maximumValue={24} step={1} value={p.width} onValueChange={p.setWidth} minimumTrackTintColor={C.neon} maximumTrackTintColor="#777" thumbTintColor={C.neon} style={{height:44,width:'100%'}}/>

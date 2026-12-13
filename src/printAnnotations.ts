@@ -25,7 +25,7 @@ export type InkSegment={x1:number;y1:number;x2:number;y2:number;width:number;col
 export function inkSegments(stroke:InkStroke):InkSegment[]{
   const pts=stroke.points;
   if(!pts.length)return [];
-  const width=(a:InkPoint,b:InkPoint)=>Math.max(1,Math.round(clamp(stroke.width,1,24)*(0.35+0.65*(a.pressure+b.pressure))));
+  const width=(a:InkPoint,b:InkPoint)=>Math.round(clamp(stroke.width*(0.35+0.65*(a.pressure+b.pressure)),1,24));
   if(pts.length===1){const p=pts[0];return [{x1:p.x,y1:p.y,x2:p.x,y2:p.y,width:width(p,p),color:stroke.color}];}
   return pts.slice(1).map((p,i)=>({x1:pts[i].x,y1:pts[i].y,x2:p.x,y2:p.y,width:width(pts[i],p),color:stroke.color}));
 }
@@ -112,12 +112,16 @@ export function paintAnnotations(pixels:Uint8Array|Uint8ClampedArray,strokes:Ink
   };
   for(const stroke of strokes)for(const line of inkSegments(stroke)){
     const c=rgb(line.color),r=line.width/2,dx=line.x2-line.x1,dy=line.y2-line.y1,len=dx*dx+dy*dy;
-    for(let y=Math.max(0,Math.floor(Math.min(line.y1,line.y2)-r-1));y<Math.min(PRINT_H,Math.ceil(Math.max(line.y1,line.y2)+r+1));y++)
-      for(let x=Math.max(0,Math.floor(Math.min(line.x1,line.x2)-r-1));x<Math.min(PRINT_W,Math.ceil(Math.max(line.x1,line.x2)+r+1));x++){
+    for(let y=Math.max(0,Math.floor(Math.min(line.y1,line.y2)-r-1));y<Math.min(PRINT_H,Math.ceil(Math.max(line.y1,line.y2)+r+1));y++){
+      // Limit the scan to pixels near the segment at this row, including its antialias fringe.
+      const t0=dy?clamp((y+0.5-r-1-line.y1)/dy,0,1):0,t1=dy?clamp((y+0.5+r+1-line.y1)/dy,0,1):1;
+      const xa=line.x1+dx*t0,xb=line.x1+dx*t1;
+      for(let x=Math.max(0,Math.floor(Math.min(xa,xb)-r-1));x<Math.min(PRINT_W,Math.ceil(Math.max(xa,xb)+r+1));x++){
         const t=len?clamp(((x+0.5-line.x1)*dx+(y+0.5-line.y1)*dy)/len,0,1):0;
         const a=clamp(r+0.5-Math.hypot(x+0.5-line.x1-t*dx,y+0.5-line.y1-t*dy),0,1);
         if(a)blend(x,y,c,a);
       }
+    }
   }
   for(const shape of stamp?.shapes||[]){
     const c=rgb(shape.color);
