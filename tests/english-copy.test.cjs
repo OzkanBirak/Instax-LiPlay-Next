@@ -157,7 +157,7 @@ test('Photography tips rotate across launches and respect the opt-in preference'
   const compiled=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText;
   const m={exports:{}};new Function('module','exports',compiled)(m,m.exports);
   const {PHOTOGRAPHY_TIPS,readTipsPreference,takeNextTip}=m.exports;
-  assert.equal(PHOTOGRAPHY_TIPS.length,28);
+  assert.equal(PHOTOGRAPHY_TIPS.length,36);
   assert.deepEqual(readTipsPreference(null),{enabled:false,nextIndex:0});
   assert.deepEqual(readTipsPreference('invalid'),{enabled:false,nextIndex:0});
   assert.equal(takeNextTip(readTipsPreference(null)).tip,null);
