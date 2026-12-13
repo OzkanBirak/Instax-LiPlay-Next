@@ -176,3 +176,9 @@ test('Photography tips rotate across launches and respect the opt-in preference'
 
 
 test('onboarding introduces six features and stores a versioned completion marker',()=>{const ts=require('typescript');const source=fs.readFileSync(path.join(root,'src/onboardingModel.ts'),'utf8');const m={exports:{}};new Function('module','exports',ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText)(m,m.exports);const tour=m.exports;assert.equal(tour.TOUR_PAGES.length,6);assert.equal(tour.shouldShowOnboarding(null),true);assert.equal(tour.shouldShowOnboarding(tour.ONBOARDING_DONE),false);assert.ok(tour.TOUR_PAGES[5].note.includes('Direct camera printing'));const app=fs.readFileSync(path.join(root,'src/App.tsx'),'utf8');assert.ok(app.includes('AsyncStorage.setItem(ONBOARDING_KEY,ONBOARDING_DONE)'));assert.ok(app.includes('Show onboarding'));});
+
+
+test('onboarding and editor reference the distinct vibrancy and adaptive Rich filters',()=>{
+ const tour=fs.readFileSync(path.join(root,'src/onboardingModel.ts'),'utf8');assert.ok(tour.includes('12 experimental Looks'));assert.ok(tour.includes('Output with Taken Vibrancy'));assert.ok(tour.includes('Instax Rich Mode'));
+ const app=fs.readFileSync(path.join(root,'src/App.tsx'),'utf8');assert.ok(app.includes('MAIN_LOOKS.map'));assert.ok(app.includes('Recommended for this photo'));
+});

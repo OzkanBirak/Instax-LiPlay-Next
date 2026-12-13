@@ -11,11 +11,12 @@ const source=fs.readFileSync(path.join(__dirname,'../src/imageEngine.ts'),'utf8'
 const js=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
 const moduleObject={exports:{}};
 new Function('module','exports','require',js)(moduleObject,moduleObject.exports,require);
-const {LOOKS,OTHER_LOOKS,analyzePixels,recommendLook,renderLooks}=moduleObject.exports;
+const {LOOKS,MAIN_LOOKS,OTHER_LOOKS,analyzePixels,recommendLook,renderLooks,adaptiveRichSettings}=moduleObject.exports;
 const image=(w=10,h=10)=>{const data=new Uint8ClampedArray(w*h*4);for(let p=0;p<w*h;p++){const i=p*4;data[i]=(p*13)%255;data[i+1]=(p*31)%255;data[i+2]=(p*7)%255;data[i+3]=p%7===0?128:255;}return data;};
-test('11 distinct documented Looks, 9 in other filters',()=>{
- assert.equal(LOOKS.length,11);assert.equal(OTHER_LOOKS.length,9);
- assert.equal(new Set(LOOKS.map(l=>l.id)).size,11);
+test('12 distinct documented Looks, 3 main and 9 other filters',()=>{
+ assert.equal(LOOKS.length,12);assert.equal(OTHER_LOOKS.length,9);
+ assert.deepEqual(MAIN_LOOKS.map(l=>l.label),['Portrait','Output with Taken Vibrancy','Instax Rich Mode']);
+ assert.equal(new Set(LOOKS.map(l=>l.id)).size,12);
  assert.ok(LOOKS.every(l=>l.experimental));
 });
 test('all looks preserve alpha, size, and source image',()=>{
@@ -58,4 +59,42 @@ test('black-and-white looks have approximately neutral RGB',()=>{
   const output=renderLooks(src,10,10,[{id,strength:1}]);
   for(let i=0;i<output.length;i+=4){assert.equal(output[i],output[i+1]);assert.equal(output[i+1],output[i+2]);}
  }
+});
+
+test('adaptive rich settings respond to exposure, contrast and existing saturation',()=>{
+ const base={mean:125,bright:.02,clipped:0,dark:.02,contrast:46,range:130,upperBright:.05,p95:.78,saturation:.33,skinLike:.08};
+ const dim=adaptiveRichSettings({...base,mean:55,p95:.43,dark:.12});
+ const bright=adaptiveRichSettings({...base,mean:205,p95:.98,bright:.40,clipped:.06});
+ const flat=adaptiveRichSettings({...base,contrast:12,range:40,saturation:.10});
+ const saturated=adaptiveRichSettings({...base,contrast:85,range:220,saturation:.85});
+ const skin=adaptiveRichSettings({...base,skinLike:.85});
+ assert.ok(dim.brightness>bright.brightness);assert.ok(dim.shadowLift>bright.shadowLift);
+ assert.ok(bright.highlightProtection>dim.highlightProtection);
+ assert.ok(flat.contrast>saturated.contrast);
+ assert.ok(flat.vibrance>saturated.vibrance);assert.ok(flat.vividness>saturated.vividness);
+ assert.ok(skin.vibrance<adaptiveRichSettings(base).vibrance);
+ for(const settings of [dim,bright,flat,saturated,skin])for(const v of Object.values(settings))assert.ok(Number.isFinite(v));
+ assert.equal(recommendLook({...base,mean:60,p95:.45}),'adaptiveRich');
+ assert.equal(recommendLook({...base,contrast:12,range:45}),'adaptiveRich');
+ assert.equal(recommendLook({...base,mean:210,bright:.45}),'portrait');
+ assert.equal(recommendLook(base),'rich');
+});
+test('adaptive Rich changes identical pixel differently depending on surrounding scene',()=>{
+ const scene=(lo,hi)=>{const a=new Uint8ClampedArray(10*10*4);for(let p=0;p<100;p++){const v=p%2===0?lo:hi;a.set([v,v,v,255],p*4);}a.set([112,100,90,255],0);return a;};
+ const dark=scene(35,65),light=scene(160,220);
+ const render=src=>renderLooks(src,10,10,[{id:'adaptiveRich',strength:1}]);
+ const d=render(dark),l=render(light);
+ assert.ok(d[0]>l[0]);assert.notDeepEqual(Array.from(d.slice(0,4)),Array.from(l.slice(0,4)));
+ const src=image();
+ assert.notDeepEqual(render(src),renderLooks(src,10,10,[{id:'rich',strength:1}]));
+ assert.deepEqual(render(src),render(src));
+ assert.deepEqual(renderLooks(src,10,10,[{id:'adaptiveRich',strength:0}]),src);
+ const original=Array.from(src);
+ const stacked=renderLooks(src,10,10,[{id:'portrait',strength:.5},{id:'adaptiveRich',strength:.75}]);
+ assert.equal(stacked.length,src.length);assert.deepEqual(Array.from(src),original);
+});
+test('adaptive Rich preserves neutral grayscale, black and white endpoints, and transparent pixels',()=>{
+ const src=Uint8ClampedArray.from([0,0,0,255,255,255,255,255,128,128,128,128,33,87,144,0]);
+ const result=renderLooks(src,2,2,[{id:'adaptiveRich',strength:1}]);
+ assert.deepEqual(result.slice(0,8),src.slice(0,8));assert.equal(result[8],result[9]);assert.equal(result[9],result[10]);assert.equal(result[11],128);assert.deepEqual(result.slice(12),src.slice(12));
 });

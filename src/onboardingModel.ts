@@ -18,14 +18,14 @@ export const TOUR_PAGES:TourPage[]=[
   {
     "tag": "PRINT STUDIO",
     "title": "Bring every\nphoto to life.",
-    "body": "Import from Gallery or Files. Try 11 experimental Looks, adjust intensity, compare with the original, and export a 600 × 800 PNG.",
+    "body": "Import from Gallery or Files. Try 12 experimental Looks, including scene-adaptive Instax Rich Mode. Adjust intensity, compare with the original, and export a 600 × 800 PNG.",
     "note": "Filters are independent approximations, not calibrated film results.",
     "color": "#E3DDF9",
     "hero": "600 × 800",
     "items": [
       "Portrait",
-      "Rich Mode",
-      "Original"
+      "Output with Taken Vibrancy",
+      "Instax Rich Mode"
     ]
   },
   {

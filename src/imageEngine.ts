@@ -5,14 +5,15 @@
  * not a confirmed LiPlay Bluetooth wire format.
  */
 export type LookId =
-  | 'portrait' | 'rich' | 'smooth' | 'pop' | 'fadedGlow'
+  | 'portrait' | 'rich' | 'adaptiveRich' | 'smooth' | 'pop' | 'fadedGlow'
   | 'morning' | 'bright' | 'fineArt' | 'push'
   | 'structure' | 'silhouette';
 export type LookApplication = { id: LookId; strength: number };
 export type LookInfo = { id: LookId; label: string; description: string; category: 'smart' | 'other'; experimental: true };
 export const LOOKS: LookInfo[] = [
   {id:'portrait',label:'Portrait',description:'Balanced highlights and smooth skin tones.',category:'smart',experimental:true},
-  {id:'rich',label:'Instax Rich Mode',description:'Experimental rich, natural colors inspired by Accentuate.',category:'smart',experimental:true},
+  {id:'rich',label:'Output with Taken Vibrancy',description:'The original Accentuate-inspired look: natural vibrance and local contrast.',category:'smart',experimental:true},
+  {id:'adaptiveRich',label:'Instax Rich Mode',description:'Scene-adaptive brightness, contrast, vibrance and vividness, with highlight and skin-tone protection.',category:'smart',experimental:true},
   {id:'smooth',label:'Smooth',description:'Soft micro-contrast and gentle tonal transitions.',category:'other',experimental:true},
   {id:'pop',label:'Pop',description:'Saturated colors and enhanced details.',category:'other',experimental:true},
   {id:'fadedGlow',label:'Faded Glow',description:'Lifted blacks and a faded, luminous look.',category:'other',experimental:true},
@@ -23,6 +24,7 @@ export const LOOKS: LookInfo[] = [
   {id:'structure',label:'Structure',description:'Black and white with enhanced local detail.',category:'other',experimental:true},
   {id:'silhouette',label:'Silhouette',description:'Bold black and white with dark midtones.',category:'other',experimental:true},
 ];
+export const MAIN_LOOKS=LOOKS.filter(l=>l.category==='smart');
 export const OTHER_LOOKS=LOOKS.filter(l=>l.category==='other');
 export type Analysis = {
  mean:number; bright:number; clipped:number; dark:number; contrast:number;
@@ -54,13 +56,18 @@ export function analyzePixels(pixels:Uint8ClampedArray,width:number,height:numbe
  range:(percentile(.95)-percentile(.05))*255,upperBright:upper/Math.max(upperCount,1),p95:percentile(.95),
  saturation:sat/n,skinLike:skin/n};
 }
-export function recommendLook(m:Analysis): 'portrait'|'rich'|null {
+export type MainLookId='portrait'|'rich'|'adaptiveRich';
+export function recommendLook(m:Analysis): MainLookId|null {
  if(m.mean>180||m.bright>.30||m.clipped>.07||m.upperBright>.55)return 'portrait';
+ // Underexposed or washed-out scenes benefit from adaptive adjustments, not a fixed recipe.
+ if(m.mean>=30&&m.mean<=180&&m.clipped<.04&&m.dark<.40&&m.range>=20&&
+   (m.mean<85||m.contrast<32||m.range<90||(m.saturation>.025&&m.saturation<.23)))return 'adaptiveRich';
  if(m.mean>=75&&m.mean<=175&&m.contrast>=32&&m.contrast<=80&&m.range>=90&&m.dark<.12&&m.clipped<.04)return 'rich';
  return null;
 }
 type Recipe={exposure?:number;contrast?:number;highlights?:number;shadows?:number;vibrance?:number;saturation?:number;warmth?:number;blackLift?:number;localContrast?:number;mono?:boolean;grayMix?:[number,number,number];};
-const RECIPES:Record<LookId,Recipe>={
+// Keep the legacy 'rich' ID and recipe intact; adaptiveRich is an independent filter.
+const RECIPES:Record<Exclude<LookId,'adaptiveRich'>,Recipe>={
  portrait:{exposure:-.05,contrast:-.035,highlights:-.35,shadows:.045,saturation:.015,localContrast:-.14},
  rich:{contrast:.105,highlights:-.12,shadows:.045,vibrance:.18,saturation:.035,localContrast:.15},
  smooth:{contrast:-.075,highlights:-.07,shadows:.07,saturation:-.025,localContrast:-.23},
@@ -73,6 +80,31 @@ const RECIPES:Record<LookId,Recipe>={
  structure:{mono:true,grayMix:[.23,.68,.09],contrast:.13,localContrast:.63,highlights:-.08},
  silhouette:{mono:true,grayMix:[.21,.72,.07],contrast:.40,shadows:-.25,highlights:-.12},
 };
+/** Scene-specific adjustments, calculated once per incoming image, not a fixed LUT.
+ * Units are normalized sRGB luminance offsets or chroma multipliers.
+ * No camera/film calibration or proprietary Fujifilm recipe is implied.
+ */
+export type AdaptiveRichSettings={
+ brightness:number; contrast:number; vibrance:number; vividness:number;
+ shadowLift:number; highlightProtection:number;
+};
+export function adaptiveRichSettings(m:Analysis):AdaptiveRichSettings{
+ const mean=clamp(m.mean/255),contrast=clamp(m.contrast/255),range=clamp(m.range/255);
+ const headroom=1-smooth(.78,.98,m.p95);
+ const highlightRisk=clamp(m.bright*1.6+m.clipped*4);
+ const highlightProtection=clamp(.05+.21*(1-headroom)+.15*highlightRisk,.05,.32);
+ // Dark scenes get more lift; already bright scenes get little or no lift.
+ const brightness=clamp((.55-mean)*.34,-.035,.14)*(mean<.55?.45+.55*headroom:1);
+ const shadowLift=clamp((.48-mean)*.19+clamp(m.dark)*.09,0,.085);
+ // Avoid crushing shadows or exaggerating an already high-contrast scene.
+ const tonalRoom=clamp(1-m.dark*1.65-m.clipped*3,.15,1);
+ const contrastBoost=clamp(.025+(.24-contrast)*.85+(.68-range)*.15,0,.22)*tonalRoom;
+ const chromaRoom=1-smooth(.36,.82,m.saturation);
+ const skinProtection=1-.48*clamp(m.skinLike);
+ const vibrance=clamp(.30*chromaRoom*skinProtection,.02,.30);
+ const vividness=clamp(.085*chromaRoom*skinProtection,.004,.085);
+ return {brightness,contrast:contrastBoost,vibrance,vividness,shadowLift,highlightProtection};
+}
 /** Separable average blur for modest local tone adjustments (not Snapseed Structure). */
 function blurLuminance(source:Uint8ClampedArray,w:number,h:number,radius:number):Float32Array {
  const a=new Float32Array(w*h),tmp=new Float32Array(w*h),out=new Float32Array(w*h);
@@ -83,7 +115,35 @@ function blurLuminance(source:Uint8ClampedArray,w:number,h:number,radius:number)
    for(let y=0;y<h;y++){out[y*w+x]=sum/(2*radius+1);sum+=tmp[Math.min(h-1,y+radius+1)*w+x]-tmp[Math.max(0,y-radius)*w+x];}}
  return out;
 }
+/** Smooth tone shaping plus bounded, gamut-aware color enhancement. */
+function renderAdaptiveRich(src:Uint8ClampedArray,w:number,h:number):Uint8ClampedArray{
+ const a=adaptiveRichSettings(analyzePixels(src,w,h));
+ const result=new Uint8ClampedArray(src);
+ for(let i=0;i<src.length;i+=4){
+  if(src[i+3]===0)continue;
+  const r=src[i]/255,g=src[i+1]/255,b=src[i+2]/255,y=lum(r,g,b);
+  const skin=isSkin(r,g,b),chroma=Math.max(r,g,b)-Math.min(r,g,b);
+  const taper=4*y*(1-y);
+  const shadows=(1-smooth(0,.52,y))*smooth(0,.10,y);
+  // Preserve black and white endpoints and taper contrast at both ends.
+  const lightGain=a.brightness*taper*(1-a.highlightProtection*smooth(.55,1,y));
+  const contrastGain=a.contrast*(y-.5)*taper;
+  const highlightCompression=a.highlightProtection*.18*smooth(.64,1,y)*(1-y);
+  const target=clamp(y+lightGain+contrastGain+a.shadowLift*shadows-highlightCompression);
+  const protection=skin?.32:1;
+  const colorGain=1+protection*(a.vibrance*(1-smooth(.10,.75,chroma))+a.vividness);
+  // Reduce chroma only as needed to keep all three channels in gamut.
+  // This preserves hue and avoids independent hard clipping of RGB channels.
+  const delta=[r-y,g-y,b-y];let gain=colorGain;
+  for(const d of delta){if(d>0)gain=Math.min(gain,(1-target)/d);else if(d<0)gain=Math.min(gain,target/(-d));}
+  result[i]=Math.round(clamp(target+delta[0]*gain)*255);
+  result[i+1]=Math.round(clamp(target+delta[1]*gain)*255);
+  result[i+2]=Math.round(clamp(target+delta[2]*gain)*255);
+ }
+ return result;
+}
 function oneLook(src:Uint8ClampedArray,w:number,h:number,id:LookId):Uint8ClampedArray {
+ if(id==='adaptiveRich')return renderAdaptiveRich(src,w,h);
  const recipe=RECIPES[id], result=new Uint8ClampedArray(src.length);
  const blurred=recipe.localContrast?blurLuminance(src,w,h,5):null;
  const adapt=id==='portrait'?Math.min(1.55,Math.max(.55,1+(analyzePixels(src,w,h).bright-.24)*1.5)):1;
@@ -116,7 +176,7 @@ export function renderLooks(source:Uint8ClampedArray,w:number,h:number,looks:rea
  if(w<=0||h<=0||source.length!==w*h*4)throw new Error('RGBA dimensions mismatch');
  let current:Uint8ClampedArray=new Uint8ClampedArray(source);
  for(const look of looks){
-  if(!(look.id in RECIPES))throw new Error('Unsupported look: '+look.id);
+  if(look.id!=='adaptiveRich'&&!Object.prototype.hasOwnProperty.call(RECIPES,look.id))throw new Error('Unsupported look: '+look.id);
   const strength=clamp(Number.isFinite(look.strength)?look.strength:0);
   if(strength===0)continue;
   const full=oneLook(current,w,h,look.id);

@@ -9,7 +9,7 @@ import { captureRef } from 'react-native-view-shot';
 import { C, DEFAULT_PRESETS, HEIGHT, WIDTH, uid, type BorderName, type DeviceProfile, type FilterName, type FramePreset, type Sticker } from './theme';
 import { connectDevice, disconnectDevice, discoverPaired } from './deviceTransport';
 
-import { analyzePixels, recommendLook, renderLooks, OTHER_LOOKS, LOOKS, type Analysis, type LookId, type LookApplication } from './imageEngine';
+import { analyzePixels, recommendLook, renderLooks, MAIN_LOOKS, OTHER_LOOKS, LOOKS, type Analysis, type LookId, type LookApplication } from './imageEngine';
 import { processImageNative } from './imageRender';
 import CameraSpecifications from './CameraSpecifications';
 import MiniFilms from './MiniFilms';
@@ -96,6 +96,8 @@ export default function App() {
   const [processedFor,setProcessedFor]=useState<string|null>(null);
   const processingKey=photo?photo+'|'+JSON.stringify(lookStack):null;
   const processedCurrent=processedFor===processingKey?processed:null;
+  const recommendation=metrics?recommendLook(metrics):null;
+  const recommendedLabel=MAIN_LOOKS.find(l=>l.id===recommendation)?.label;
   useEffect(()=>{setLookStack([]);setLookHistory([]);setMetrics(null);setProcessed(null);setProcessedFor(null);setCompareOriginal(false);},[photo]);
   useEffect(()=>{
     if(Platform.OS!=='web'||!photo)return;
@@ -236,8 +238,9 @@ export default function App() {
   const updateShortcut=(slot:number,p:FramePreset)=>setShortcuts(old=>old.map((v,i)=>i===slot?{frameId:p.id,filter:p.filter}:v));
   const exportImage=async()=>{
     try {
-      if(Platform.OS==='android'&&lookStack.length>0&&!processedCurrent)
+      if(lookStack.length>0&&!processedCurrent)
         throw new Error('The selected filters have not finished processing, or processing failed.');
+      if(Platform.OS!=='web'&&compareOriginal&&lookStack.length>0)throw new Error('Turn off Original preview to export the edited image.');
       if(Platform.OS==='web'){
         const cv=document.createElement('canvas');cv.width=WIDTH;cv.height=HEIGHT;
         const ctx=cv.getContext('2d');if(!ctx)throw new Error('Canvas is unavailable.');
@@ -345,15 +348,20 @@ export default function App() {
         <Text style={styles.editorLabel}>SMART PRINT ENGINE · EXPERIMENTAL</Text>
         <View style={{backgroundColor:'#343636',borderRadius:20,padding:15,gap:11}}>
           <Text style={{color:C.white,fontWeight:'700'}}>
-            {metrics?(recommendLook(metrics)==='portrait'?'Recommended: Portrait':recommendLook(metrics)==='rich'?'Recommended: Instax Rich Mode':'No automatic filter appears necessary for this photo'):'Waiting for photo analysis'}
+            {metrics?(recommendedLabel?'Recommended: '+recommendedLabel:'No automatic filter appears necessary for this photo'):'Waiting for photo analysis'}
           </Text>
-          <Text style={{color:'#CCCCCC',fontSize:12,lineHeight:19}}>Portrait aims to balance overexposed skies and backgrounds. Instax Rich Mode (inspired by Accentuate) aims for vivid, natural colors in balanced photos. These are not verified original Snapseed parameters.</Text>
-          <View style={styles.chipsRow}>
-            <Chip active={lookStack.some(l=>l.id==='portrait')} onPress={()=>toggleLook('portrait')}>Portrait</Chip>
-            <Chip active={lookStack.some(l=>l.id==='rich')} onPress={()=>toggleLook('rich')}>Instax Rich Mode</Chip>
-          </View>
-          {lookStack.some(l=>l.id==='portrait')&&lookStack.some(l=>l.id==='rich')&&
-            <Text style={{color:C.neon,fontSize:12,lineHeight:18}}>Warning: Combining Portrait and Rich may introduce color or tonal artifacts in skin, sky gradients, and fine details.</Text>}
+          <Text style={{color:'#CCCCCC',fontSize:12,lineHeight:19}}>Three main filters. Select a look to apply it; Instax Rich Mode automatically adapts its adjustments to each scene. These are independent experimental filters, not official Fujifilm or Snapseed recipes.</Text>
+          {MAIN_LOOKS.map(item=>{
+            const active=lookStack.some(l=>l.id===item.id);
+            return <TouchableOpacity key={item.id} accessibilityRole="button" accessibilityState={{selected:active}} onPress={()=>toggleLook(item.id)} style={{padding:13,borderRadius:18,backgroundColor:active?C.neon:'#434545',gap:4}}>
+              <View style={{flexDirection:'row',alignItems:'center',gap:8}}><Text style={{flex:1,fontSize:15,fontWeight:'700',color:active?C.ink:C.white}}>{item.label}</Text>{active&&<Ionicons name="checkmark-circle" color={C.ink} size={20}/>}</View>
+              <Text style={{fontSize:12,lineHeight:18,color:active?C.ink:'#CFCFCF'}}>{item.description}</Text>
+              {recommendation===item.id&&<Text style={{fontSize:11,fontWeight:'700',color:active?C.ink:C.neon}}>Recommended for this photo</Text>}
+            </TouchableOpacity>;
+          })}
+          {lookStack.some(l=>l.id==='adaptiveRich')&&<Text style={{color:'#CCCCCC',fontSize:12,lineHeight:18}}>Adaptive mode analyzes brightness, tonal range, highlights, saturation and skin-like colors each time it renders. Intensity controls the overall effect.</Text>}
+          {lookStack.filter(l=>MAIN_LOOKS.some(m=>m.id===l.id)&&l.strength>0).length>1&&
+            <Text style={{color:C.neon,fontSize:12,lineHeight:18}}>Warning: Combining main filters may over-process skin, sky gradients, contrast or colors. Try one at a time or reduce intensity.</Text>}
           <TouchableOpacity accessibilityRole="button" onPress={()=>setShowOtherLooks(v=>!v)} style={{paddingVertical:10,flexDirection:'row',justifyContent:'space-between',alignItems:'center',borderTopWidth:1,borderColor:'#565656'}}>
             <Text style={{color:C.white,fontWeight:'700',fontSize:15}}>Other Filters (9)</Text>
             <Ionicons name={showOtherLooks?'chevron-up-outline':'chevron-down-outline'} size={20} color={C.neon}/>

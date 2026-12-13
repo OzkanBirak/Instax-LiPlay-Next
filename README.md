@@ -8,7 +8,7 @@ An independent React Native + Expo app for Android, with React Native Web and El
 
 Instax LiPlay Next is an independent, community-driven companion app for the FUJIFILM instax mini LiPlay. It explores camera connectivity and creative instant-film editing while keeping experimental or unverified hardware commands disabled.
 
-The application currently includes a 600 × 800 print-composition workspace, eleven independently developed experimental Looks, photo and sticker import, custom frames, locally saved camera profiles, three local shortcut assignments, and a feedback and bug reporting panel. Android Bluetooth Classic connectivity is an unverified connection scaffold, while Windows and Linux offer an Electron/web UI without a native desktop Bluetooth bridge. Camera print commands, actual hardware shortcut updates, USB/MTP transfer, and physical film color calibration remain unavailable or unverified.
+The application currently includes a 600 × 800 print-composition workspace, twelve independently developed experimental Looks, photo and sticker import, custom frames, locally saved camera profiles, three local shortcut assignments, and a feedback and bug reporting panel. Android Bluetooth Classic connectivity is an unverified connection scaffold, while Windows and Linux offer an Electron/web UI without a native desktop Bluetooth bridge. Camera print commands, actual hardware shortcut updates, USB/MTP transfer, and physical film color calibration remain unavailable or unverified.
 
 Users can find this same overview in **Settings > About Instax LiPlay Next**. The separate **Camera Specifications** and **Acknowledgements & Sources** panels provide device research, third-party credits and licenses. This project is not affiliated with or endorsed by Fujifilm, Google, or Snapseed.
 
@@ -49,12 +49,13 @@ Home, Devices and Settings > Remote Shooting open a camera-control workspace wit
 
 ## Smart Print Engine
 
-An **independent experimental** filter engine uses the names of eleven classic Snapseed 2.22 Looks as references.
+An **independent experimental** filter engine provides twelve Looks: eleven independent interpretations referencing the classic Snapseed 2.22 Looks, plus a new scene-adaptive Instax Rich Mode.
 
 - **Portrait:** brightness-based recommendation to help balance excessively bright skies and backgrounds.
-- **Instax Rich Mode:** an Accentuate-inspired experimental look intended to produce more vivid, natural-looking colors in balanced photos.
+- **Output with Taken Vibrancy:** the former Instax Rich Mode, with the original Accentuate-inspired processing recipe preserved for balanced photos (internal ID `rich`).
+- **Instax Rich Mode:** a separate third main filter (`adaptiveRich`). Once selected, it automatically recalculates brightness, contrast, vibrance, vividness, shadow lift and highlight protection for the incoming image. It uses measured luminance, tonal range, saturation and skin-like colors, with gamut-aware color scaling. This is independent software processing, not Fujifilm's proprietary print mode.
 - **Other Filters:** Smooth, Pop, Faded Glow, Morning, Bright, Fine Art, Push, Structure, and Silhouette.
-- **Editing:** 0–100% intensity, original-image comparison, undo/reset, adaptive recommendations, and a warning when Portrait and Rich are combined.
+- **Editing:** 0–100% intensity, original-image comparison, undo/reset, adaptive recommendations, and a warning when multiple main filters are combined. Recommendations are suggestions, not automatic changes to the original photo.
 - **Rendering:** shared TypeScript processing engine, Canvas on web/Electron, and Expo ImageManipulator, FileSystem, and UPNG on Android.
 
 **Important:** The original Snapseed preset UUIDs and numeric fields have not been reliably mapped to particular Look names. Our algorithms are independently estimated, **not verified reproductions of proprietary Snapseed code**. The Android image pipeline still needs physical-device testing, including performance, EXIF orientation, codec compatibility, and sharing. Actual Instax film color calibration is also pending.

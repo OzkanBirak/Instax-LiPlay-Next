@@ -36,7 +36,8 @@ Source: `src/imageEngine.ts`. All recipes are `ESTIMATED_CLEAN_ROOM` implementat
 | UI section | Look ID | Independent implementation |
 | --- | --- | --- |
 | Smart Print | portrait | Adaptive highlight reduction with softer local contrast on skin-like colors |
-| Smart Print | rich | Experimental vibrance and local contrast inspired by Accentuate |
+| Smart Print | rich | Output with Taken Vibrancy: original experimental vibrance and local contrast inspired by Accentuate |
+| Smart Print | adaptiveRich | Instax Rich Mode: independent scene-adaptive tonal and color enhancement |
 | Other Filters | smooth | Reduced local contrast and soft tones |
 | Other Filters | pop | Increased vibrance and local contrast |
 | Other Filters | fadedGlow | Lifted black level and compressed tonal range |
@@ -47,9 +48,9 @@ Source: `src/imageEngine.ts`. All recipes are `ESTIMATED_CLEAN_ROOM` implementat
 | Other Filters | structure | Black-and-white rendering with increased local detail |
 | Other Filters | silhouette | Darkened shadows and midtones in black and white |
 
-The eleven Looks have independent processing recipes. Filter intensity between 0% and 100% uses **linear-light blending** between original and processed colors. Undo stores an editing-state history and re-renders from the original image rather than storing full image buffers. RGB values are clamped to [0, 255]; alpha is preserved.
+The twelve Looks include eleven reference-inspired recipes and a separate adaptive Instax Rich Mode. The existing `rich` ID and numeric recipe are unchanged; only its public label changes to Output with Taken Vibrancy. Filter intensity between 0% and 100% uses **linear-light blending** between original and processed colors. Undo stores an editing-state history and re-renders from the original image rather than storing full image buffers. RGB values are clamped to [0, 255]; alpha is preserved.
 
-The automatic recommendation engine uses a luminance histogram, highlight clipping, RMS contrast, and brightness in the upper image region. **Bright pixels at the top of an image are not equivalent to semantic sky detection.** Face segmentation, depth analysis, selective masking, and device/film LUT calibration are not implemented.
+The automatic recommendation engine uses a luminance histogram, highlight clipping, RMS contrast, saturation, tonal range and brightness in the upper image region. It recommends Portrait for very bright scenes, Output with Taken Vibrancy for balanced scenes, and Instax Rich Mode for eligible dark, low-contrast or muted scenes. Recommendations require user selection. Adaptive Rich analyzes the current incoming pixels at its position in the edit stack, derives bounded tonal parameters, tapers brightness and contrast near black and white, protects highlights, reduces chroma enhancement for already saturated and skin-like colors, and limits chroma expansion to the available RGB gamut. Intensity and undo continue to use the shared non-destructive renderer. It is not a semantic scene classifier or original Fujifilm algorithm. **Bright pixels at the top of an image are not equivalent to semantic sky detection.** Face segmentation, depth analysis, selective masking, and device/film LUT calibration are not implemented.
 
 ### Platform status
 
@@ -60,7 +61,7 @@ The automatic recommendation engine uses a luminance histogram, highlight clippi
 
 ### Verification
 
-`npm run typecheck` and `npm run test:engine` are configured in GitHub Actions. Unit tests cover all eleven Look definitions, alpha preservation, filter intensity endpoints, deterministic processing, undo-compatible edit state, luminance analysis, and black-and-white conversion.
+`npm run typecheck` and `npm run test:engine` are configured in GitHub Actions. Unit tests cover all twelve Look definitions and scene-adaptive parameter and output comparisons, alpha preservation, filter intensity endpoints, deterministic processing, undo-compatible edit state, luminance analysis, and black-and-white conversion.
 
 These tests **do not prove pixel-level equivalence with Snapseed**. Such a comparison would require applying each Look to identical source images in Snapseed 2.22, aligning the outputs, and measuring color distance and SSIM.
 
