@@ -61,6 +61,21 @@ async function main(){
     const sample=rgba[(28*600+31)*4];assert.ok(sample>=243&&sample<=248,'Unexpected date opacity: '+sample);
     await page.setViewportSize({width:1280,height:850});await sideBySide(true);
     assert.equal(await caption.inputValue(),'Responsive print test');
+    // Import a real, browser-generated JPEG with synthetic original capture metadata.
+    const base64=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=120;c.height=180;const ctx=c.getContext('2d');ctx.fillStyle='#125F91';ctx.fillRect(0,0,c.width,c.height);return c.toDataURL('image/jpeg',1).split(',')[1];});
+    const original=require('./captureExifFixture.cjs')(Buffer.from(base64,'base64'));
+    const chooserPromise=page.waitForEvent('filechooser');
+    await page.getByText('Import original LiPlay photo',{exact:true}).click();
+    const chooser=await chooserPromise;await chooser.setFiles({name:'synthetic-liplay.jpg',mimeType:'image/jpeg',buffer:original});
+    await page.getByText('Source: Original LiPlay photo EXIF capture time · UTC+03:00',{exact:true}).waitFor({timeout:15000});
+    const dateInput=page.getByLabel('Stamp date and time',{exact:true});
+    assert.equal(await dateInput.inputValue(),'2024-03-04 05:06:07');
+    await dateInput.fill('2020-01-02 03:04:05');await page.getByText('Source: Manually entered date and time',{exact:true}).waitFor();
+    await page.getByText('Automatic',{exact:true}).click();assert.equal(await dateInput.inputValue(),'2024-03-04 05:06:07');
+    const photoDownload=page.waitForEvent('download');await page.getByText('Save Photo',{exact:true}).click();
+    const photoPng=await fs.readFile(await (await photoDownload).path());
+    const photoRgba=new Uint8Array(UPNG.toRGBA8(UPNG.decode(Uint8Array.from(photoPng).buffer))[0]);
+    const pixel=(400*600+300)*4;assert.ok(photoRgba[pixel]<40&&photoRgba[pixel+1]>70&&photoRgba[pixel+2]>120,'Saved photo is missing original image pixels');
     assert.deepEqual(errors,[]);
     console.log('Desktop, tablet, compact resizing, pane swap, retained caption and PNG size passed.');
   }finally{await browser.close();}
