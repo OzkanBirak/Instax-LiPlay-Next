@@ -87,3 +87,7 @@ See [SOUND_ARCHIVE.md](SOUND_ARCHIVE.md). Manual import and Drive QR export are 
 ## Remote Shooting static analysis
 
 See [REMOTE_SHOOTING.md](REMOTE_SHOOTING.md). The official APK bytecode independently corroborates the remote opcode catalogue and request framing. This updates evidence to observed, not verified; live hardware writes remain disabled.
+
+## LiPlay BLE corroboration (community reference)
+
+https://github.com/splch/instax-print/tree/b0d8fa9d645b70160d6d55860d0f71259792aae8 implements Web Bluetooth with the same service and characteristic UUIDs. InstaxBLE issue #2 independently reports LiPlay success on the IOS-labelled BLE endpoint: 1808-byte JPEG data chunks plus 11 bytes of framing/index/checksum, fragmented to 182-byte writes. Actual negotiated parameters must be measured. Issue #18 reports an optional big-endian JPEG byte limit at response payload offset 8 (after status, info type, dimensions and two undocumented bytes), not a universal LiPlay cap. The offline parser now exposes that optional field only on a successful response. New independently authored printTransfer helpers build candidate requests, verify indexed replies, and test cancellation with a fixture; no hardware writer is connected. Baseline JPEG marker inspection is not full image decoding; the web preparation path separately decodes its output and verifies any QR. No source from the unlicensed instax-print application or its vendored encoder is copied. See docs/HARDWARE_VALIDATION.md.

@@ -6,6 +6,46 @@ export const CREDIT_GROUPS: CreditGroup[] = [
     "title": "Open-source code and protocol research",
     "entries": [
       {
+        "name": "instax-print - splch",
+        "url": "https://github.com/splch/instax-print",
+        "detail": "Thank you to splch for demonstrating browser-based LiPlay BLE printing and adaptive JPEG preparation. Protocol research reference only; no application code copied."
+      },
+      {
+        "name": "instax-print pinned research revision",
+        "url": "https://github.com/splch/instax-print/tree/b0d8fa9d645b70160d6d55860d0f71259792aae8",
+        "detail": "b0d8fa9d645b70160d6d55860d0f71259792aae8 - GATT endpoint, transfer sequence, retries and encoder research; no root license identified."
+      },
+      {
+        "name": "hermanneduard - LiPlay GATT captures",
+        "url": "https://github.com/javl/InstaxBLE/issues/2#issuecomment-1358929135",
+        "detail": "Independent community report of working 1808-byte LiPlay image chunks and 182-byte BLE writes."
+      },
+      {
+        "name": "jSquash JPEG",
+        "url": "https://github.com/jamsinclair/jSquash",
+        "detail": "Apache-2.0 MozJPEG encoder reference bundled by instax-print; not bundled or used in this app."
+      },
+      {
+        "name": "MDN Web Bluetooth",
+        "url": "https://developer.mozilla.org/en-US/docs/Web/API/Web_Bluetooth_API",
+        "detail": "Secure-context GATT service discovery and explicit browser device selection."
+      },
+      {
+        "name": "Android Bluetooth debugging",
+        "url": "https://source.android.com/docs/core/connect/bluetooth/verifying_debugging",
+        "detail": "HCI snoop capture and bugreport extraction guidance."
+      },
+      {
+        "name": "Android bug reports",
+        "url": "https://developer.android.com/studio/debug/bug-report",
+        "detail": "ADB bugreport capture for user-owned test devices."
+      },
+      {
+        "name": "Fujifilm LiPlay how to use",
+        "url": "https://www.instax.com/mini_liplay/en/support/howtouse/",
+        "detail": "Official Sound Print recording and download workflow."
+      },
+      {
         "name": "SwiftMTP - EffortlessMetrics",
         "detail": "Swift-native MTP implementation for macOS; research reference only, not included as source code or a USB dependency. Repository is AGPL-3.0 licensed.",
         "url": "https://github.com/EffortlessMetrics/SwiftMTP-dev"

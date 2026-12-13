@@ -25,3 +25,7 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+## instax-print research acknowledgement
+
+Thanks to splch (https://github.com/splch/instax-print), revision b0d8fa9d645b70160d6d55860d0f71259792aae8, and hermanneduard (https://github.com/javl/InstaxBLE/issues/2#issuecomment-1358929135). No application license was identified at that revision. Only protocol facts and design concepts were referenced; no application source or vendored MozJPEG assets were imported. jSquash is separately Apache-2.0 licensed and is not a dependency here.

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import BleResearchPanel from './BleResearchPanel';
 import { Text, TouchableOpacity, View, StyleSheet, Linking } from 'react-native';
 
 // Reference only: never used as transport parameters or rendering configuration.
@@ -240,6 +241,9 @@ export default function CameraSpecifications() {
       <Text style={styles.note}>USB charging-port variants do not, by themselves, demonstrate MTP transfer capability. No USB session, file transfer, or firmware write is enabled in this app. The upstream page lists the author, date and originating commit as unknown.</Text>
       <Text accessibilityRole="link" onPress={()=>void Linking.openURL('https://github.com/EffortlessMetrics/SwiftMTP-dev/blob/eb4480c901d9bd463b1f5d62bb4284cdc2c88e05/Docs/SwiftMTP.docc/Devices/fujifilm-instax-mini-liplay-0359.md').catch(()=>{})} style={styles.link}>Source: SwiftMTP LiPlay 0359 device profile (AGPL-3.0)</Text>
       <Text style={styles.heading}>Connectivity Research (Unofficial)</Text>
+      <View style={styles.row}><Text style={styles.key}>BLE endpoint / model</Text><Text style={styles.value}>IOS-labelled endpoint / HM1 (community reference)</Text></View>
+      <View style={styles.row}><Text style={styles.key}>Reported BLE transfer</Text><Text style={styles.value}>1808-byte image chunks; 1819-byte frames; 182-byte ATT writes. Negotiate and validate on hardware.</Text></View>
+      <BleResearchPanel/>
       <View style={styles.row}><Text style={styles.key}>Android transport evidence</Text><Text style={styles.value}>Bluetooth Classic / RFCOMM (static APK evidence)</Text></View>
       <View style={styles.row}><Text style={styles.key}>InstaxBLE reference</Text><Text style={styles.value}>BLE / GATT; packet codec and status parsing are offline reference implementations.</Text></View>
       <View style={styles.row}><Text style={styles.key}>LiPlay protocol status</Text><Text style={styles.value}>Not hardware-verified. Live battery, film count, printing and frame transfer remain disabled.</Text></View>

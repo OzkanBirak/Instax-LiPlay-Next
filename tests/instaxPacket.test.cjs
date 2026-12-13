@@ -105,3 +105,28 @@ test('uncertain shutter response fails closed without automatic retry',async()=>
  let count=0,closed=0;const s=new RemoteSession({kind:'fixture',preflight:async()=>{},close:async()=>{closed++;},exchange:async raw=>{const p=decodeInstaxPacket(raw);if(p.opcode===OPCODES.LIVE_VIEW_TAKE_PICTURE){count++;throw Error('timeout');}return R(p.opcode);}});
  await s.start();await assert.rejects(s.capture(0),/timeout/);assert.equal(s.state,'fault');assert.equal(count,1);assert.equal(closed,1);
 });
+
+const {baselineDimensions,downloadStart,downloadChunk,negotiatedChunk,checkChunkAck,fragmentFrame,testPrintTransfer}=load('printTransfer');
+const jpegHeader=bytes(255,216,255,192,0,11,8,3,32,2,88,1,1,17,0,255,218,0,8,1,1,0,0,63,0,0,255,217);
+test('community image size limit is optional and only interpreted on success',()=>{
+ assert.equal(parseReferenceStatus(response(0,0,2,88,3,32,0,0,0,5,40,0)).maxJpegBytes,337920);
+ assert.equal(parseReferenceStatus(response(0,0,2,88,3,32,0,0,255,255,255,255)).maxJpegBytes,undefined);
+ assert.equal(parseReferenceStatus(response(1,0,2,88,3,32,0,0,0,5,40,0)).maxJpegBytes,undefined);
+});
+test('candidate LiPlay frames have indexed padded chunks and bounded ATT fragments',()=>{
+ assert.deepEqual(baselineDimensions(jpegHeader),{width:600,height:800});
+ const progressive=jpegHeader.slice();progressive[3]=194;assert.throws(()=>baselineDimensions(progressive));
+ assert.deepEqual(decodeInstaxPacket(downloadStart(65536)).payload,bytes(2,0,0,0,0,1,0,0));
+ const frame=downloadChunk(jpegHeader,0,1808);assert.equal(frame.length,1819);
+ const parts=fragmentFrame(frame,182);assert.equal(parts.length,10);assert.equal(parts[9].length,181);assert.deepEqual(bytes(...parts.flatMap(x=>Array.from(x))),frame);
+ assert.equal(negotiatedChunk(R(OPCODES.PRINT_IMAGE_DOWNLOAD_START,0,0,7,16)),1808);
+ assert.throws(()=>negotiatedChunk(R(OPCODES.PRINT_IMAGE_DOWNLOAD_START)));
+ assert.throws(()=>checkChunkAck(R(OPCODES.PRINT_IMAGE_DOWNLOAD_DATA,0,0,0,1),0));
+});
+test('fixture transfer ends in acknowledged cancellation, never print commit',async()=>{
+ const sent=[];let closed=0;
+ const wire={kind:'fixture',close:async()=>{closed++;},exchange:async frame=>{const p=decodeInstaxPacket(frame);sent.push(p.opcode);return p.opcode===OPCODES.PRINT_IMAGE_DOWNLOAD_START?R(p.opcode,0,0,0,16):p.opcode===OPCODES.PRINT_IMAGE_DOWNLOAD_DATA?R(p.opcode,...p.payload.slice(0,4)):R(p.opcode);}};
+ const r=await testPrintTransfer(jpegHeader,wire);assert.equal(r.chunks,2);assert.equal(r.cancelled,true);assert.equal(closed,1);assert.equal(sent.at(-1),OPCODES.PRINT_IMAGE_DOWNLOAD_CANCEL);assert.ok(!sent.includes(OPCODES.PRINT_IMAGE));
+ await assert.rejects(testPrintTransfer(jpegHeader,{...wire,kind:'hardware'}),/disabled/);
+ await assert.rejects(testPrintTransfer(jpegHeader,{...wire,exchange:async()=>R(OPCODES.PRINT_IMAGE_DOWNLOAD_START)}),/chunk size/);assert.equal(closed,2);
+});

@@ -18,6 +18,7 @@ import ArchiveQr from './ArchiveQr';
 import { qrRuns, verifyPrintQr, type QrLayout } from './soundArchive';
 import { finalizeNativeAnnotations, readArchiveMedia } from './archiveStorage';
 import { readExifCapture } from './soundArchive';
+import {preparePrintJpeg} from './printJpeg';
 import {automaticStamp,editedPhotoName,type PhotoTiming,type AutomaticStamp,type StampSource} from './photoTiming';
 import {saveEditedPhoto,readLibraryPhotoDate} from './photoSave';
 import AnnotationOverlay from './AnnotationOverlay';
@@ -321,7 +322,7 @@ function Workspace() {
     setPresets(list=>[...list,preset]);show('Frame saved. Assign it on the Shortcuts screen.');
   };
   const updateShortcut=(slot:number,p:FramePreset)=>setShortcuts(old=>old.map((v,i)=>i===slot?{frameId:p.id,filter:p.filter}:v));
-  const exportImage=async(destination:'save'|'share'='save')=>{
+  const exportImage=async(destination:'save'|'share'|'jpeg'='save')=>{
     if(savingRef.current)return;
     savingRef.current=true;setSaving(true);
     try {
@@ -353,6 +354,12 @@ function Workspace() {
         ctx.fillStyle=C.ink;ctx.font='600 21px sans-serif';ctx.textAlign='center';ctx.fillText(caption,WIDTH/2,HEIGHT-23,WIDTH-40);
         if(ink.length||stampLayout){const pixels=ctx.getImageData(0,0,WIDTH,HEIGHT);paintAnnotations(pixels.data,ink,stampLayout);ctx.putImageData(pixels,0,0);}
         if(archiveQr){ctx.fillStyle='#FFFFFF';ctx.fillRect(archiveQr.x,archiveQr.y,archiveQr.side,archiveQr.side);ctx.fillStyle='#000000';for(const r of qrRuns(archiveQr))ctx.fillRect(archiveQr.x+r.x,archiveQr.y+r.y,r.w,r.h);verifyPrintQr(ctx.getImageData(0,0,WIDTH,HEIGHT).data,WIDTH,HEIGHT,archiveQr);}
+        if(destination==='jpeg'){
+          if(!photo)throw Error('Select a photo first.');
+          const result=await preparePrintJpeg(cv,pixels=>{if(archiveQr)verifyPrintQr(pixels,WIDTH,HEIGHT,archiveQr);});
+          const url=URL.createObjectURL(result.blob);const a=document.createElement('a');a.download=name.replace(/\.png$/,'.jpg');a.href=url;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);
+          show('Prepared baseline JPEG ('+result.bytes+' bytes, quality '+result.quality+'). Camera size limit not verified. No transfer sent.');return;
+        }
         const a=document.createElement('a');a.download=name;a.href=cv.toDataURL('image/png');a.click();
         show('Edited 600 × 800 PNG download requested. No camera print command was sent.');
       } else {
@@ -518,7 +525,7 @@ function Workspace() {
         {archiveQr&&<View style={{gap:8}}><Text style={{color:C.neon,fontWeight:'700'}}>Sound Archive QR · Drive folder</Text><Pill outline onPress={()=>setArchiveQr(null)}>Remove QR</Pill></View>}
         <Text style={styles.editorLabel}>PHOTO AREA · 600 × 800</Text>
         <TextInput placeholder="Print caption..." placeholderTextColor="#888888" value={caption} onChangeText={setCaption} style={styles.darkInput}/>
-        <View style={{flexDirection:'row',flexWrap:'wrap',gap:10,marginTop:14}}><Pill onPress={()=>void exportImage('save')} icon="download-outline">{saving?'Saving photo...':'Save Photo'}</Pill>{Platform.OS!=='web'&&<Pill dark outline onPress={()=>void exportImage('share')} icon="share-outline">Share PNG</Pill>}<Pill dark outline onPress={()=>show('Camera print commands are not verified; printing is safely disabled.')} icon="print-outline">Print</Pill></View>
+        <View style={{flexDirection:'row',flexWrap:'wrap',gap:10,marginTop:14}}><Pill onPress={()=>void exportImage('save')} icon="download-outline">{saving?'Saving photo...':'Save Photo'}</Pill>{Platform.OS==='web'&&<Pill dark outline onPress={()=>void exportImage('jpeg')} icon="download-outline">Prepare Print JPEG</Pill>}{Platform.OS!=='web'&&<Pill dark outline onPress={()=>void exportImage('share')} icon="share-outline">Share PNG</Pill>}<Pill dark outline onPress={()=>show('Camera print commands are not verified; printing is safely disabled.')} icon="print-outline">Print</Pill></View>
         <View style={{height:30}}/>
       </>}/>}
       {screen==='frames'&&<ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>

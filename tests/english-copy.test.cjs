@@ -188,3 +188,5 @@ test('onboarding and editor reference the distinct vibrancy and adaptive Rich fi
  const tour=fs.readFileSync(path.join(root,'src/onboardingModel.ts'),'utf8');assert.ok(tour.includes('12 experimental Looks'));assert.ok(tour.includes('Output with Taken Vibrancy'));assert.ok(tour.includes('Instax Rich Mode'));
  const app=fs.readFileSync(path.join(root,'src/App.tsx'),'utf8');assert.ok(app.includes('MAIN_LOOKS.map'));assert.ok(app.includes('Recommended for this photo'));
 });
+
+test('BLE research is visible and JPEG preparation is offline',()=>{const app=fs.readFileSync(path.join(root,'src/App.tsx'),'utf8');const specs=fs.readFileSync(path.join(root,'src/CameraSpecifications.tsx'),'utf8');assert.ok(app.includes('Prepare Print JPEG'));assert.ok(specs.includes('<BleResearchPanel/>'));assert.ok(app.includes('preparePrintJpeg(cv'));});
