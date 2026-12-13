@@ -40,6 +40,7 @@ jobs:
           npx expo-modules-autolinking resolve --platform android --json > /tmp/expo-autolinking.json
           node -e 'const a=require("/tmp/expo-autolinking.json"); for(const m of a.modules){console.log(m.packageName,m.packageVersion||"",JSON.stringify((m.projects||[]).map(p=>({name:p.name,publication:p.publication})))); for(const p of m.projects||[]){if(p.publication&&!p.publication.version)throw Error("Missing publication version: "+m.packageName+" / "+p.name)}}'
           grep -q 'dev.instax.keyboard.KeyboardStickerModule' /tmp/expo-autolinking.json
+          grep -q 'dev.instax.keyboard.FoldLayoutModule' /tmp/expo-autolinking.json
       - name: Generate Android project
         run: npx expo prebuild --platform android --no-install
       - name: Compile native receiver

@@ -27,6 +27,10 @@ import StickerLibrary from './StickerLibrary';
 import { PhotographyTipCard, PhotographyTipsSettings, usePhotographyTips } from './PhotographyTips';
 import { LIBRARY_KEY, MAX_LAYERS, readLibraryIndex, type LibrarySticker } from './stickerModel';
 import { useIncomingStickers } from './incomingStickers';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { FoldObserver } from './foldObserver';
+import AdaptiveEditor from './AdaptiveEditor';
+import { getEditorLayout, validFold, singleArea, navigationRailWidth, fitPrintPreview, type FoldInfo } from './adaptiveLayout';
 
 type Screen = 'home' | 'connect' | 'devices' | 'editor' | 'frames' | 'shortcuts' | 'settings' | 'remote';
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
@@ -59,10 +63,10 @@ function PrinterShape() {
     <View style={styles.printerLine}/>
   </View>;
 }
-function FilmPreview({ photo, border, color, caption, filter, stickers, qr=null, full=false, shotRef }: {
-  photo:string|null; border:BorderName; color:string; caption:string;filter:FilterName;stickers:Sticker[];qr?:QrLayout|null;full?:boolean;shotRef?:React.Ref<View>;
+function FilmPreview({ photo, border, color, caption, filter, stickers, qr=null, full=false, previewWidth=246, shotRef }: {
+  photo:string|null; border:BorderName; color:string; caption:string;filter:FilterName;stickers:Sticker[];qr?:QrLayout|null;full?:boolean;previewWidth?:number;shotRef?:React.Ref<View>;
 }) {
-  const w=full?600:246, h=full?800:328, s=w/600;
+  const w=full?600:previewWidth, h=w*800/600, s=w/600;
   const tint=filter==='warm'?'rgba(255,161,81,0.16)':filter==='cool'?'rgba(66,143,245,0.17)':filter==='mono'?'rgba(0,0,0,0.08)':'transparent';
   return <View ref={shotRef} collapsable={false} style={{width:w,height:h,backgroundColor:C.white,padding:14*s,paddingBottom:48*s,overflow:'hidden'}}>
     <View style={{flex:1,overflow:'hidden',backgroundColor:'#EAEAEA',borderWidth:border==='none'?0:border==='neon'?9*s:border==='double'?6*s:2*s,borderColor:border==='neon'?C.neon:color}}>
@@ -72,7 +76,7 @@ function FilmPreview({ photo, border, color, caption, filter, stickers, qr=null,
       {stickers.map(st=><Image key={st.id} source={{uri:st.uri}} resizeMode="contain" style={{position:'absolute',left:st.x*s,top:st.y*s,width:st.size*s,height:st.size*s}}/>)}
     </View>
     <View style={{height:48*s,justifyContent:'center',alignItems:'center'}}>
-      <Text numberOfLines={2} style={{fontSize:Math.max(10,21*s),color:C.ink,fontWeight:'600',textAlign:'center'}}>{caption}</Text>
+      <Text numberOfLines={2} style={{fontSize:21*s,color:C.ink,fontWeight:'600',textAlign:'center'}}>{caption}</Text>
     </View>
     {qr&&<ArchiveQr qr={qr} scale={s}/>}
   </View>;
@@ -80,7 +84,8 @@ function FilmPreview({ photo, border, color, caption, filter, stickers, qr=null,
 function MonoButton({ name, label, onPress }: {name:IconName;label:string;onPress:()=>void}) {
   return <TouchableOpacity style={styles.monoButton} onPress={onPress}><Ionicons name={name} size={22} color={C.ink}/><Text style={{fontWeight:'600',fontSize:13,marginTop:8}}>{label}</Text></TouchableOpacity>;
 }
-export default function App() {
+export default function App(){return <SafeAreaProvider><SafeAreaView style={{flex:1,backgroundColor:C.canvas}}><Workspace/></SafeAreaView></SafeAreaProvider>;}
+function Workspace() {
   const photographyTips=usePhotographyTips();
   const [screen,setScreen]=useState<Screen>('home');
   const [photo,setPhoto]=useState<string|null>(null);
@@ -189,8 +194,18 @@ export default function App() {
   useEffect(()=>{let active=true;AsyncStorage.getItem(ONBOARDING_KEY).then(v=>{if(active)setTourVisible(shouldShowOnboarding(v));}).catch(()=>{if(active)setTourVisible(true);});return()=>{active=false;};},[]);
   const finishTour=()=>{setTourVisible(false);AsyncStorage.setItem(ONBOARDING_KEY,ONBOARDING_DONE).catch(()=>setMessage('Could not save onboarding preference. The tour may appear again.'));};
   const previewRef=useRef<View>(null);
-  const {width:viewportWidth}=useWindowDimensions();
-  const small=viewportWidth<760;
+  const windowSize=useWindowDimensions();
+  const [rootSize,setRootSize]=useState<{width:number;height:number}|null>(null);
+  const [reportedFold,setReportedFold]=useState<FoldInfo|null>(null);
+  const [swapped,setSwapped]=useState(false);
+  const [frameToolsOpen,setFrameToolsOpen]=useState(false);
+  const {width:viewportWidth,height:viewportHeight}=rootSize||windowSize;
+  const fold=validFold(reportedFold,viewportWidth,viewportHeight);
+  const railWidth=navigationRailWidth(viewportWidth,viewportHeight,fold,Platform.OS==='web');
+  const mainWidth=Math.max(1,viewportWidth-railWidth);
+  const editorLayout=getEditorLayout(mainWidth,viewportHeight,fold,swapped);
+  const ordinaryArea=singleArea(mainWidth,viewportHeight,fold);
+  const wideHome=ordinaryArea.width>=760;
   const activeDevice=devices.find(d=>d.id===activeId);
   const show=(m:string)=>setMessage(m);
 
@@ -289,33 +304,54 @@ export default function App() {
       </TouchableOpacity>)}
   </View>;
 
-  return <View style={styles.outer}>
+  const FrameTools=<View style={{gap:4}}>
+        <Text style={styles.fieldLabel}>FRAME NAME</Text><TextInput value={frameName} onChangeText={setFrameName} style={styles.lightInput}/>
+        <SectionHeading title="Frame Style"/>
+        <View style={styles.chipsRow}>{BORDERS.map(b=><Chip key={b} active={border===b} onPress={()=>setBorder(b)}>{b}</Chip>)}</View>
+        <SectionHeading title="Color Palette"/>
+        <View style={styles.chipsRow}>{['#FFFFFF','#212121','#FFFF1E','#FF709A','#83D8D0','#9F8DF3'].map(c=><TouchableOpacity accessibilityLabel={'Color '+c} onPress={()=>setBorderColor(c)} key={c} style={[styles.colorDot,{backgroundColor:c,borderWidth:borderColor===c?3:1,borderColor:borderColor===c?C.ink:'#CCCCCC'}]}/>)}</View>
+        <SectionHeading title="Text & Typography"/>
+        <TextInput value={caption} placeholder="Add a note beneath your photo" onChangeText={setCaption} style={styles.lightInput}/>
+        <SectionHeading title="Sticker Layers" caption="Import and reuse static stickers from Telegram, WhatsApp, Samsung Gallery, or local files."/>
+        <Pill onPress={()=>void openFile('sticker')} icon="add-circle-outline">Sticker Library</Pill>
+        {stickers.map(st=><TouchableOpacity key={st.id} onPress={()=>setSelectedSticker(st.id)} style={[styles.layerRow,selectedSticker===st.id&&{borderColor:C.ink}]}><Image source={{uri:st.uri}} style={{width:36,height:36}}/><Text numberOfLines={1} style={{flex:1}}>{st.name}</Text><Ionicons name="reorder-three" size={24}/></TouchableOpacity>)}
+        {selected&&<View style={styles.layerPanel}><Text style={{fontWeight:'700',marginBottom:12}}>Selected layer: {selected.name}</Text><Text style={{fontSize:12,color:C.muted}}>POSITION</Text><View style={styles.chipsRow}><MonoButton name="arrow-back" label="Left" onPress={()=>updateSticker(selected.id,{x:Math.max(0,selected.x-20)})}/><MonoButton name="arrow-forward" label="Right" onPress={()=>updateSticker(selected.id,{x:Math.min(540,selected.x+20)})}/><MonoButton name="arrow-up" label="Up" onPress={()=>updateSticker(selected.id,{y:Math.max(0,selected.y-20)})}/><MonoButton name="arrow-down" label="Down" onPress={()=>updateSticker(selected.id,{y:Math.min(630,selected.y+20)})}/></View><View style={{marginTop:12,flexDirection:'row',gap:10}}><Pill onPress={()=>updateSticker(selected.id,{size:Math.min(500,selected.size+20)})}>Size +</Pill><Pill dark onPress={()=>updateSticker(selected.id,{size:Math.max(30,selected.size-20)})}>Size −</Pill></View><TouchableOpacity onPress={()=>{setStickers(old=>old.filter(s=>s.id!==selected.id));setSelectedSticker(null);}} style={{marginTop:15}}><Text style={{color:'#A84242'}}>Delete Layer</Text></TouchableOpacity></View>}
+        <SectionHeading title="Saved Frames"/>
+        <View style={styles.chipsRow}>{presets.map(p=><Chip key={p.id} active={false} onPress={()=>applyPreset(p)}>{p.name}</Chip>)}</View>
+        <View style={{marginTop:22}}><Pill onPress={saveFrame} icon="save-outline">Save Frame</Pill></View>
+        {presets.filter(p=>p.id!=='classic'&&p.id!=='neon').map(p=><TouchableOpacity key={p.id} accessibilityRole="button" onPress={()=>{setPresets(old=>old.filter(x=>x.id!==p.id));setShortcuts(old=>old.map(x=>x.frameId===p.id?{...x,frameId:'classic'}:x));show('Saved frame removed: '+p.name);}} style={{padding:10}}><Text style={{color:'#873838'}}>Remove saved frame: {p.name}</Text></TouchableOpacity>)}
+
+  </View>;
+  return <View style={styles.outer} onLayout={e=>{const {width,height}=e.nativeEvent.layout;setRootSize(old=>old?.width===width&&old?.height===height?old:{width,height});}}>
+    {FoldObserver&&<FoldObserver pointerEvents="none" style={StyleSheet.absoluteFillObject} onFoldChanged={e=>setReportedFold(e.nativeEvent.fold||null)}/>}
     <StatusBar barStyle={screen==='editor'?'light-content':'dark-content'}/>
-    {!small&&<View style={styles.desktopRail}>
+    {railWidth>0&&<ScrollView style={[styles.desktopRail,{width:railWidth}]} contentContainerStyle={{padding:16,gap:6}} showsVerticalScrollIndicator={false}>
       <Text style={{fontSize:14,fontWeight:'700',letterSpacing:2,color:C.ink}}>INSTAX / NEXT</Text>
       <Text style={{fontSize:43,lineHeight:48,marginTop:20,color:C.ink,fontWeight:'500'}}>Print.{"\n"}Create.{"\n"}Repeat.</Text>
       <Text style={{color:C.muted,fontSize:15,lineHeight:23,marginTop:16}}>An independent workspace for camera connections, frame design, and 600 × 800 print compositions.</Text>
       <View style={{height:1,backgroundColor:'#CCCCCC',marginVertical:35}}/>
       <Text style={{fontSize:12,fontWeight:'700',letterSpacing:1.5,color:C.muted}}>WORKSPACE</Text>
-      {([['home','Home','home-outline'],['devices','Devices','bluetooth-outline'],['editor','Print Studio','image-outline'],['remote','Remote Shooting','camera-outline'],['frames','Frames','albums-outline'],['shortcuts','Shortcuts','grid-outline']] as [Screen,string,IconName][]).map(([s,l,i])=><TouchableOpacity key={s} onPress={()=>selectNav(s)} style={[styles.railLink,screen===s&&{backgroundColor:C.neon}]}><Ionicons name={i} size={18} color={C.ink}/><Text style={{fontWeight:'600',fontSize:15}}>{l}</Text></TouchableOpacity>)}
-      <Text style={{position:'absolute',bottom:40,color:C.muted,fontSize:12}}>LiPlay Next · Preview build v0.1</Text>
-    </View>}
-    <View style={[styles.phone,screen==='editor'&&{backgroundColor:C.dark},(screen==='connect'||screen==='remote')&&{backgroundColor:C.dark}]}>
-      <View style={styles.dynamicIsland}/>
+      {([['home','Home','home-outline'],['devices','Devices','bluetooth-outline'],['editor','Print Studio','image-outline'],['remote','Remote Shooting','camera-outline'],['frames','Frames','albums-outline'],['shortcuts','Shortcuts','grid-outline'],['settings','Settings','settings-outline']] as [Screen,string,IconName][]).map(([s,l,i])=><TouchableOpacity key={s} onPress={()=>selectNav(s)} style={[styles.railLink,screen===s&&{backgroundColor:C.neon}]}><Ionicons name={i} size={18} color={C.ink}/><Text style={{fontWeight:'600',fontSize:15}}>{l}</Text></TouchableOpacity>)}
+      <Text style={{marginTop:24,color:C.muted,fontSize:12}}>LiPlay Next · Preview build v0.1</Text>
+    </ScrollView>}
+    <View style={[styles.phone,(screen==='editor'||screen==='connect'||screen==='remote')&&{backgroundColor:C.dark}]}>
+      <View style={screen==='editor'?{flex:1}:{position:'absolute',left:ordinaryArea.x,top:ordinaryArea.y,width:ordinaryArea.width,height:ordinaryArea.height}}>
       {screen==='home'&&<ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={styles.topRow}><Round name="menu-outline" onPress={()=>selectNav('settings')} size={56}/><Round name="notifications-outline" inverted onPress={()=>show('No notifications.')} size={56}/></View>
         <Text style={styles.heroTitle}>Printer{'\n'}Module</Text>
         <PhotographyTipCard controller={photographyTips}/>
+        <View style={wideHome?{flexDirection:'row',gap:16}:{gap:8}}><View style={wideHome?{flex:1,minWidth:0}:undefined}>
         <TouchableOpacity onPress={()=>selectNav('devices')} style={styles.heroCard}>
           <View style={styles.connectionBadge}><Text style={{fontSize:15,fontWeight:'700',color:C.white}}>{activeDevice?.name||'Dual Portable'}</Text><Text style={{fontSize:13,color:C.neon}}>● {activeDevice?.connected?'Connected':'Not connected'}</Text></View>
           <PrinterShape/>
           <View style={styles.inkRow}>{['#00ACEC','#F6267D','#FFFF1E','#212121'].map(col=><View key={col} style={[styles.ink,{backgroundColor:col}]}/>)}</View>
           <Round name="ellipsis-horizontal-circle-outline" onPress={()=>selectNav('devices')} size={50}/>
         </TouchableOpacity>
+        </View><View style={wideHome?{flex:1,minWidth:0}:undefined}>
         <View style={styles.actionRow}><TouchableOpacity onPress={()=>openFile('photo')} style={styles.actionCard}><Ionicons name="document-text-outline" size={23}/><Text style={styles.actionText}>Print{'\n'}Documents</Text><View style={styles.actionArrow}><Ionicons name="arrow-up-outline" size={22} style={{transform:[{rotate:'45deg'}]}}/></View></TouchableOpacity>
           <TouchableOpacity onPress={openGallery} style={[styles.actionCard,{backgroundColor:C.neon}]}><Ionicons name="image-outline" size={23}/><Text style={styles.actionText}>Print{'\n'}Photos</Text><View style={styles.actionArrow}><Ionicons name="arrow-up-outline" size={22} style={{transform:[{rotate:'45deg'}]}}/></View></TouchableOpacity>
         </View>
-        <View style={{marginTop:16}}><Pill onPress={()=>selectNav('remote')} icon="camera-outline">Remote Shooting</Pill></View>
+        <View style={{marginTop:16}}><Pill onPress={()=>selectNav('remote')} icon="camera-outline">Remote Shooting</Pill></View></View></View>
         <View style={{height:75}}/>
       </ScrollView>}
       {screen==='connect'&&<View style={{flex:1}}>
@@ -335,16 +371,16 @@ export default function App() {
         <Text style={styles.notice}>Device profiles are visible on desktop, but a native RFCOMM bridge is not yet available outside Android. Printing remains disabled until the protocol is verified.</Text>
       </ScrollView>}
       {screen==='remote'&&<RemoteShooting device={activeDevice} onBack={()=>selectNav('home')} onDevices={()=>selectNav('devices')} onEdit={uri=>{setArchiveQr(null);setStickers([]);setSelectedSticker(null);setCaption('');setFilter('normal');setPhoto(uri);selectNav('editor');show('Local demo image loaded. No remote camera capture occurred.');}}/>}
-      {screen==='editor'&&<ScrollView contentContainerStyle={[styles.content,{backgroundColor:C.dark,paddingBottom:104}]} showsVerticalScrollIndicator={false}>
-        <View style={styles.editorHeader}><Round name="chevron-back-outline" inverted onPress={()=>selectNav('home')} size={52}/><View style={styles.statusChip}><Text style={{color:C.white,fontSize:15,fontWeight:'600'}}>{activeDevice?.name||'LiPlay Studio'}</Text><Text style={{color:C.neon,fontSize:12}}>● {activeDevice?.connected?'Connected':'Preview Mode'}</Text></View><Text style={{color:C.muted,fontSize:14}}>600/800</Text></View>
-        <View style={styles.printerAndPhoto}><View style={styles.mockPrinter}><PrinterShape/></View><View style={{marginTop:-8,alignItems:'center'}}><FilmPreview shotRef={previewRef} photo={compareOriginal?photo:(processedCurrent||photo)} border={border} color={borderColor} caption={caption} filter={filter} stickers={stickers} qr={archiveQr}/></View></View>
+      {screen==='editor'&&<AdaptiveEditor layout={editorLayout} onSwap={()=>setSwapped(v=>!v)} header={<View style={styles.editorHeader}><Round name="chevron-back-outline" inverted onPress={()=>selectNav('home')} size={44}/><View style={styles.statusChip}><Text style={{color:C.white,fontSize:15,fontWeight:'600'}}>{activeDevice?.name||'LiPlay Studio'}</Text><Text style={{color:C.neon,fontSize:12}}>● {activeDevice?.connected?'Connected':'Preview Mode'}</Text></View></View>} renderPreview={width=><FilmPreview shotRef={previewRef} previewWidth={width} photo={compareOriginal?photo:(processedCurrent||photo)} border={border} color={borderColor} caption={caption} filter={filter} stickers={stickers} qr={archiveQr}/>} tools={<>
         <View style={styles.toolRow}>
-          <Round name="grid-outline" selected onPress={()=>selectNav('frames')} size={60}/>
-          <Round name="images-outline" inverted onPress={()=>void openFile('photo')} size={60}/>
-          <Round name="options-outline" inverted onPress={()=>show('Change filters in the panel below.')} size={60}/>
-          <Round name="text-outline" inverted onPress={()=>show('The caption field is below.')} size={60}/>
-          <Round name="happy-outline" inverted onPress={()=>void openFile('sticker')} size={60}/>
+          <Round name="grid-outline" selected onPress={()=>setFrameToolsOpen(v=>!v)} size={48}/>
+          <Round name="images-outline" inverted onPress={()=>void openFile('photo')} size={48}/>
+          <Round name="options-outline" inverted onPress={()=>show('Change filters in the panel below.')} size={48}/>
+          <Round name="text-outline" inverted onPress={()=>show('The caption field is below.')} size={48}/>
+          <Round name="happy-outline" inverted onPress={()=>void openFile('sticker')} size={48}/>
         </View>
+        <TouchableOpacity accessibilityRole="button" accessibilityState={{expanded:frameToolsOpen}} onPress={()=>setFrameToolsOpen(v=>!v)} style={{backgroundColor:C.neon,padding:14,borderRadius:20,flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:6}}><Text style={{fontWeight:'700',color:C.ink,flex:1}}>Frames & Sticker Layers</Text><Ionicons name={frameToolsOpen?'chevron-up':'chevron-down'} size={20} color={C.ink}/></TouchableOpacity>
+        {frameToolsOpen&&<View style={{backgroundColor:C.canvas,borderRadius:20,padding:12}}>{FrameTools}</View>}
         <Text style={styles.editorLabel}>SMART PRINT ENGINE · EXPERIMENTAL</Text>
         <View style={{backgroundColor:'#343636',borderRadius:20,padding:15,gap:11}}>
           <Text style={{color:C.white,fontWeight:'700'}}>
@@ -402,29 +438,15 @@ export default function App() {
         {archiveQr&&<View style={{gap:8}}><Text style={{color:C.neon,fontWeight:'700'}}>Sound Archive QR · Drive folder</Text><Pill outline onPress={()=>setArchiveQr(null)}>Remove QR</Pill></View>}
         <Text style={styles.editorLabel}>PHOTO AREA · 600 × 800</Text>
         <TextInput placeholder="Print caption..." placeholderTextColor="#888888" value={caption} onChangeText={setCaption} style={styles.darkInput}/>
-        <View style={{flexDirection:'row',gap:10,marginTop:14}}><Pill onPress={()=>void exportImage()} icon="download-outline">600 × 800 PNG</Pill><Pill dark outline onPress={()=>show('Camera print commands are not verified; printing is safely disabled.')} icon="print-outline">Print</Pill></View>
+        <View style={{flexDirection:'row',flexWrap:'wrap',gap:10,marginTop:14}}><Pill onPress={()=>void exportImage()} icon="download-outline">600 × 800 PNG</Pill><Pill dark outline onPress={()=>show('Camera print commands are not verified; printing is safely disabled.')} icon="print-outline">Print</Pill></View>
         <View style={{height:30}}/>
-      </ScrollView>}
+      </>}/>}
       {screen==='frames'&&<ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <Header title="Frame Studio"/>
         <Text style={styles.pageTitle}>Create{'\n'}Frames</Text>
         <Text style={styles.sectionCaption}>Create custom frames with PNG/WebP stickers, colors, borders, and typography.</Text>
-        <View style={{alignItems:'center',marginVertical:25}}><FilmPreview photo={compareOriginal?photo:(processedCurrent||photo)} border={border} color={borderColor} caption={caption} filter={filter} stickers={stickers}/></View>
-        <Text style={styles.fieldLabel}>FRAME NAME</Text><TextInput value={frameName} onChangeText={setFrameName} style={styles.lightInput}/>
-        <SectionHeading title="Frame Style"/>
-        <View style={styles.chipsRow}>{BORDERS.map(b=><Chip key={b} active={border===b} onPress={()=>setBorder(b)}>{b}</Chip>)}</View>
-        <SectionHeading title="Color Palette"/>
-        <View style={styles.chipsRow}>{['#FFFFFF','#212121','#FFFF1E','#FF709A','#83D8D0','#9F8DF3'].map(c=><TouchableOpacity accessibilityLabel={'Color '+c} onPress={()=>setBorderColor(c)} key={c} style={[styles.colorDot,{backgroundColor:c,borderWidth:borderColor===c?3:1,borderColor:borderColor===c?C.ink:'#CCCCCC'}]}/>)}</View>
-        <SectionHeading title="Text & Typography"/>
-        <TextInput value={caption} placeholder="Add a note beneath your photo" onChangeText={setCaption} style={styles.lightInput}/>
-        <SectionHeading title="Sticker Layers" caption="Import and reuse static stickers from Telegram, WhatsApp, Samsung Gallery, or local files."/>
-        <Pill onPress={()=>void openFile('sticker')} icon="add-circle-outline">Sticker Library</Pill>
-        {stickers.map(st=><TouchableOpacity key={st.id} onPress={()=>setSelectedSticker(st.id)} style={[styles.layerRow,selectedSticker===st.id&&{borderColor:C.ink}]}><Image source={{uri:st.uri}} style={{width:36,height:36}}/><Text numberOfLines={1} style={{flex:1}}>{st.name}</Text><Ionicons name="reorder-three" size={24}/></TouchableOpacity>)}
-        {selected&&<View style={styles.layerPanel}><Text style={{fontWeight:'700',marginBottom:12}}>Selected layer: {selected.name}</Text><Text style={{fontSize:12,color:C.muted}}>POSITION</Text><View style={styles.chipsRow}><MonoButton name="arrow-back" label="Left" onPress={()=>updateSticker(selected.id,{x:Math.max(0,selected.x-20)})}/><MonoButton name="arrow-forward" label="Right" onPress={()=>updateSticker(selected.id,{x:Math.min(540,selected.x+20)})}/><MonoButton name="arrow-up" label="Up" onPress={()=>updateSticker(selected.id,{y:Math.max(0,selected.y-20)})}/><MonoButton name="arrow-down" label="Down" onPress={()=>updateSticker(selected.id,{y:Math.min(630,selected.y+20)})}/></View><View style={{marginTop:12,flexDirection:'row',gap:10}}><Pill onPress={()=>updateSticker(selected.id,{size:Math.min(500,selected.size+20)})}>Size +</Pill><Pill dark onPress={()=>updateSticker(selected.id,{size:Math.max(30,selected.size-20)})}>Size −</Pill></View><TouchableOpacity onPress={()=>{setStickers(old=>old.filter(s=>s.id!==selected.id));setSelectedSticker(null);}} style={{marginTop:15}}><Text style={{color:'#A84242'}}>Delete Layer</Text></TouchableOpacity></View>}
-        <SectionHeading title="Saved Frames"/>
-        <View style={styles.chipsRow}>{presets.map(p=><Chip key={p.id} active={false} onPress={()=>applyPreset(p)}>{p.name}</Chip>)}</View>
-        <View style={{marginTop:22}}><Pill onPress={saveFrame} icon="save-outline">Save Frame</Pill></View>
-        {presets.filter(p=>p.id!=='classic'&&p.id!=='neon').map(p=><TouchableOpacity key={p.id} accessibilityRole="button" onPress={()=>{setPresets(old=>old.filter(x=>x.id!==p.id));setShortcuts(old=>old.map(x=>x.frameId===p.id?{...x,frameId:'classic'}:x));show('Saved frame removed: '+p.name);}} style={{padding:10}}><Text style={{color:'#873838'}}>Remove saved frame: {p.name}</Text></TouchableOpacity>)}
+        <View style={{alignItems:'center',marginVertical:25}}><FilmPreview previewWidth={fitPrintPreview(Math.min(ordinaryArea.width-24,420))} photo={compareOriginal?photo:(processedCurrent||photo)} border={border} color={borderColor} caption={caption} filter={filter} stickers={stickers}/></View>
+        {FrameTools}
         <View style={{height:85}}/>
       </ScrollView>}
       {screen==='shortcuts'&&<ScrollView contentContainerStyle={styles.content}>
@@ -456,20 +478,20 @@ export default function App() {
         <SoundArchive onApply={(uri,qr)=>{setStickers([]);setSelectedSticker(null);setCaption('');setFilter('normal');setPhoto(uri);setArchiveQr(qr);setScreen('editor');show('Drive QR added to the new print composition.');}}/>
         <Acknowledgements/>
       </ScrollView>}
+      {!railWidth&&screen!=='connect'&&screen!=='editor'&&screen!=='remote'&&Navigation}
+      {Boolean(message)&&<TouchableOpacity onPress={()=>setMessage('')} style={[styles.message,screen==='editor'&&{backgroundColor:'#4B4B4B'},screen==='editor'&&editorLayout.mode!=='stacked'&&{left:editorLayout.tools.x+8,right:mainWidth-editorLayout.tools.x-editorLayout.tools.width+8,bottom:Math.max(8,viewportHeight-editorLayout.tools.y-editorLayout.tools.height+8)}]}><Ionicons name="information-circle-outline" color={C.neon} size={21}/><Text style={{fontSize:12,color:C.white,flex:1}}>{message}</Text><Ionicons name="close" color={C.white} size={16}/></TouchableOpacity>}
+      </View>
       <Onboarding visible={tourVisible} onFinish={finishTour}/>
       <StickerLibrary visible={libraryOpen} ready={libraryReady} library={library} onChange={setLibrary} onClose={()=>setLibraryOpen(false)} onAdd={addLibrarySticker} inUse={stickerInUse} incoming={incomingStickers}/>
-      {screen!=='connect'&&screen!=='editor'&&screen!=='remote'&&Navigation}
-      {Boolean(message)&&<TouchableOpacity onPress={()=>setMessage('')} style={[styles.message,screen==='editor'&&{backgroundColor:'#4B4B4B'}]}><Ionicons name="information-circle-outline" color={C.neon} size={21}/><Text style={{fontSize:12,color:C.white,flex:1}}>{message}</Text><Ionicons name="close" color={C.white} size={16}/></TouchableOpacity>}
     </View>
   </View>;
 }
 
 const styles=StyleSheet.create({
-  outer:{flex:1,backgroundColor:C.canvas,justifyContent:'center',alignItems:'center',flexDirection:'row',gap:62},
-  desktopRail:{width:280,minHeight:650,justifyContent:'flex-start',paddingTop:40},
-  phone:{width:'100%',maxWidth:420,height:'100%',maxHeight:900,minHeight:620,backgroundColor:'#E7E7E7',borderRadius:45,overflow:'hidden',position:'relative',shadowColor:'#000',shadowOffset:{width:12,height:18},shadowOpacity:0.14,shadowRadius:35,elevation:15},
-  dynamicIsland:{width:113,height:30,borderRadius:20,backgroundColor:'#000',alignSelf:'center',marginTop:14,marginBottom:12,zIndex:4},
-  content:{paddingHorizontal:23,paddingBottom:100},
+  outer:{flex:1,backgroundColor:C.canvas,flexDirection:'row',position:'relative',overflow:'hidden'},
+  desktopRail:{flexGrow:0,flexShrink:0,backgroundColor:C.canvas},
+  phone:{flex:1,minWidth:0,backgroundColor:'#E7E7E7',overflow:'hidden',position:'relative'},
+  content:{width:'100%',maxWidth:1080,alignSelf:'center',paddingHorizontal:16,paddingTop:12,paddingBottom:100},
   topRow:{flexDirection:'row',justifyContent:'space-between',marginTop:2},
   round:{backgroundColor:'#F9F9F9',alignItems:'center',justifyContent:'center',borderWidth:1,borderColor:'rgba(0,0,0,0.03)'},
   roundDark:{backgroundColor:C.darkElevated,borderColor:'#3B3B3B'},
@@ -484,11 +506,11 @@ const styles=StyleSheet.create({
   inkRow:{position:'absolute',bottom:20,left:18,flexDirection:'row',gap:7},
   ink:{height:43,width:18,borderRadius:9,borderTopWidth:12,borderTopColor:'#F3F3F3'},
   actionRow:{flexDirection:'row',gap:6,marginTop:8},
-  actionCard:{flex:1,height:151,backgroundColor:C.white,borderRadius:34,padding:20,justifyContent:'space-between'},
+  actionCard:{flex:1,minWidth:0,height:151,backgroundColor:C.white,borderRadius:34,padding:20,justifyContent:'space-between'},
   actionText:{fontWeight:'700',fontSize:18,lineHeight:21,color:C.ink},
-  actionArrow:{position:'absolute',right:10,top:10,width:53,height:53,borderRadius:27,backgroundColor:'#F1F1F1',alignItems:'center',justifyContent:'center'},
+  actionArrow:{position:'absolute',right:10,top:10,width:38,height:38,borderRadius:19,backgroundColor:'#F1F1F1',alignItems:'center',justifyContent:'center'},
   navBar:{position:'absolute',bottom:13,alignSelf:'center',backgroundColor:'#FFFFFF',padding:5,borderRadius:40,flexDirection:'row',gap:6,zIndex:5,shadowOpacity:0.06,shadowRadius:10},
-  navItem:{width:50,height:50,borderRadius:25,alignItems:'center',justifyContent:'center'},
+  navItem:{width:44,height:44,borderRadius:22,alignItems:'center',justifyContent:'center'},
   header:{height:66,alignItems:'center',justifyContent:'space-between',flexDirection:'row'},
   headerTitle:{fontWeight:'700',fontSize:15,color:C.ink},
   pageTitle:{fontWeight:'400',fontSize:46,lineHeight:51,letterSpacing:-2,color:C.ink,marginTop:12,marginBottom:14},
@@ -501,10 +523,10 @@ const styles=StyleSheet.create({
   pillText:{fontSize:14,fontWeight:'700',color:C.ink},
   notice:{color:C.muted,fontSize:12,lineHeight:19,marginTop:24},
   editorHeader:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginBottom:17},
-  statusChip:{paddingHorizontal:16,paddingVertical:9,borderRadius:30,backgroundColor:C.darkElevated},
+  statusChip:{flex:1,minWidth:0,marginLeft:8,paddingHorizontal:12,paddingVertical:9,borderRadius:30,backgroundColor:C.darkElevated},
   printerAndPhoto:{alignItems:'center',marginTop:0},
   mockPrinter:{width:'100%',paddingHorizontal:3,zIndex:2},
-  toolRow:{flexDirection:'row',justifyContent:'space-between',marginTop:20,marginBottom:18},
+  toolRow:{flexDirection:'row',flexWrap:'wrap',gap:7,justifyContent:'space-between',marginTop:10,marginBottom:12},
   editorLabel:{fontSize:11,color:'#BABABA',letterSpacing:1.6,marginTop:15,marginBottom:10,fontWeight:'700'},
   chipsRow:{flexDirection:'row',gap:7,flexWrap:'wrap',alignItems:'center'},
   chip:{paddingHorizontal:12,paddingVertical:10,borderRadius:22,borderWidth:1,borderColor:'#C6C6C6',backgroundColor:C.white},

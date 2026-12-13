@@ -4,7 +4,8 @@
   ],
   "android": {
     "modules": [
-      "dev.instax.keyboard.KeyboardStickerModule"
+      "dev.instax.keyboard.KeyboardStickerModule",
+      "dev.instax.keyboard.FoldLayoutModule"
     ]
   }
 }

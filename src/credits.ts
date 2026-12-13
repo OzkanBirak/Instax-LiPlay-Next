@@ -251,6 +251,11 @@ export const CREDIT_GROUPS: CreditGroup[] = [
     "title": "Runtime dependencies",
     "entries": [
       {
+        "name": "react-native-safe-area-context",
+        "url": "https://www.npmjs.com/package/react-native-safe-area-context",
+        "detail": "~5.6.0 - SDK 54 safe-area layout and system inset handling."
+      },
+      {
         "name": "expo-asset",
         "detail": "~12.0.14 - SDK 54-compatible Expo native dependency.",
         "url": "https://www.npmjs.com/package/expo-asset"
@@ -619,6 +624,26 @@ export const CREDIT_GROUPS: CreditGroup[] = [
         "name": "WebP RIFF container specification",
         "url": "https://developers.google.com/speed/webp/docs/riff_container",
         "detail": "ANMF frame bounds, alpha blending and disposal semantics."
+      }
+    ]
+  },
+  {
+    "title": "Adaptive and foldable layouts",
+    "entries": [
+      {
+        "name": "Android adaptive window size classes",
+        "url": "https://developer.android.com/develop/adaptive-apps/guides/use-window-size-classes",
+        "detail": "Logical window width and adaptive pane layouts."
+      },
+      {
+        "name": "Android fold-aware layouts",
+        "url": "https://developer.android.com/develop/adaptive-apps/guides/foldables/make-your-app-fold-aware",
+        "detail": "WindowInfoTracker, FoldingFeature, hinge bounds and tabletop/book postures."
+      },
+      {
+        "name": "AndroidX WindowManager",
+        "url": "https://developer.android.com/jetpack/androidx/releases/window",
+        "detail": "Native window-java 1.4.0 dependency for fold posture callbacks."
       }
     ]
   }

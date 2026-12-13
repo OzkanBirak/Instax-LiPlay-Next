@@ -29,6 +29,10 @@ npm run desktop
 
 The desktop command starts the Expo web server and opens an Electron window. A native Windows/Linux RFCOMM bridge is not implemented.
 
+## Adaptive workspace
+
+The app uses available window dimensions instead of a simulated 420-pixel phone frame. Compact windows show a scrolling editor; windows at least 600 logical units wide show independently scrolling tools beside a persistent preview. Larger desktop and tablet windows provide a navigation rail where space permits. Android orientation is unlocked and system safe areas are respected. Native Android builds use AndroidX WindowManager: horizontal half-open (tabletop/Flex mode) puts the preview above the hinge and all editor controls below; vertical folding features use two panes with a swap button adjacent to the center. The unfolded inner display also uses a width-based side-by-side layout when no folding feature is reported. Editor state is shared while resizing or swapping. Unsupported devices fall back to window-size adaptation. See [adaptive layout implementation and test matrix](docs/ADAPTIVE_LAYOUT.md).
+
 ## Photography Tips
 
 Enable **Settings > Preferences > Show photography tips on startup** to show an English LiPlay tip on Home after launch. The feature is off by default. The 36 offline tips rotate in order across launches without immediate repetition until the catalogue wraps. A category and catalogue position are shown on the card. Next tip advances manually; Got it or the close icon dismisses the current card without disabling future tips. Enabling the preference also prepares a tip for the current session when returning to Home. The preference and rotation position are saved locally using AsyncStorage. No notifications, timers, network access, or camera commands are needed.
@@ -174,6 +178,7 @@ Thank you to the open-source maintainers, researchers and authors listed below. 
 
 ### Runtime dependencies
 
+- [react-native-safe-area-context](https://www.npmjs.com/package/react-native-safe-area-context) - ~5.6.0 - SDK 54 safe-area layout and system inset handling.
 - [expo-asset](https://www.npmjs.com/package/expo-asset) - ~12.0.14 - SDK 54-compatible Expo native dependency.
 - [expo-font](https://www.npmjs.com/package/expo-font) - ~14.0.12 - SDK 54-compatible Expo native dependency.
 - [expo-system-ui](https://www.npmjs.com/package/expo-system-ui) - ~6.0.9 - SDK 54-compatible Expo native dependency.
@@ -258,3 +263,9 @@ Thank you to the open-source maintainers, researchers and authors listed below. 
 - [Expo Modules API](https://docs.expo.dev/modules/module-api/) - Native view event and property declarations.
 - [Android Movie API](https://developer.android.com/reference/android/graphics/Movie) - Deprecated but available GIF time sampling; device support must be tested.
 - [WebP RIFF container specification](https://developers.google.com/speed/webp/docs/riff_container) - ANMF frame bounds, alpha blending and disposal semantics.
+
+### Adaptive and foldable layouts
+
+- [Android adaptive window size classes](https://developer.android.com/develop/adaptive-apps/guides/use-window-size-classes) - Logical window width and adaptive pane layouts.
+- [Android fold-aware layouts](https://developer.android.com/develop/adaptive-apps/guides/foldables/make-your-app-fold-aware) - WindowInfoTracker, FoldingFeature, hinge bounds and tabletop/book postures.
+- [AndroidX WindowManager](https://developer.android.com/jetpack/androidx/releases/window) - Native window-java 1.4.0 dependency for fold posture callbacks.

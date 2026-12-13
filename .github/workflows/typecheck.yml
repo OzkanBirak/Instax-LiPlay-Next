@@ -29,3 +29,6 @@ jobs:
 
       - name: Test offline Instax protocol
         run: npm run test:protocol
+
+      - name: Test adaptive layouts
+        run: npm run test:layout
