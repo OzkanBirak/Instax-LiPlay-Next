@@ -35,7 +35,7 @@ Print Studio includes an opt-in drawing surface for pen, touch and mouse input. 
 
 ## Capture dates and Save Photo
 
-Automatic date stamps use original EXIF DateTimeOriginal for imported LiPlay and device photos, the confirmed Sound Archive capture time, or the device clock recorded at the remote demo shutter. The date stamp is enabled automatically for remote demo compositions. Files without capture metadata use a labeled picker modification date or device import time; explicit LiPlay imports with no original capture timestamp require user input. Device camera capture uses EXIF or the device clock at capture return. Current time and manual override are available. Save Photo exports the fully edited 600 x 800 PNG to browser downloads or the native photo library; Share PNG is a separate native action. Original files are never overwritten. Remote hardware capture remains disabled.
+Automatic date stamps use original EXIF DateTimeOriginal for imported LiPlay and device photos, the confirmed Sound Archive capture time, or the device clock recorded at the remote demo shutter. The date stamp is enabled automatically for remote demo compositions. Files without capture metadata use an available device photo library date (only with existing permission), a labeled picker modification date or device import time; explicit LiPlay imports with no original capture timestamp require user input. Device camera capture uses EXIF or the device clock at capture return. Current time and manual override are available. Save Photo exports the fully edited 600 x 800 PNG to browser downloads or the native photo library; Share PNG is a separate native action. Original files are never overwritten. Remote hardware capture remains disabled.
 
 ## Adaptive workspace
 

@@ -19,7 +19,7 @@ import { qrRuns, verifyPrintQr, type QrLayout } from './soundArchive';
 import { finalizeNativeAnnotations, readArchiveMedia } from './archiveStorage';
 import { readExifCapture } from './soundArchive';
 import {automaticStamp,editedPhotoName,type PhotoTiming,type AutomaticStamp,type StampSource} from './photoTiming';
-import {saveEditedPhoto} from './photoSave';
+import {saveEditedPhoto,readLibraryPhotoDate} from './photoSave';
 import AnnotationOverlay from './AnnotationOverlay';
 import InkSurface from './InkSurface';
 import AnnotationControls from './AnnotationControls';
@@ -108,24 +108,33 @@ function Workspace() {
   const [photoTiming,setPhotoTiming]=useState<PhotoTiming|null>(null);
   const [automatic,setAutomatic]=useState<AutomaticStamp>(()=>automaticStamp(null));
   const stampTouched=useRef(false);
+  const timingRevision=useRef(0);
+  const [metadataPending,setMetadataPending]=useState(false);
   const [saving,setSaving]=useState(false);
   const savingRef=useRef(false);
   // Keep metadata associated with the selected original, never the filtered copy.
   const loadPhoto=useCallback((uri:string,timing:PhotoTiming)=>{
-    stampTouched.current=false;
+    stampTouched.current=false;timingRevision.current++;
+    setMetadataPending(!['archive','remote-demo','remote-camera'].includes(timing.origin));
     const initial=automaticStamp(timing);
     setPhoto(uri);setPhotoTiming(timing);setAutomatic(initial);setStampTime(initial.value);setStampSource('auto');
     setInk([]);draftRef.current=null;setDraft(null);setDrawing(false);
     if(timing.origin==='remote-demo'||timing.origin==='remote-camera')setStampOptions(old=>({...old,enabled:true}));
   },[]);
   useEffect(()=>{
-    let active=true;
+    let active=true;const revision=timingRevision.current;
     if(photo&&photoTiming&&!['archive','remote-demo','remote-camera'].includes(photoTiming.origin)){
-      void readArchiveMedia(photo).then(bytes=>{
-        if(!active)return;
-        const result=automaticStamp(photoTiming,readExifCapture(bytes));
+      void (async()=>{
+        const original=await readArchiveMedia(photo).then(readExifCapture).catch(()=>null);
+        let timing=photoTiming;
+        if(timing.origin==='gallery'&&!automaticStamp(timing,original).isCaptureTime&&timing.assetId){
+          const libraryDate=await readLibraryPhotoDate(timing.assetId);
+          if(libraryDate!==undefined)timing={...timing,libraryDate};
+        }
+        if(!active||revision!==timingRevision.current)return;
+        const result=automaticStamp(timing,original);
         setAutomatic(result);if(!stampTouched.current)setStampTime(result.value);
-      }).catch(()=>{}); // The picker metadata or clearly labeled fallback remains available.
+      })().catch(()=>{}).finally(()=>{if(active&&revision===timingRevision.current)setMetadataPending(false);});
     }
     return()=>{active=false;};
   },[photo,photoTiming]);
@@ -282,7 +291,7 @@ function Workspace() {
   const openGallery=useCallback(async()=>{
     try {
       const res=await ImagePicker.launchImageLibraryAsync({mediaTypes:['images'],allowsEditing:false,quality:1,exif:true});
-      if(!res.canceled && res.assets?.[0]){const asset=res.assets[0];setArchiveQr(null);loadPhoto(asset.uri,{origin:'gallery',eventTime:localStampNow(),pickerExif:asset.exif,fileModified:asset.file?.lastModified});setScreen('editor');show('Photo selected from gallery.');}
+      if(!res.canceled && res.assets?.[0]){const asset=res.assets[0];setArchiveQr(null);loadPhoto(asset.uri,{origin:'gallery',eventTime:localStampNow(),pickerExif:asset.exif,fileModified:asset.file?.lastModified,assetId:asset.assetId||undefined});setScreen('editor');show('Photo selected from gallery.');}
     } catch(e){show('Could not open gallery: '+String(e));}
   },[loadPhoto]);
   const openDeviceCamera=useCallback(async()=>{
@@ -318,6 +327,7 @@ function Workspace() {
     try {
       const name=editedPhotoName(new Date(),uid());
       if(draftRef.current)throw Error('Finish the current handwriting stroke before exporting.');
+      if(stampOptions.enabled&&stampSource==='auto'&&metadataPending)throw Error('Photo date metadata is still being checked. Choose Manual or Current time to override.');
       if(stampOptions.enabled&&!stampLayout)throw Error('Enter a valid date and time before exporting.');
       if(lookStack.length>0&&!processedCurrent)
         throw new Error('The selected filters have not finished processing, or processing failed.');
@@ -450,7 +460,7 @@ function Workspace() {
         <TouchableOpacity accessibilityRole="button" accessibilityState={{expanded:frameToolsOpen}} onPress={()=>setFrameToolsOpen(v=>!v)} style={{backgroundColor:C.neon,padding:14,borderRadius:20,flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:6}}><Text style={{fontWeight:'700',color:C.ink,flex:1}}>Frames & Sticker Layers</Text><Ionicons name={frameToolsOpen?'chevron-up':'chevron-down'} size={20} color={C.ink}/></TouchableOpacity>
         {frameToolsOpen&&<View style={{backgroundColor:C.canvas,borderRadius:20,padding:12}}>{FrameTools}</View>}
         <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}><Pill dark outline onPress={()=>void openFile('instax')} icon="camera-outline">Import original LiPlay photo</Pill>{Platform.OS!=='web'&&<Pill dark outline onPress={()=>void openDeviceCamera()} icon="camera-outline">Take device photo</Pill>}</View>
-        <AnnotationControls drawing={drawing} setDrawing={toggleDrawing} penOnly={penOnly} setPenOnly={setPenOnly} color={inkColor} setColor={setInkColor} width={inkWidth} setWidth={setInkWidth} undo={()=>setInk(old=>old.slice(0,-1))} clear={()=>{setInk([]);draftRef.current=null;setDraft(null);}} count={ink.length} stamp={stampOptions} setStamp={setStampOptions} time={stampTime} setTime={value=>{stampTouched.current=true;setStampSource('manual');setStampTime(value);}} automatic={automatic} source={stampSource} chooseSource={chooseStampSource} layout={stampLayout}/>
+        <AnnotationControls drawing={drawing} setDrawing={toggleDrawing} penOnly={penOnly} setPenOnly={setPenOnly} color={inkColor} setColor={setInkColor} width={inkWidth} setWidth={setInkWidth} undo={()=>setInk(old=>old.slice(0,-1))} clear={()=>{setInk([]);draftRef.current=null;setDraft(null);}} count={ink.length} stamp={stampOptions} setStamp={setStampOptions} time={stampTime} setTime={value=>{stampTouched.current=true;setStampSource('manual');setStampTime(value);}} automatic={automatic} metadataPending={metadataPending} source={stampSource} chooseSource={chooseStampSource} layout={stampLayout}/>
         <Text style={styles.editorLabel}>SMART PRINT ENGINE · EXPERIMENTAL</Text>
         <View style={{backgroundColor:'#343636',borderRadius:20,padding:15,gap:11}}>
           <Text style={{color:C.white,fontWeight:'700'}}>

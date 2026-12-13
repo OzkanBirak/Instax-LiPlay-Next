@@ -14,3 +14,13 @@ export async function saveEditedPhoto(uri:string,name:string):Promise<void>{
     await MediaLibrary.saveToLibraryAsync(target.uri);
   }finally{try{if(target.exists)target.delete();}catch{}}
 }
+
+/** Use already granted access only; never request broad library access for timestamps. */
+export async function readLibraryPhotoDate(assetId:string):Promise<number|undefined>{
+  try{
+    const permission=await MediaLibrary.getPermissionsAsync(false,['photo']);
+    if(!permission.granted)return undefined;
+    const info=await MediaLibrary.getAssetInfoAsync(assetId,{shouldDownloadFromNetwork:false});
+    return Number.isFinite(info.creationTime)&&info.creationTime>0?info.creationTime:undefined;
+  }catch{return undefined;}
+}

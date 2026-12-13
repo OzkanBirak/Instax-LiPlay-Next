@@ -1,6 +1,6 @@
 import {localStampNow,normalizeStampTime} from './printAnnotations';
 export type PhotoOrigin='file'|'gallery'|'instax'|'device-camera'|'remote-demo'|'remote-camera'|'archive';
-export type PhotoTiming={origin:PhotoOrigin;eventTime:string;fileModified?:number;pickerExif?:Record<string,unknown>|null;confirmedCapture?:string;confirmedOffset?:string|null};
+export type PhotoTiming={origin:PhotoOrigin;eventTime:string;fileModified?:number;libraryDate?:number;assetId?:string;pickerExif?:Record<string,unknown>|null;confirmedCapture?:string;confirmedOffset?:string|null};
 export type StampSource='auto'|'now'|'manual';
 export type AutomaticStamp={value:string;label:string;offset:string|null;isCaptureTime:boolean};
 const empty:AutomaticStamp={value:'',label:'Capture date unavailable',offset:null,isCaptureTime:false};
@@ -29,6 +29,10 @@ export function automaticStamp(input:PhotoTiming|null,original:{local:string;off
   }
   if(input.origin==='instax')return {...empty,label:'Original LiPlay capture time unavailable. Enter it manually or choose current time.'};
   if(input.origin==='device-camera')return {value:event,label:'Device camera capture return time (device clock)',offset:null,isCaptureTime:false};
+  if(typeof input.libraryDate==='number'&&Number.isFinite(input.libraryDate)&&input.libraryDate>0){
+    const date=new Date(input.libraryDate);
+    if(Number.isFinite(date.getTime())&&date.getFullYear()>=1900&&date.getFullYear()<=9999)return {value:localStampNow(date),label:'Device photo library date (not verified EXIF capture time)',offset:null,isCaptureTime:false};
+  }
   if(typeof input.fileModified==='number'&&Number.isFinite(input.fileModified)&&input.fileModified>0){
     const date=new Date(input.fileModified);
     if(Number.isFinite(date.getTime())&&date.getFullYear()>=1900&&date.getFullYear()<=9999)return {value:localStampNow(date),label:'File modification date (not verified capture time)',offset:null,isCaptureTime:false};
