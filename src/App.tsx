@@ -84,7 +84,7 @@ function FilmPreview({ photo, border, color, caption, filter, stickers, qr=null,
 function MonoButton({ name, label, onPress }: {name:IconName;label:string;onPress:()=>void}) {
   return <TouchableOpacity style={styles.monoButton} onPress={onPress}><Ionicons name={name} size={22} color={C.ink}/><Text style={{fontWeight:'600',fontSize:13,marginTop:8}}>{label}</Text></TouchableOpacity>;
 }
-export default function App(){return <SafeAreaProvider><SafeAreaView style={{flex:1,backgroundColor:C.canvas}}><Workspace/></SafeAreaView></SafeAreaProvider>;}
+export default function App(){return <SafeAreaProvider><Workspace/></SafeAreaProvider>;}
 function Workspace() {
   const photographyTips=usePhotographyTips();
   const [screen,setScreen]=useState<Screen>('home');
@@ -322,9 +322,9 @@ function Workspace() {
         {presets.filter(p=>p.id!=='classic'&&p.id!=='neon').map(p=><TouchableOpacity key={p.id} accessibilityRole="button" onPress={()=>{setPresets(old=>old.filter(x=>x.id!==p.id));setShortcuts(old=>old.map(x=>x.frameId===p.id?{...x,frameId:'classic'}:x));show('Saved frame removed: '+p.name);}} style={{padding:10}}><Text style={{color:'#873838'}}>Remove saved frame: {p.name}</Text></TouchableOpacity>)}
 
   </View>;
-  return <View style={styles.outer} onLayout={e=>{const {width,height}=e.nativeEvent.layout;setRootSize(old=>old?.width===width&&old?.height===height?old:{width,height});}}>
+  return <SafeAreaView style={{flex:1,backgroundColor:screen==='editor'||screen==='connect'||screen==='remote'?C.dark:C.canvas}}><View style={styles.outer} onLayout={e=>{const {width,height}=e.nativeEvent.layout;setRootSize(old=>old?.width===width&&old?.height===height?old:{width,height});}}>
     {FoldObserver&&<FoldObserver pointerEvents="none" style={StyleSheet.absoluteFillObject} onFoldChanged={e=>setReportedFold(e.nativeEvent.fold||null)}/>}
-    <StatusBar barStyle={screen==='editor'?'light-content':'dark-content'}/>
+    <StatusBar barStyle={screen==='editor'||screen==='connect'||screen==='remote'?'light-content':'dark-content'}/>
     {railWidth>0&&<ScrollView style={[styles.desktopRail,{width:railWidth}]} contentContainerStyle={{padding:16,gap:6}} showsVerticalScrollIndicator={false}>
       <Text style={{fontSize:14,fontWeight:'700',letterSpacing:2,color:C.ink}}>INSTAX / NEXT</Text>
       <Text style={{fontSize:43,lineHeight:48,marginTop:20,color:C.ink,fontWeight:'500'}}>Print.{"\n"}Create.{"\n"}Repeat.</Text>
@@ -354,11 +354,11 @@ function Workspace() {
         <View style={{marginTop:16}}><Pill onPress={()=>selectNav('remote')} icon="camera-outline">Remote Shooting</Pill></View></View></View>
         <View style={{height:75}}/>
       </ScrollView>}
-      {screen==='connect'&&<View style={{flex:1}}>
+      {screen==='connect'&&<ScrollView contentContainerStyle={{width:'100%',maxWidth:760,alignSelf:'center',paddingBottom:20,flexGrow:1}}>
         <View style={{paddingHorizontal:22,paddingTop:27}}><Round name="chevron-back-outline" inverted onPress={()=>selectNav('home')}/></View>
-        <View style={{margin:26,borderRadius:48,backgroundColor:C.canvas,flex:1,maxHeight:400,alignItems:'center',justifyContent:'center',overflow:'hidden'}}><Text style={{fontSize:19,color:C.muted,marginBottom:50}}>Press and Hold the Button</Text><Ionicons name="chevron-down-outline" size={90} color={C.white}/><View style={{marginTop:30,width:150,height:210,borderRadius:90,backgroundColor:'#F4F4F4',justifyContent:'center',alignItems:'center'}}><View style={{width:58,height:44,borderRadius:30,borderWidth:1,borderColor:'#DDDDDD'}}/><View style={{width:13,height:13,backgroundColor:C.white,borderRadius:7,marginTop:16}}/></View></View>
-        <View style={{paddingHorizontal:30,flex:1,justifyContent:'space-evenly'}}><Text style={{fontSize:35,lineHeight:41,color:C.white}}>Connect{'\n'}Your Printer</Text><Text style={{fontSize:14,color:'#B9B9B9',lineHeight:20}}>Enable Bluetooth pairing on the camera, pair it in Android settings, then scan for devices.</Text><Pill onPress={()=>{selectNav('devices');void syncDevices();}} icon="arrow-forward">View Devices</Pill></View>
-      </View>}
+        <View style={{margin:26,borderRadius:48,backgroundColor:C.canvas,minHeight:300,maxHeight:400,alignItems:'center',justifyContent:'center',overflow:'hidden'}}><Text style={{fontSize:19,color:C.muted,marginBottom:50}}>Press and Hold the Button</Text><Ionicons name="chevron-down-outline" size={90} color={C.white}/><View style={{marginTop:30,width:150,height:210,borderRadius:90,backgroundColor:'#F4F4F4',justifyContent:'center',alignItems:'center'}}><View style={{width:58,height:44,borderRadius:30,borderWidth:1,borderColor:'#DDDDDD'}}/><View style={{width:13,height:13,backgroundColor:C.white,borderRadius:7,marginTop:16}}/></View></View>
+        <View style={{paddingHorizontal:30,gap:16,flexGrow:1,justifyContent:'space-evenly'}}><Text style={{fontSize:35,lineHeight:41,color:C.white}}>Connect{'\n'}Your Printer</Text><Text style={{fontSize:14,color:'#B9B9B9',lineHeight:20}}>Enable Bluetooth pairing on the camera, pair it in Android settings, then scan for devices.</Text><Pill onPress={()=>{selectNav('devices');void syncDevices();}} icon="arrow-forward">View Devices</Pill></View>
+      </ScrollView>}
       {screen==='devices'&&<ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <Header title="Bluetooth"/>
         <Text style={styles.pageTitle}>Your{'\n'}Printers</Text>
@@ -479,12 +479,12 @@ function Workspace() {
         <Acknowledgements/>
       </ScrollView>}
       {!railWidth&&screen!=='connect'&&screen!=='editor'&&screen!=='remote'&&Navigation}
-      {Boolean(message)&&<TouchableOpacity onPress={()=>setMessage('')} style={[styles.message,screen==='editor'&&{backgroundColor:'#4B4B4B'},screen==='editor'&&editorLayout.mode!=='stacked'&&{left:editorLayout.tools.x+8,right:mainWidth-editorLayout.tools.x-editorLayout.tools.width+8,bottom:Math.max(8,viewportHeight-editorLayout.tools.y-editorLayout.tools.height+8)}]}><Ionicons name="information-circle-outline" color={C.neon} size={21}/><Text style={{fontSize:12,color:C.white,flex:1}}>{message}</Text><Ionicons name="close" color={C.white} size={16}/></TouchableOpacity>}
+      {Boolean(message)&&<TouchableOpacity onPress={()=>setMessage('')} style={[styles.message,screen==='editor'&&{backgroundColor:'#4B4B4B'},screen==='editor'&&{left:editorLayout.tools.x+8,right:mainWidth-editorLayout.tools.x-editorLayout.tools.width+8,bottom:Math.max(8,viewportHeight-editorLayout.tools.y-editorLayout.tools.height+8)}]}><Ionicons name="information-circle-outline" color={C.neon} size={21}/><Text style={{fontSize:12,color:C.white,flex:1}}>{message}</Text><Ionicons name="close" color={C.white} size={16}/></TouchableOpacity>}
       </View>
       <Onboarding visible={tourVisible} onFinish={finishTour}/>
       <StickerLibrary visible={libraryOpen} ready={libraryReady} library={library} onChange={setLibrary} onClose={()=>setLibraryOpen(false)} onAdd={addLibrarySticker} inUse={stickerInUse} incoming={incomingStickers}/>
     </View>
-  </View>;
+  </View></SafeAreaView>;
 }
 
 const styles=StyleSheet.create({

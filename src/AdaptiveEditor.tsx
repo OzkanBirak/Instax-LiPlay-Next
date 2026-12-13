@@ -5,21 +5,21 @@ import {C} from './theme';
 import {fitPrintPreview,type EditorLayout,type Rect} from './adaptiveLayout';
 const position=(r:Rect)=>({position:'absolute' as const,left:r.x,top:r.y,width:r.width,height:r.height});
 export default function AdaptiveEditor({layout,header,renderPreview,tools,onSwap}:{layout:EditorLayout;header:React.ReactNode;renderPreview:(width:number)=>React.ReactNode;tools:React.ReactNode;onSwap:()=>void}){
-  if(layout.mode==='stacked')return <ScrollView style={[s.surface,position(layout.area)]} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+  if(layout.mode==='stacked')return <ScrollView testID="stacked-editor" style={[s.surface,position(layout.area)]} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
     {header}
-    <View style={s.compactPreview}>{renderPreview(fitPrintPreview(Math.min(layout.area.width-24,420)))}</View>
+    <View testID="print-preview-pane" style={s.compactPreview}>{renderPreview(fitPrintPreview(Math.min(layout.area.width-24,420)))}</View>
     {tools}
   </ScrollView>;
   return <View style={s.surface}>
-    <View key="preview" style={[position(layout.preview),s.preview]} accessibilityLabel="Print preview">
+    <View key="preview" testID="print-preview-pane" style={[position(layout.preview),s.preview]} accessibilityLabel="Print preview">
       {renderPreview(fitPrintPreview(layout.preview.width,layout.preview.height))}
     </View>
-    <ScrollView key="tools" style={[position(layout.tools),s.tools]} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator>
+    <ScrollView key="tools" testID="editing-tools-pane" style={[position(layout.tools),s.tools]} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator>
       {header}
       <Text style={s.kicker}>{layout.mode==='tabletop'?'FLEX MODE · EDITING TOOLS':'PRINT STUDIO · EDITING TOOLS'}</Text>
       {tools}
     </ScrollView>
-    {layout.swap&&<Pressable accessibilityRole="button" accessibilityLabel="Swap preview and editing tools" onPress={onSwap} style={[position(layout.swap),s.swap]}>
+    {layout.swap&&<Pressable testID="swap-panes" accessibilityRole="button" accessibilityLabel="Swap preview and editing tools" onPress={onSwap} style={[position(layout.swap),s.swap]}>
       <Ionicons name="swap-horizontal" size={24} color={C.ink}/>
     </Pressable>}
   </View>;

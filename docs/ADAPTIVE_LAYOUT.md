@@ -10,7 +10,7 @@ Photo, filter, caption, stickers, frame presets and QR state are shared across l
 
 ## Validation
 
-Automated tests cover breakpoints, stale bounds, horizontal and vertical hinge geometry, swap order, preview fit and registration. Android CI compiles the native observer alongside the existing keyboard receiver. Rebuild Android for native posture events. Physical tests remain required: Z Flip7 flat/half-open/rotated; Z Fold7 cover, unfolded and book posture; swap repeatedly with filters and stickers active; rotation and IME changes; tablet portrait/landscape; desktop resizing; accessibility and 600 x 800 PNG/QR output. System pickers and modal dialogs are platform-managed and not yet verified for hinge placement.
+Automated tests cover breakpoints, stale bounds, horizontal and vertical hinge geometry, swap order, preview fit and registration. Android CI compiles the native observer alongside the existing keyboard receiver. The Responsive Web Smoke Test exports the production web bundle and uses Chromium to check desktop/tablet pane positions, swapping, 390/320-wide compact layouts, retained caption and 600 x 800 download dimensions. This does not emulate a physical fold or validate native drawing. Rebuild Android for native posture events. Physical tests remain required: Z Flip7 flat/half-open/rotated; Z Fold7 cover, unfolded and book posture; swap repeatedly with filters and stickers active; rotation and IME changes; tablet portrait/landscape; desktop resizing; accessibility and 600 x 800 PNG/QR output. System pickers and modal dialogs are platform-managed and not yet verified for hinge placement.
 
 ## Sources
 

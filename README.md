@@ -31,7 +31,7 @@ The desktop command starts the Expo web server and opens an Electron window. A n
 
 ## Adaptive workspace
 
-The app uses available window dimensions instead of a simulated 420-pixel phone frame. Compact windows show a scrolling editor; windows at least 600 logical units wide show independently scrolling tools beside a persistent preview. Larger desktop and tablet windows provide a navigation rail where space permits. Android orientation is unlocked and system safe areas are respected. Native Android builds use AndroidX WindowManager: horizontal half-open (tabletop/Flex mode) puts the preview above the hinge and all editor controls below; vertical folding features use two panes with a swap button adjacent to the center. The unfolded inner display also uses a width-based side-by-side layout when no folding feature is reported. Editor state is shared while resizing or swapping. Unsupported devices fall back to window-size adaptation. See [adaptive layout implementation and test matrix](docs/ADAPTIVE_LAYOUT.md).
+The app uses available window dimensions instead of a simulated 420-pixel phone frame. Compact windows show a scrolling editor; windows at least 600 logical units wide show independently scrolling tools beside a persistent preview. Larger desktop and tablet windows provide a navigation rail where space permits. Android orientation is unlocked and system safe areas are respected. Native Android builds use AndroidX WindowManager: horizontal half-open (tabletop/Flex mode) puts the preview above the hinge and all editor controls below; vertical folding features use two panes with a swap button adjacent to the center. The unfolded inner display also uses a width-based side-by-side layout when no folding feature is reported. Editor state is shared while resizing or swapping. Unsupported devices fall back to window-size adaptation. A Chromium CI smoke test checks rendered desktop, tablet and compact layouts, swapping, caption retention and PNG dimensions. See [adaptive layout implementation and test matrix](docs/ADAPTIVE_LAYOUT.md).
 
 ## Photography Tips
 
@@ -178,6 +178,7 @@ Thank you to the open-source maintainers, researchers and authors listed below. 
 
 ### Runtime dependencies
 
+- [@expo/metro-runtime](https://www.npmjs.com/package/@expo/metro-runtime) - ~6.1.2 - SDK 54 web bundler runtime.
 - [react-native-safe-area-context](https://www.npmjs.com/package/react-native-safe-area-context) - ~5.6.0 - SDK 54 safe-area layout and system inset handling.
 - [expo-asset](https://www.npmjs.com/package/expo-asset) - ~12.0.14 - SDK 54-compatible Expo native dependency.
 - [expo-font](https://www.npmjs.com/package/expo-font) - ~14.0.12 - SDK 54-compatible Expo native dependency.
@@ -208,6 +209,7 @@ Thank you to the open-source maintainers, researchers and authors listed below. 
 
 ### Development and testing dependencies
 
+- [playwright](https://playwright.dev/) - 1.56.1 - browser-based responsive layout and PNG export smoke tests.
 - [@types/qrcode](https://www.npmjs.com/package/@types/qrcode) - ^1.5.5 - npm type declarations.
 - [@types/react](https://www.npmjs.com/package/@types/react) - ~19.1.10 - npm package; see upstream package metadata and license.
 - [concurrently](https://www.npmjs.com/package/concurrently) - ^9.0.0 - npm package; see upstream package metadata and license.

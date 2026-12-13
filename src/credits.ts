@@ -251,6 +251,11 @@ export const CREDIT_GROUPS: CreditGroup[] = [
     "title": "Runtime dependencies",
     "entries": [
       {
+        "name": "@expo/metro-runtime",
+        "url": "https://www.npmjs.com/package/@expo/metro-runtime",
+        "detail": "~6.1.2 - SDK 54 web bundler runtime."
+      },
+      {
         "name": "react-native-safe-area-context",
         "url": "https://www.npmjs.com/package/react-native-safe-area-context",
         "detail": "~5.6.0 - SDK 54 safe-area layout and system inset handling."
@@ -390,6 +395,11 @@ export const CREDIT_GROUPS: CreditGroup[] = [
   {
     "title": "Development and testing dependencies",
     "entries": [
+      {
+        "name": "playwright",
+        "url": "https://playwright.dev/",
+        "detail": "1.56.1 - browser-based responsive layout and PNG export smoke tests."
+      },
       {
         "name": "@types/qrcode",
         "detail": "^1.5.5 - npm type declarations.",
