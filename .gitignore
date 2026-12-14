@@ -427,3 +427,6 @@ FodyWeavers.xsd
 
 # User-installed Fujifilm artwork (manufacturer copyright)
 /assets/mini-films/
+
+# Gradle local caches (including nested Android modules)
+.gradle/
