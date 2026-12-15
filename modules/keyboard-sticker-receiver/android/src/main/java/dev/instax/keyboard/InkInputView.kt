@@ -11,19 +11,21 @@ class InkInputView(context: Context, appContext: AppContext) : ExpoView(context,
   private val onInkEvent by EventDispatcher()
   var penOnly = false
   private var pointer = -1
+  private var eraser = false
 
   private fun isPen(event: MotionEvent, index: Int): Boolean =
     event.getToolType(index) == MotionEvent.TOOL_TYPE_STYLUS ||
       event.getToolType(index) == MotionEvent.TOOL_TYPE_ERASER
 
-  private fun sample(x: Float, y: Float, pressure: Float): Map<String, Any> = mapOf(
+  private fun sample(x: Float, y: Float, pressure: Float, tilt: Float): Map<String, Any> = mapOf(
     "x" to (x * 600.0 / width.coerceAtLeast(1)).coerceIn(0.0, 600.0),
     "y" to (y * 800.0 / height.coerceAtLeast(1)).coerceIn(0.0, 800.0),
-    "pressure" to pressure.toDouble().coerceIn(0.05, 1.0)
+    "pressure" to pressure.toDouble().coerceIn(0.05, 1.0),
+    "tilt" to (tilt / (Math.PI / 2)).coerceIn(0.0, 1.0)
   )
 
   private fun emit(phase: String, points: List<Map<String, Any>> = emptyList()) {
-    onInkEvent(mapOf("phase" to phase, "points" to points))
+    onInkEvent(mapOf("phase" to phase, "points" to points, "eraser" to eraser))
   }
 
   override fun onTouchEvent(event: MotionEvent): Boolean {
@@ -32,8 +34,9 @@ class InkInputView(context: Context, appContext: AppContext) : ExpoView(context,
       val i = event.actionIndex
       if (penOnly && !isPen(event, i)) return false
       pointer = event.getPointerId(i)
+      eraser = event.getToolType(i) == MotionEvent.TOOL_TYPE_ERASER
       parent?.requestDisallowInterceptTouchEvent(true)
-      emit("start", listOf(sample(event.getX(i), event.getY(i), if (isPen(event,i)) event.getPressure(i) else 0.5f)))
+      emit("start", listOf(sample(event.getX(i), event.getY(i), if (isPen(event,i)) event.getPressure(i) else 0.5f, if (isPen(event,i)) event.getAxisValue(MotionEvent.AXIS_TILT,i) else 0f)))
       return true
     }
     if (pointer < 0) return false
@@ -49,9 +52,9 @@ class InkInputView(context: Context, appContext: AppContext) : ExpoView(context,
     if (action == MotionEvent.ACTION_MOVE) {
       val points = mutableListOf<Map<String, Any>>()
       for (h in 0 until event.historySize) {
-        points.add(sample(event.getHistoricalX(i,h), event.getHistoricalY(i,h), if (isPen(event,i)) event.getHistoricalPressure(i,h) else 0.5f))
+        points.add(sample(event.getHistoricalX(i,h), event.getHistoricalY(i,h), if (isPen(event,i)) event.getHistoricalPressure(i,h) else 0.5f, if (isPen(event,i)) event.getHistoricalAxisValue(MotionEvent.AXIS_TILT,i,h) else 0f))
       }
-      points.add(sample(event.getX(i), event.getY(i), if (isPen(event,i)) event.getPressure(i) else 0.5f))
+      points.add(sample(event.getX(i), event.getY(i), if (isPen(event,i)) event.getPressure(i) else 0.5f, if (isPen(event,i)) event.getAxisValue(MotionEvent.AXIS_TILT,i) else 0f))
       emit("move", points)
     } else if (action == MotionEvent.ACTION_UP || (action == MotionEvent.ACTION_POINTER_UP && event.actionIndex == i)) {
       emit("end"); pointer = -1; parent?.requestDisallowInterceptTouchEvent(false)

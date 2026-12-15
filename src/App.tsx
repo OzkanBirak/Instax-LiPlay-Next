@@ -107,6 +107,7 @@ function Workspace() {
   const draftRef=useRef<InkStroke|null>(null);
   const [drawing,setDrawing]=useState(false),[penOnly,setPenOnly]=useState(false),[inkColor,setInkColor]=useState('#171717'),[inkWidth,setInkWidth]=useState(6);
   const [erasing,setErasing]=useState(false);
+  const hardwareEraser=useRef(false);
   const [stampOptions,setStampOptions]=useState<StampOptions>(DEFAULT_STAMP);
   const [stampTime,setStampTime]=useState(''),[stampSource,setStampSource]=useState<StampSource>('auto');
   const [photoTiming,setPhotoTiming]=useState<PhotoTiming|null>(null);
@@ -147,14 +148,15 @@ function Workspace() {
     if(source==='auto')setStampTime(automatic.value);else if(source==='now')setStampTime(localStampNow());
   };
   const handleInk=(event:InkEvent)=>{
-    if(erasing){if(event.phase==='start'||event.phase==='move')setInk(old=>event.points.reduce((strokes,p)=>eraseInkAt(strokes,p),old));return;}
+    if(event.phase==='start')hardwareEraser.current=!!event.eraser;
+    if(erasing||hardwareEraser.current){if(event.phase==='start'||event.phase==='move')setInk(old=>event.points.reduce((strokes,p)=>eraseInkAt(strokes,p),old));else hardwareEraser.current=false;return;}
     if(event.phase==='cancel'){draftRef.current=null;setDraft(null);return;}
     if(event.phase==='start'){const remaining=MAX_TOTAL_POINTS-ink.reduce((n,s)=>n+s.points.length,0);if(ink.length>=MAX_STROKES||remaining<=0){setMessage('Handwriting limit reached. Undo or clear strokes.');return;}draftRef.current=appendPoints({color:inkColor,width:inkWidth,points:[]},event.points,remaining);setDraft(draftRef.current);return;}
     if(!draftRef.current)return;
     if(event.phase==='move'){draftRef.current=appendPoints(draftRef.current,event.points,MAX_TOTAL_POINTS-ink.reduce((n,s)=>n+s.points.length,0));setDraft(draftRef.current);}
     else if(event.phase==='end'){const finished=draftRef.current;draftRef.current=null;setDraft(null);if(finished.points.length)setInk(old=>[...old,finished]);}
   };
-  const toggleDrawing=(value:boolean)=>{draftRef.current=null;setDraft(null);setDrawing(value);};
+  const toggleDrawing=(value:boolean)=>{hardwareEraser.current=false;draftRef.current=null;setDraft(null);setDrawing(value);};
   const [metrics,setMetrics]=useState<Analysis|null>(null);
   const [lookStack,setLookStack]=useState<LookApplication[]>([]);
   const [lookHistory,setLookHistory]=useState<LookApplication[][]>([]);
@@ -398,6 +400,13 @@ function Workspace() {
     };
     window.addEventListener('keydown',onKey);return()=>window.removeEventListener('keydown',onKey);
   });
+  useEffect(()=>{
+    if(Platform.OS!=='web'||screen!=='editor'||tourVisible||libraryOpen)return;
+    const accepts=(e:DragEvent)=>Array.from(e.dataTransfer?.types||[]).includes('Files')&&!document.querySelector('[aria-modal="true"]');
+    const drag=(e:DragEvent)=>{if(accepts(e)){e.preventDefault();if(e.dataTransfer)e.dataTransfer.dropEffect='copy';}};
+    const drop=(e:DragEvent)=>{if(!accepts(e))return;e.preventDefault();const files=Array.from(e.dataTransfer?.files||[]);if(files.length!==1||!/^image\//.test(files[0].type)||files[0].size>32*1024*1024){show('Drop one local image under 32 MB.');return;}const file=files[0],reader=new FileReader();reader.onload=()=>{if(typeof reader.result==='string'){setArchiveQr(null);loadPhoto(reader.result,{origin:'file',eventTime:localStampNow(),fileModified:file.lastModified});show('Dropped photo loaded.');}};reader.onerror=()=>show('Could not read dropped photo.');reader.readAsDataURL(file);};
+    window.addEventListener('dragover',drag);window.addEventListener('drop',drop);return()=>{window.removeEventListener('dragover',drag);window.removeEventListener('drop',drop);};
+  },[screen,tourVisible,libraryOpen,loadPhoto]);
   const Header=({title,dark=false}:{title:string;dark?:boolean})=><View style={styles.header}>
     <Round name="chevron-back-outline" onPress={()=>selectNav('home')} inverted={dark} size={48}/>
     <Text style={[styles.headerTitle,dark&&{color:C.white}]}>{title}</Text>
@@ -488,6 +497,7 @@ function Workspace() {
         <TouchableOpacity accessibilityRole="button" accessibilityState={{expanded:frameToolsOpen}} onPress={()=>setFrameToolsOpen(v=>!v)} style={{backgroundColor:C.neon,padding:14,borderRadius:20,flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:6}}><Text style={{fontWeight:'700',color:C.ink,flex:1}}>Frames & Sticker Layers</Text><Ionicons name={frameToolsOpen?'chevron-up':'chevron-down'} size={20} color={C.ink}/></TouchableOpacity>
         {frameToolsOpen&&<View style={{backgroundColor:C.canvas,borderRadius:20,padding:12}}>{FrameTools}</View>}
         <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}><Pill dark outline onPress={()=>void openFile('instax')} icon="camera-outline">Import original LiPlay photo</Pill>{Platform.OS!=='web'&&<Pill dark outline onPress={()=>void openDeviceCamera()} icon="camera-outline">Take device photo</Pill>}</View>
+        {Platform.OS==='web'&&<Text style={{color:'#D0D0D0',fontSize:12}}>Drop a photo here. Ctrl/Cmd+S saves; Ctrl/Cmd+Z undoes the current tool.</Text>}
         <AnnotationControls erasing={erasing} setErasing={v=>{setErasing(v);toggleDrawing(true);}} drawing={drawing} setDrawing={toggleDrawing} penOnly={penOnly} setPenOnly={setPenOnly} color={inkColor} setColor={setInkColor} width={inkWidth} setWidth={setInkWidth} undo={()=>setInk(old=>old.slice(0,-1))} clear={()=>{setInk([]);draftRef.current=null;setDraft(null);}} count={ink.length} stamp={stampOptions} setStamp={setStampOptions} time={stampTime} setTime={value=>{stampTouched.current=true;setStampSource('manual');setStampTime(value);}} automatic={automatic} metadataPending={metadataPending} source={stampSource} chooseSource={chooseStampSource} layout={stampLayout}/>
         <Text style={styles.editorLabel}>SMART PRINT ENGINE · EXPERIMENTAL</Text>
         <View style={{backgroundColor:'#343636',borderRadius:20,padding:15,gap:11}}>

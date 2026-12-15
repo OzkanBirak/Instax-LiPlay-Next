@@ -1,33 +1,35 @@
 // All geometry lives in the actual 600 x 800 composition, not the screen or source JPEG.
 export const PRINT_W=600,PRINT_H=800;
-export type InkPoint={x:number;y:number;pressure:number};
+export type InkPoint={x:number;y:number;pressure:number;tilt?:number};
 export type InkStroke={color:string;width:number;points:InkPoint[]};
-export type InkEvent={phase:'start'|'move'|'end'|'cancel';points:InkPoint[]};
+export type InkEvent={phase:'start'|'move'|'end'|'cancel';points:InkPoint[];eraser?:boolean};
 export const MAX_STROKES=120,MAX_POINTS=1200,MAX_TOTAL_POINTS=12000;
 export const INK_COLORS=['#171717','#FFFFFF','#FFFF1E','#FF709A','#83D8D0','#9F8DF3'] as const;
 const clamp=(n:number,min:number,max:number)=>Math.min(max,Math.max(min,n));
-export function inkPoint(x:number,y:number,pressure:number=0.5):InkPoint{
-  return {x:clamp(Number.isFinite(x)?x:0,0,PRINT_W),y:clamp(Number.isFinite(y)?y:0,0,PRINT_H),pressure:clamp(Number.isFinite(pressure)?pressure:0.5,0.05,1)};
+export function inkPoint(x:number,y:number,pressure:number=0.5,tilt?:number):InkPoint{
+  return {x:clamp(Number.isFinite(x)?x:0,0,PRINT_W),y:clamp(Number.isFinite(y)?y:0,0,PRINT_H),pressure:clamp(Number.isFinite(pressure)?pressure:0.5,0.05,1),...(typeof tilt==='number'&&Number.isFinite(tilt)?{tilt:clamp(tilt,0,1)}:{})};
 }
-export function pointFromSurface(x:number,y:number,w:number,h:number,pressure=0.5){
-  return inkPoint(x*PRINT_W/Math.max(1,w),y*PRINT_H/Math.max(1,h),pressure);
+export function pointFromSurface(x:number,y:number,w:number,h:number,pressure=0.5,tilt?:number){
+  return inkPoint(x*PRINT_W/Math.max(1,w),y*PRINT_H/Math.max(1,h),pressure,tilt);
 }
 export function appendPoints(stroke:InkStroke,points:InkPoint[],limit=MAX_POINTS):InkStroke{
   const result=stroke.points.slice();
   for(const p of points){
     if(result.length>=Math.min(MAX_POINTS,limit))break;
-    const next=inkPoint(p.x,p.y,p.pressure),last=result[result.length-1];
-    if(!last||Math.hypot(next.x-last.x,next.y-last.y)>=0.6||Math.abs(next.pressure-last.pressure)>0.12)result.push(next);
+    const next=inkPoint(p.x,p.y,p.pressure,p.tilt),last=result[result.length-1];
+    if(!last||Math.hypot(next.x-last.x,next.y-last.y)>=0.6||Math.abs(next.pressure-last.pressure)>0.12||Math.abs((next.tilt||0)-(last.tilt||0))>0.1)result.push(next);
   }
   return {...stroke,points:result};
 }
-export type InkSegment={x1:number;y1:number;x2:number;y2:number;width:number;color:string};
+export type InkSegment={x1:number;y1:number;x2:number;y2:number;width:number;color:string;opacity:number};
 export function inkSegments(stroke:InkStroke):InkSegment[]{
   const pts=stroke.points;
   if(!pts.length)return [];
-  const width=(a:InkPoint,b:InkPoint)=>Math.round(clamp(stroke.width*(0.35+0.65*(a.pressure+b.pressure)),1,24));
-  if(pts.length===1){const p=pts[0];return [{x1:p.x,y1:p.y,x2:p.x,y2:p.y,width:width(p,p),color:stroke.color}];}
-  return pts.slice(1).map((p,i)=>({x1:pts[i].x,y1:pts[i].y,x2:p.x,y2:p.y,width:width(pts[i],p),color:stroke.color}));
+  const lean=(a:InkPoint,b:InkPoint)=>((a.tilt||0)+(b.tilt||0))/2;
+  const width=(a:InkPoint,b:InkPoint)=>Math.round(clamp(stroke.width*(0.35+0.65*(a.pressure+b.pressure))*(1+lean(a,b)),1,48));
+  const opacity=(a:InkPoint,b:InkPoint)=>Math.round((1-lean(a,b)*0.6)*20)/20;
+  if(pts.length===1){const p=pts[0];return [{x1:p.x,y1:p.y,x2:p.x,y2:p.y,width:width(p,p),color:stroke.color,opacity:opacity(p,p)}];}
+  return pts.slice(1).map((p,i)=>({x1:pts[i].x,y1:pts[i].y,x2:p.x,y2:p.y,width:width(pts[i],p),color:stroke.color,opacity:opacity(pts[i],p)}));
 }
 export type StampStyle='retro'|'white'|'dark'|'transparent';
 export type StampCorner='top-left'|'top-right'|'bottom-left'|'bottom-right';
@@ -119,7 +121,7 @@ export function paintAnnotations(pixels:Uint8Array|Uint8ClampedArray,strokes:Ink
       for(let x=Math.max(0,Math.floor(Math.min(xa,xb)-r-1));x<Math.min(PRINT_W,Math.ceil(Math.max(xa,xb)+r+1));x++){
         const t=len?clamp(((x+0.5-line.x1)*dx+(y+0.5-line.y1)*dy)/len,0,1):0;
         const a=clamp(r+0.5-Math.hypot(x+0.5-line.x1-t*dx,y+0.5-line.y1-t*dy),0,1);
-        if(a)blend(x,y,c,a);
+        if(a)blend(x,y,c,a*line.opacity);
       }
     }
   }

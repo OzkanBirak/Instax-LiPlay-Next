@@ -39,7 +39,7 @@ Automatic date stamps use original EXIF DateTimeOriginal for imported LiPlay and
 
 ## Android adaptive quality target
 
-Tier 1 is the target, not a certification. The audit adds medium-window navigation, 48-unit core controls, adaptive film grids, remote preview and control separation, in-session scroll restoration, browser keyboard shortcuts and a stroke eraser. See [Android adaptive quality audit and device acceptance matrix](docs/ANDROID_ADAPTIVE_QUALITY.md). Native recreation, external input, camera/audio continuity, multi-instance and Play listing evidence remain release gates.
+Tier 1 is the target, not a certification. The audit adds medium-window navigation, 48-unit core controls, adaptive film grids, remote preview and control separation, in-session scroll restoration, browser keyboard shortcuts and single-image drop import, a stroke eraser and tilt-based shading. See [Android adaptive quality audit and device acceptance matrix](docs/ANDROID_ADAPTIVE_QUALITY.md). Native recreation, external input, camera/audio continuity, multi-instance and Play listing evidence remain release gates.
 
 ## Adaptive workspace
 

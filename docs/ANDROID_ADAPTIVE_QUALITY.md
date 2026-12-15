@@ -19,9 +19,9 @@ Audited 2026-12-15. Google Play's November 18 announcement sets April 2027 for m
 | Foldables_Camera | Front/back outer display preview and real remote shooting not implemented. |
 | Foldables_Multi-Instance, Multi-Instance | Independent draft/session isolation and concurrent windows not implemented. |
 | Foldables_PiP, Multitasking_PiP, Foldables_Multitasking_Scenarios | No built-in media player or live hardware video yet. Interactive PiP/adjacent windows not implemented; revisit for live view and audio playback. Messaging attachments and send shortcuts not applicable. |
-| Stylus_Draw_Write | Pressure-sensitive ink and selectable whole-stroke eraser. Native eraser hardware button and actual S Pen behavior not verified. |
-| Stylus_Enhanced | Pressure samples and pen-only mode; motion prediction, low-latency rendering, tilt shading and full palm rejection not implemented. |
-| Stylus_Drag_Drop, Drag_Drop_Support | System pickers and share import exist; native cross-window and batch drag/drop outstanding. |
+| Stylus_Draw_Write | Pressure-sensitive ink and selectable whole-stroke eraser. Hardware eraser events are interpreted on Android and web when exposed; actual S Pen behavior not verified. |
+| Stylus_Enhanced | Pressure samples and pen-only mode; tilt shading uses reported tilt to increase width and lower opacity. Motion prediction, measured low-latency rendering and full palm rejection remain outstanding. |
+| Stylus_Drag_Drop, Drag_Drop_Support | System pickers and share import exist; browser accepts a single dropped image. Native cross-window and batch drag/drop outstanding. |
 | Camera_Switcher, Audio_Switcher, Audio_Background_Playback | Built-in device camera picker, external LiPlay demo and archive import. Real camera selection, audio routing and foreground media service not implemented. |
 | Printing_Support, File_Management_Basics, File_Picker, File_Handlers | PNG/JPEG export, system file picker and Android share import; hardware printing disabled, native Save As and file-handler verification pending. |
 | Desktop keyboard parity, cursors, fullscreen and multi-window | Browser drawing crosshair, shared responsive editor. Android desktop windowing and full native desktop experience not verified. |

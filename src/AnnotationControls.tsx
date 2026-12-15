@@ -12,7 +12,7 @@ export default function AnnotationControls(p:Props){
  return <View style={s.panel}>
   <Text style={s.title}>Handwriting & Date Stamp</Text>
   <View style={s.row}><Text style={s.heading}>Draw directly on the print</Text><Switch accessibilityLabel="Handwriting mode" value={p.drawing} onValueChange={p.setDrawing} trackColor={{true:C.neon,false:'#606060'}} thumbColor={C.white}/></View>
-  <Text style={s.note}>{p.drawing?'Draw on the preview with a pen, mouse or touch. Turn handwriting off to navigate normally.':'Enable handwriting, then draw on the print preview. Ink is part of the exported print.'}</Text>
+  <Text style={s.note}>{p.drawing?'Draw on the preview with a pen, mouse or touch. Supported pens vary stroke width with pressure and tilt. Turn handwriting off to navigate normally.':'Enable handwriting, then draw on the print preview. Ink is part of the exported print.'}</Text>
   {INK_PEN_ONLY_SUPPORTED&&<View style={s.row}><Text style={s.label}>Pen only (ignore finger input)</Text><Switch accessibilityLabel="Pen only" value={p.penOnly} onValueChange={p.setPenOnly} trackColor={{true:C.neon,false:'#606060'}} thumbColor={C.white}/></View>}
   <View style={s.wrap}><Choice label="Pen" active={!p.erasing} onPress={()=>p.setErasing(false)}/><Choice label="Stroke eraser" active={p.erasing} onPress={()=>p.setErasing(true)}/></View>
   <View style={s.wrap}>{INK_COLORS.map(color=><Pressable key={color} accessibilityRole="button" accessibilityLabel={'Ink '+color} accessibilityState={{selected:color===p.color}} onPress={()=>p.setColor(color)} style={{width:48,height:48,borderRadius:24,backgroundColor:color,borderWidth:color===p.color?3:1,borderColor:color===p.color?C.neon:'#999'}}/>)}</View>
