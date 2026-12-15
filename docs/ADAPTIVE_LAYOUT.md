@@ -17,3 +17,5 @@ Automated tests cover breakpoints, stale bounds, horizontal and vertical hinge g
 - [Android adaptive window size classes](https://developer.android.com/develop/adaptive-apps/guides/use-window-size-classes)
 - [Android fold-aware layouts](https://developer.android.com/develop/adaptive-apps/guides/foldables/make-your-app-fold-aware)
 - [AndroidX WindowManager](https://developer.android.com/jetpack/androidx/releases/window)
+
+The Tier 1 audit extends medium navigation and remote demo posture behavior, adds scroll restoration per destination/pane within the mounted workspace, and increases core touch targets. See ANDROID_ADAPTIVE_QUALITY.md for remaining device gates; no claim of full compliance is made.

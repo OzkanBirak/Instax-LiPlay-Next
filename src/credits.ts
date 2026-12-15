@@ -761,5 +761,85 @@ export const CREDIT_GROUPS: CreditGroup[] = [
         "detail": "Picker-supplied file modification timestamps, not guaranteed capture timestamps."
       }
     ]
+  },
+  {
+    "title": "Adaptive quality and Android design standards",
+    "entries": [
+      {
+        "name": "Google Play adaptive quality standards",
+        "url": "https://developer.android.com/blog/posts/google-play-adaptive-quality-standards",
+        "detail": "November 2026 policy milestones and foldable screenshots."
+      },
+      {
+        "name": "Android Device Streaming",
+        "url": "https://developer.android.com/studio/run/android-device-streaming",
+        "detail": "Remote physical Android testing; not executed in this audit."
+      },
+      {
+        "name": "Google Android adaptive skill",
+        "url": "https://github.com/android/skills/blob/main/jetpack-compose/adaptive/SKILL.md",
+        "detail": "Compose and Navigation 3 workflow consulted for equivalent React Native design outcomes; no Compose migration."
+      },
+      {
+        "name": "Android adaptive quality guidelines",
+        "url": "https://developer.android.com/develop/adaptive-apps/quality-guidelines/adaptive-app-quality",
+        "detail": "Tier framework and acceptance criteria."
+      },
+      {
+        "name": "Android adaptive design overview",
+        "url": "https://developer.android.com/develop/adaptive-apps#get-started-with-android-adaptive-design",
+        "detail": "Canonical adaptive design reference."
+      },
+      {
+        "name": "Android Tier 1 adaptive differentiated",
+        "url": "https://developer.android.com/develop/adaptive-apps/quality-guidelines/adaptive-app-quality/tier-1",
+        "detail": "Relevant experience categories and validation gates."
+      },
+      {
+        "name": "Android foldables quality",
+        "url": "https://developer.android.com/develop/adaptive-apps/quality-guidelines/adaptive-app-quality/experiences/foldables",
+        "detail": "Posture, camera continuity and multitasking requirements."
+      },
+      {
+        "name": "Android UI Kit (Figma)",
+        "url": "https://www.figma.com/community/file/1478523627015571873/android-ui-kit",
+        "detail": "User-supplied reference; file contents inaccessible during audit, no assets copied."
+      },
+      {
+        "name": "Android postures and orientation",
+        "url": "https://developer.android.com/design/ui/mobile/guides/layout-and-content/postures-and-orientation",
+        "detail": "Posture-aware panes and rotation."
+      },
+      {
+        "name": "Android adapt layouts",
+        "url": "https://developer.android.com/design/ui/mobile/guides/layout-and-content/adapt-layout",
+        "detail": "Reflow, reveal, window classes and constrained content."
+      },
+      {
+        "name": "Android Tier 3 adaptive ready",
+        "url": "https://developer.android.com/develop/adaptive-apps/quality-guidelines/adaptive-app-quality/tier-3",
+        "detail": "Baseline continuity and input compatibility."
+      },
+      {
+        "name": "Android Tier 2 adaptive optimized",
+        "url": "https://developer.android.com/develop/adaptive-apps/quality-guidelines/adaptive-app-quality/tier-2",
+        "detail": "Responsive navigation, targets and external input."
+      },
+      {
+        "name": "Android desktop quality",
+        "url": "https://developer.android.com/develop/adaptive-apps/quality-guidelines/adaptive-app-quality/experiences/desktop",
+        "detail": "Keyboard, drag/drop, multi-instance and file workflows."
+      },
+      {
+        "name": "Android camera and audio quality",
+        "url": "https://developer.android.com/develop/adaptive-apps/quality-guidelines/adaptive-app-quality/experiences/camera-audio",
+        "detail": "Camera and audio route selection and background playback."
+      },
+      {
+        "name": "Android stylus quality",
+        "url": "https://developer.android.com/develop/adaptive-apps/quality-guidelines/adaptive-app-quality/experiences/stylus",
+        "detail": "Drawing, erasing, drag/drop, tilt, pressure and latency."
+      }
+    ]
   }
 ];

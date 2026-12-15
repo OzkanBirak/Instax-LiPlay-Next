@@ -27,6 +27,7 @@ async function main(){
       await noOverflow();
     }
     await sideBySide(false);
+    await page.screenshot({path:'adaptive-desktop.png'});
     await page.getByLabel('Handwriting mode',{exact:true}).click();
     const surface=page.getByTestId('ink-surface');await surface.waitFor({state:'visible'});
     const box=await surface.boundingBox();await page.mouse.move(box.x+box.width*0.2,box.y+box.height*0.2);await page.mouse.down();await page.mouse.move(box.x+box.width*0.7,box.y+box.height*0.25,{steps:12});await page.mouse.up();
@@ -40,9 +41,11 @@ async function main(){
     await swap.click();await sideBySide(true);
     assert.equal(await caption.inputValue(),'Responsive print test');
     await page.setViewportSize({width:800,height:1000});await sideBySide(true);
+    await page.screenshot({path:'adaptive-tablet.png'});
     assert.equal(await caption.inputValue(),'Responsive print test');
     await page.setViewportSize({width:390,height:820});
     await page.getByTestId('stacked-editor').waitFor({state:'visible'});
+    await page.screenshot({path:'adaptive-phone.png'});
     assert.equal(await swap.count(),0);
     assert.equal(await caption.inputValue(),'Responsive print test');
     await noOverflow();

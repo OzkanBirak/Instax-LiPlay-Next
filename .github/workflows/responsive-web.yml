@@ -31,3 +31,11 @@ jobs:
             sleep 1
           done
           npm run test:browser
+
+      - name: Upload adaptive browser screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: adaptive-browser-screenshots
+          path: adaptive-*.png
+          if-no-files-found: warn

@@ -37,6 +37,10 @@ Print Studio includes an opt-in drawing surface for pen, touch and mouse input. 
 
 Automatic date stamps use original EXIF DateTimeOriginal for imported LiPlay and device photos, the confirmed Sound Archive capture time, or the device clock recorded at the remote demo shutter. The date stamp is enabled automatically for remote demo compositions. Files without capture metadata use an available device photo library date (only with existing permission), a labeled picker modification date or device import time; explicit LiPlay imports with no original capture timestamp require user input. Device camera capture uses EXIF or the device clock at capture return. Current time and manual override are available. Save Photo exports the fully edited 600 x 800 PNG to browser downloads or the native photo library; Share PNG is a separate native action. Original files are never overwritten. Remote hardware capture remains disabled.
 
+## Android adaptive quality target
+
+Tier 1 is the target, not a certification. The audit adds medium-window navigation, 48-unit core controls, adaptive film grids, remote preview and control separation, in-session scroll restoration, browser keyboard shortcuts and a stroke eraser. See [Android adaptive quality audit and device acceptance matrix](docs/ANDROID_ADAPTIVE_QUALITY.md). Native recreation, external input, camera/audio continuity, multi-instance and Play listing evidence remain release gates.
+
 ## Adaptive workspace
 
 The app uses available window dimensions instead of a simulated 420-pixel phone frame. Compact windows show a scrolling editor; windows at least 600 logical units wide show independently scrolling tools beside a persistent preview. Larger desktop and tablet windows provide a navigation rail where space permits. Android orientation is unlocked and system safe areas are respected. Native Android builds use AndroidX WindowManager: horizontal half-open (tabletop/Flex mode) puts the preview above the hinge and all editor controls below; vertical folding features use two panes with a swap button adjacent to the center. The unfolded inner display also uses a width-based side-by-side layout when no folding feature is reported. Editor state is shared while resizing or swapping. Unsupported devices fall back to window-size adaptation. A Chromium CI smoke test checks rendered desktop, tablet and compact layouts, swapping, caption retention and PNG dimensions. See [adaptive layout implementation and test matrix](docs/ADAPTIVE_LAYOUT.md).
@@ -308,3 +312,21 @@ Thank you to the open-source maintainers, researchers and authors listed below. 
 - [Expo SDK 54 MediaLibrary](https://docs.expo.dev/versions/v54.0.0/sdk/media-library/) - Save finished images to the device photo library.
 - [Expo SDK 54 ImagePicker](https://docs.expo.dev/versions/v54.0.0/sdk/imagepicker/) - Original EXIF tags and device camera capture.
 - [Expo SDK 54 DocumentPicker](https://docs.expo.dev/versions/v54.0.0/sdk/document-picker/) - Picker-supplied file modification timestamps, not guaranteed capture timestamps.
+
+### Adaptive quality and Android design standards
+
+- [Google Play adaptive quality standards](https://developer.android.com/blog/posts/google-play-adaptive-quality-standards) - November 2026 policy milestones and foldable screenshots.
+- [Android Device Streaming](https://developer.android.com/studio/run/android-device-streaming) - Remote physical Android testing; not executed in this audit.
+- [Google Android adaptive skill](https://github.com/android/skills/blob/main/jetpack-compose/adaptive/SKILL.md) - Compose and Navigation 3 workflow consulted for equivalent React Native design outcomes; no Compose migration.
+- [Android adaptive quality guidelines](https://developer.android.com/develop/adaptive-apps/quality-guidelines/adaptive-app-quality) - Tier framework and acceptance criteria.
+- [Android adaptive design overview](https://developer.android.com/develop/adaptive-apps#get-started-with-android-adaptive-design) - Canonical adaptive design reference.
+- [Android Tier 1 adaptive differentiated](https://developer.android.com/develop/adaptive-apps/quality-guidelines/adaptive-app-quality/tier-1) - Relevant experience categories and validation gates.
+- [Android foldables quality](https://developer.android.com/develop/adaptive-apps/quality-guidelines/adaptive-app-quality/experiences/foldables) - Posture, camera continuity and multitasking requirements.
+- [Android UI Kit (Figma)](https://www.figma.com/community/file/1478523627015571873/android-ui-kit) - User-supplied reference; file contents inaccessible during audit, no assets copied.
+- [Android postures and orientation](https://developer.android.com/design/ui/mobile/guides/layout-and-content/postures-and-orientation) - Posture-aware panes and rotation.
+- [Android adapt layouts](https://developer.android.com/design/ui/mobile/guides/layout-and-content/adapt-layout) - Reflow, reveal, window classes and constrained content.
+- [Android Tier 3 adaptive ready](https://developer.android.com/develop/adaptive-apps/quality-guidelines/adaptive-app-quality/tier-3) - Baseline continuity and input compatibility.
+- [Android Tier 2 adaptive optimized](https://developer.android.com/develop/adaptive-apps/quality-guidelines/adaptive-app-quality/tier-2) - Responsive navigation, targets and external input.
+- [Android desktop quality](https://developer.android.com/develop/adaptive-apps/quality-guidelines/adaptive-app-quality/experiences/desktop) - Keyboard, drag/drop, multi-instance and file workflows.
+- [Android camera and audio quality](https://developer.android.com/develop/adaptive-apps/quality-guidelines/adaptive-app-quality/experiences/camera-audio) - Camera and audio route selection and background playback.
+- [Android stylus quality](https://developer.android.com/develop/adaptive-apps/quality-guidelines/adaptive-app-quality/experiences/stylus) - Drawing, erasing, drag/drop, tilt, pressure and latency.
