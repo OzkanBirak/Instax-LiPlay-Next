@@ -141,3 +141,19 @@ test('BLE research probe requests only known service and always disconnects',asy
  gatt.connect=async function(){this.connected=true;return {getPrimaryService:async()=>{throw Error('missing service');}};};
  await assert.rejects(m.exports.probeBleService(api),/missing service/);assert.equal(disconnects,2);
 });
+
+const {dcfPairHint,inspectWave,legacySoundUrl}=load('cameraMedia');
+test('DCF stems are only hints, and legacy QR validation is exact host HTTPS',()=>{
+ assert.equal(dcfPairHint('DSCF0001.JPG','dscf0001.wav'),'matching-stem');
+ assert.equal(dcfPairHint('DSCF0001.JPG','DSCF0002.WAV'),'different-stem');
+ assert.equal(dcfPairHint('photo.jpg','sound.wav'),'unknown');
+ for(const u of ['https://sound.instax.com/test-A','https://sound.instax.cn/test-B?q=1'])assert.equal(legacySoundUrl(' '+u+' '),u);
+ for(const u of ['http://sound.instax.com/test','https://sound.instax.com.evil.test/a','https://sound.instax.com@evil.test/a','https://sound.instax.com:443/a','https://sound.instax.com/','https://sound.instax.com/a%xx','https://sound.instax.com/a\\b','https://sound.instax.com/a\nb'])assert.throws(()=>legacySoundUrl(u));
+});
+function wave(){const v=new Uint8Array(48),d=new DataView(v.buffer),tag=(at,s)=>v.set(Uint8Array.from(s,c=>c.charCodeAt(0)),at);tag(0,'RIFF');d.setUint32(4,40,true);tag(8,'WAVE');tag(12,'fmt ');d.setUint32(16,16,true);d.setUint16(20,1,true);d.setUint16(22,1,true);d.setUint32(24,8000,true);d.setUint32(28,8000,true);d.setUint16(32,1,true);d.setUint16(34,8,true);tag(36,'data');d.setUint32(40,4,true);return v;}
+test('synthetic WAV metadata is bounded and does not mutate originals',()=>{
+ const v=wave(),copy=v.slice();assert.deepEqual(inspectWave(v),{formatTag:1,channels:1,sampleRate:8000,byteRate:8000,blockAlign:1,bitsPerSample:8,dataBytes:4,pcmDurationSeconds:.0005});assert.deepEqual(v,copy);
+ assert.throws(()=>inspectWave(v.slice(0,-1)));const bad=v.slice();bad[28]=0;bad[29]=0;assert.throws(()=>inspectWave(bad));
+ const other=v.slice();other[20]=7;assert.equal(inspectWave(other).pcmDurationSeconds,null);
+ const overflow=v.slice();new DataView(overflow.buffer).setUint32(40,0xffffffff,true);assert.throws(()=>inspectWave(overflow));
+});

@@ -430,3 +430,13 @@ FodyWeavers.xsd
 
 # Gradle local caches (including nested Android modules)
 .gradle/
+
+# Proprietary firmware, private raw captures and extracted resources (keep outside repo)
+FPUPDATE*.DAT
+FPUPDATE*.dat
+/firmware-private/
+/instax-research/
+*.btsnoop
+btsnoop_hci.log*
+*.pcap
+*.pcapng

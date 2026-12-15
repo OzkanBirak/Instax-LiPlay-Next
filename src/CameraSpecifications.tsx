@@ -211,12 +211,14 @@ export default function CameraSpecifications() {
         {rows.map(([label,value])=><View key={label} style={styles.row}><Text style={styles.key}>{label}</Text><Text style={styles.value}>{value}</Text></View>)}
       </View>)}
       <Text style={styles.heading}>Community Hardware Research (Unofficial)</Text>
-      <View style={styles.row}><Text style={styles.key}>Processor family</Text><Text style={styles.value}>Sunplus SPCA SoC family (community-reported; not independently confirmed)</Text></View>
+      <View style={styles.row}><Text style={styles.key}>Processor family</Text><Text style={styles.value}>Sunplus/iCatch platform strings; MIPS32 4Kx / ThreadX component (firmware evidence; exact SoC unknown)</Text></View>
       <View style={styles.row}><Text style={styles.key}>Exact SoC / revision</Text><Text style={styles.value}>Unknown. The cited issue does not identify a specific LiPlay chip.</Text></View>
-      <View style={styles.row}><Text style={styles.key}>Firmware reference</Text><Text style={styles.value}>FPUPDATE.DAT (official Fujifilm firmware file linked by the community)</Text></View>
-      <Text style={styles.note}>Research only. The other camera models in the issue do not establish the LiPlay chipset. This app does not download or flash firmware.</Text>
+      <View style={styles.row}><Text style={styles.key}>Firmware reference</Text><Text style={styles.value}>FPUPDATE.DAT, official 3.09 reference; two identical 58,412,324-byte uploads</Text></View>
+      <Text style={styles.note}>Read-only firmware research found print, status, live-view, WAV transfer, native QR and frame-mask diagnostics. Numeric commands, runtime addresses and physical compatibility are not proven. This app does not download or flash firmware.</Text>
       <Text accessibilityRole="link" onPress={()=>void Linking.openURL('https://github.com/mheistermann/spca-fun/issues/2').catch(()=>{})} style={styles.link}>Source: spca-fun issue #2</Text>
       <Text accessibilityRole="link" onPress={()=>void Linking.openURL('https://instax.com/mini_liplay/en/').catch(()=>{})} style={styles.link}>Fujifilm product and support website</Text>
+      <View style={styles.row}><Text style={styles.key}>Sound Print</Text><Text style={styles.value}>WAV sidecar paths; shared DBIndex request field; built-in QR encoder and Fujifilm URL literals. Arbitrary URL support unknown.</Text></View>
+      <Text accessibilityRole="link" onPress={()=>void Linking.openURL('https://github.com/OzkanBirak/Instax-LiPlay-Next/blob/main/docs/FIRMWARE_3_09_RESEARCH.md').catch(()=>{})} style={styles.link}>Firmware 3.09 research and validation roadmap</Text>
       <Text style={styles.heading}>USB / MTP Research (Proposed)</Text>
       <Text style={styles.note}>SwiftMTP lists a proposed Fujifilm instax mini LiPlay 0359 profile. These are upstream configuration values, not verified camera measurements or confirmed support in this app.</Text>
       {([

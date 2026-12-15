@@ -330,3 +330,15 @@ Thank you to the open-source maintainers, researchers and authors listed below. 
 - [Android desktop quality](https://developer.android.com/develop/adaptive-apps/quality-guidelines/adaptive-app-quality/experiences/desktop) - Keyboard, drag/drop, multi-instance and file workflows.
 - [Android camera and audio quality](https://developer.android.com/develop/adaptive-apps/quality-guidelines/adaptive-app-quality/experiences/camera-audio) - Camera and audio route selection and background playback.
 - [Android stylus quality](https://developer.android.com/develop/adaptive-apps/quality-guidelines/adaptive-app-quality/experiences/stylus) - Drawing, erasing, drag/drop, tilt, pressure and latency.
+
+## Firmware 3.09 research and legacy Sound Prints
+
+See [Firmware 3.09 evidence and implementation roadmap](docs/FIRMWARE_3_09_RESEARCH.md). Two supplied binaries matched byte-for-byte; subsystem names and file offsets support print, battery/film, live view, audio, QR and frame research, not live command activation. Sound Archive now reports WAV header metadata and DCF filename hints, and can associate an owner-pasted legacy QR URL with a confirmed Drive archive locally. The old QR remains unchanged. No DNS poisoning, third-party impersonation or TLS bypass; no automatic QR scan, server-side resolver or synchronized association backup. Original media and physical tests remain essential.
+
+### Firmware 3.09 and secure Sound Print research
+
+- [Fujifilm official LiPlay firmware](https://www.instax.com/mini_liplay/en/support/firmware/) - Official firmware 3.09 and pairing-security release notes; read-only owner-supplied binary research.
+- [Fujifilm Sound Print download instructions](https://www.instax.com/mini_liplay/en/support/howtouse/) - Owner-authorized export and archival workflow.
+- [Fujifilm Sound Print service notice](https://www.instax.com/news/en/mini_liplay_20230718/) - Historical firmware 3.05 Sound Print compatibility notice.
+- [MDN TLS security](https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Transport_Layer_Security) - HTTPS authenticates the server hostname; no DNS poisoning or certificate bypass.
+- [jpwsutton/instax_api](https://github.com/jpwsutton/instax_api) - Historical SP-2/SP-3 Wi-Fi protocol reference, not LiPlay transport evidence.

@@ -841,5 +841,35 @@ export const CREDIT_GROUPS: CreditGroup[] = [
         "detail": "Drawing, erasing, drag/drop, tilt, pressure and latency."
       }
     ]
+  },
+  {
+    "title": "Firmware 3.09 and secure Sound Print research",
+    "entries": [
+      {
+        "name": "Fujifilm official LiPlay firmware",
+        "url": "https://www.instax.com/mini_liplay/en/support/firmware/",
+        "detail": "Official firmware 3.09 and pairing-security release notes; read-only owner-supplied binary research."
+      },
+      {
+        "name": "Fujifilm Sound Print download instructions",
+        "url": "https://www.instax.com/mini_liplay/en/support/howtouse/",
+        "detail": "Owner-authorized export and archival workflow."
+      },
+      {
+        "name": "Fujifilm Sound Print service notice",
+        "url": "https://www.instax.com/news/en/mini_liplay_20230718/",
+        "detail": "Historical firmware 3.05 Sound Print compatibility notice."
+      },
+      {
+        "name": "MDN TLS security",
+        "url": "https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Transport_Layer_Security",
+        "detail": "HTTPS authenticates the server hostname; no DNS poisoning or certificate bypass."
+      },
+      {
+        "name": "jpwsutton/instax_api",
+        "url": "https://github.com/jpwsutton/instax_api",
+        "detail": "Historical SP-2/SP-3 Wi-Fi protocol reference, not LiPlay transport evidence."
+      }
+    ]
   }
 ];

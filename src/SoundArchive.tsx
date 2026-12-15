@@ -3,6 +3,8 @@ import { Image, Linking, Platform, Pressable, StyleSheet, Text, TextInput, View 
 import * as DocumentPicker from 'expo-document-picker';
 import { buildArchive, buildQr, captureTime, readExifCapture, driveFolderLink, restoreArchive, MAX_ARCHIVE_BYTES, MAX_ZIP_BYTES, type Media, type Archive, type CaptureTime, type QrLayout } from './soundArchive';
 import { readArchiveMedia, saveLocalArchive, shareLocalArchive, restoreArchivePhoto } from './archiveStorage';
+import {dcfPairHint,inspectWave} from './protocol/cameraMedia';
+import LegacySoundLookup from './LegacySoundLookup';
 import { authorizeDrive, canUseDriveAuth, loadGoogleIdentity, uploadArchive } from './driveArchive';
 
 type Picked=Media&{uri:string};
@@ -13,6 +15,7 @@ export default function SoundArchive({onApply}:{onApply:(photoUri:string,qr:QrLa
   const [time,setTime]=useState(''),[offset,setOffset]=useState(''),[exif,setExif]=useState(false),[paired,setPaired]=useState(false);
   const [archive,setArchive]=useState<Archive|null>(null),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[link,setLink]=useState(''),[confirmed,setConfirmed]=useState(false),[saved,setSaved]=useState(false),[publicLink,setPublicLink]=useState(false);
   const [clientId,setClientId]=useState(''),[prepared,setPrepared]=useState(false),[session,setSession]=useState<{token:string;expiresAt:number}|null>(null);
+  const [waveInfo,setWaveInfo]=useState('');
   const invalidate=()=>{setArchive(null);setSaved(false);setConfirmed(false);setLink('');};
   async function pick(kind:'photo'|'sound'){
     setBusy(true);setMessage('');
@@ -21,7 +24,7 @@ export default function SoundArchive({onApply}:{onApply:(photoUri:string,qr:QrLa
       const bytes=await readArchiveMedia(file.uri);const item={uri:file.uri,name:file.name,mime:file.mimeType||'application/octet-stream',bytes};
       invalidate();setPaired(false);
       if(kind==='photo'){setPhoto(item);const c=readExifCapture(bytes);setTime(c?c.local.replace('T',' '):'');setOffset(c?.offset||'');setExif(!!c);}
-      else setSound(item);
+      else {setSound(item);setWaveInfo('');if(/\.wav$/i.test(item.name)){try{const w=inspectWave(bytes);setWaveInfo('WAV header: format '+w.formatTag+', '+w.sampleRate+' Hz, '+w.channels+' channel(s), '+w.bitsPerSample+' bits'+(w.pcmDurationSeconds===null?'':', '+w.pcmDurationSeconds.toFixed(2)+' s PCM')+'. Original bytes unchanged.');}catch{setWaveInfo('WAV structure could not be validated. Verify the original file with an audio player.');}}}
     }catch(e){setMessage(String(e));}finally{setBusy(false);}
   }
   async function restore(){
@@ -34,7 +37,7 @@ export default function SoundArchive({onApply}:{onApply:(photoUri:string,qr:QrLa
       if(Platform.OS!=='web')await saveLocalArchive(a);
       const p=a.files[0],audio=a.files[1];
       setPhoto({...p,uri});setSound({...audio,uri:''});setTime(a.capture.local.replace('T',' '));setOffset(a.capture.offset||'');setExif(a.capture.source==='exif');setPaired(true);
-      setArchive(a);setSaved(true);setLink('');setConfirmed(false);setMessage('Backup restored and original media checksums verified. You can retry the Drive upload.');
+      setWaveInfo('');setArchive(a);setSaved(true);setLink('');setConfirmed(false);setMessage('Backup restored and original media checksums verified. You can retry the Drive upload.');
     }catch(e){setMessage(String(e));}finally{setBusy(false);}
   }
   async function backup(){
@@ -59,6 +62,8 @@ export default function SoundArchive({onApply}:{onApply:(photoUri:string,qr:QrLa
       <Action label={photo?'Change photo: '+photo.name:'Select original photo'} disabled={busy} onPress={()=>void pick('photo')}/>
       {photo&&<Image source={{uri:photo.uri}} resizeMode="contain" style={{height:140,borderRadius:18,backgroundColor:'#ddd'}}/>}
       <Action label={sound?'Change sound: '+sound.name:'Select sound file'} disabled={busy} onPress={()=>void pick('sound')}/>
+      {!!waveInfo&&<Text style={s.body}>{waveInfo}</Text>}
+      {photo&&sound&&dcfPairHint(photo.name,sound.name)!=='unknown'&&<Text style={s.body}>{dcfPairHint(photo.name,sound.name)==='matching-stem'?'LiPlay-style JPG/WAV filename stems match. Confirm the actual capture; filenames can repeat on different cards.':'LiPlay-style JPG/WAV filename stems differ. Check that these files are really from the same capture.'}</Text>}
       <Text style={s.label}>Capture time (YYYY-MM-DD HH:mm:ss)</Text>
       <TextInput accessibilityLabel="Capture time" editable={!busy} value={time} onChangeText={v=>{setTime(v);setExif(false);invalidate();}} placeholder="2026-12-12 14:37:26" style={s.input}/>
       <Text style={s.label}>{exif?'JPEG EXIF timestamp detected':'Confirm the actual camera capture time'} · Timezone offset (optional)</Text>
@@ -78,6 +83,7 @@ export default function SoundArchive({onApply}:{onApply:(photoUri:string,qr:QrLa
       <TextInput accessibilityLabel="Google Drive folder link" editable={!busy} value={link} onChangeText={v=>{setLink(v);setConfirmed(false);}} autoCapitalize="none" autoCorrect={false} placeholder="https://drive.google.com/drive/folders/..." style={s.input}/>
       <Check label="I have verified that both original files and the manifest are in this Drive folder and that the intended viewers can access it." checked={confirmed} disabled={busy||!archive||!saved||!link.trim()} onChange={setConfirmed}/>
       <Action label="Add Drive QR to Print Editor" disabled={busy||!photo||!archive||!saved||!confirmed||!link.trim()} onPress={()=>{try{onApply(photo!.uri,buildQr(driveFolderLink(link)),archive!.capture);}catch(e){setMessage(String(e));}}}/>
+      <LegacySoundLookup key={(archive?.id||'none')+'|'+(confirmed?link:'')} disabled={busy} verifiedDriveLink={confirmed&&saved&&archive?link:null} captureId={archive?.id||null}/>
       <Text style={s.body}>New QR only. Existing Fujifilm QR codes cannot be redirected. Hardware printing remains disabled; export a 600 × 800 PNG for the official app.</Text>
       {!!message&&<Text accessibilityLiveRegion="polite" style={s.status}>{message}</Text>}
     </View>}

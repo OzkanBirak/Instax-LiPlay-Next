@@ -41,3 +41,7 @@ A test manifest with firmware/app/OS, test number, timestamps, exact actions, ex
 - https://github.com/javl/InstaxBLE/issues/2
 - https://github.com/javl/InstaxBLE/issues/18
 - https://developers.google.com/identity/oauth2/web/guides/get-google-api-clientid
+
+## Firmware 3.09 evidence-driven additions
+
+Record the displayed firmware version (3.09 is the reference, not a hardware measurement). In the two-sound test copy DCIM before and after official Sound Print interaction, check matching DSCF JPG/WAV stems and use ffprobe on WAV files. Correlate DBIndex, image and audio bytes, sequence numbers and URL stages only from owner-approved traces. In the QR stage record whether the phone receives or sends the full URL, an ID or an upload-complete result; keep actual URLs private. For frame slots use simple original artwork with solid, transparent and graded-alpha regions. Compare separate image/mask transfers. No DNS changes, certificate changes, guessed command replay, forced USB modes or firmware changes. See FIRMWARE_3_09_RESEARCH.md.
