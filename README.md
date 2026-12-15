@@ -14,7 +14,7 @@ Users can find this same overview in **Settings > About Instax LiPlay Next**. Th
 
 ## First-launch onboarding
 
-Six English screens introduce the independent app, Print Studio, frames and stickers, Mini Films, Sound Archive, and experimental camera connectivity. Continue, Back, Skip and Get started work without requesting camera permissions or account authorization. Completion or Skip is saved locally using a versioned AsyncStorage key; Settings > Preferences > Show onboarding reopens the tour. The editable [Figma design](https://www.figma.com/design/CkgeXAoO2GaYFdu7bWkjHv) includes click-through navigation and an illustrative home destination. The tour is original, inspired by the user-selected Travel APP template; the source visual was not accessible.
+Six English screens introduce the independent app, Print Studio, frames and stickers, Mini Films, Sound Archive, and experimental camera connectivity. Continue, Back, Skip and Get started work without requesting camera permissions or account authorization. Completion or Skip is saved locally using a versioned AsyncStorage key; Settings > Preferences > Show onboarding reopens the tour. The editable [Figma design](https://www.figma.com/design/CkgeXAoO2GaYFdu7bWkjHv) includes click-through navigation and an illustrative home destination.
 
 ## Installation and development
 
