@@ -129,3 +129,6 @@ export function paintAnnotations(pixels:Uint8Array|Uint8ClampedArray,strokes:Ink
       for(let x=Math.max(0,shape.x);x<Math.min(PRINT_W,shape.x+shape.width);x++)blend(x,y,c,shape.opacity);
   }
 }
+
+/** Whole-stroke eraser in canonical print coordinates. */
+export function eraseInkAt(strokes:InkStroke[],point:InkPoint,radius=18):InkStroke[]{return strokes.filter(stroke=>!inkSegments(stroke).some(line=>{const dx=line.x2-line.x1,dy=line.y2-line.y1,len=dx*dx+dy*dy;const t=len?Math.max(0,Math.min(1,((point.x-line.x1)*dx+(point.y-line.y1)*dy)/len)):0;return Math.hypot(point.x-line.x1-t*dx,point.y-line.y1-t*dy)<=radius+line.width/2;}));}

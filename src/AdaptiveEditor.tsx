@@ -1,24 +1,25 @@
 import React from 'react';
-import {View,ScrollView,Pressable,Text,StyleSheet} from 'react-native';
+import {View,Pressable,Text,StyleSheet} from 'react-native';
 import {Ionicons} from '@expo/vector-icons';
 import {C} from './theme';
 import {fitPrintPreview,type EditorLayout,type Rect} from './adaptiveLayout';
+import RememberedScroll,{type ScrollMemory} from './RememberedScroll';
 const position=(r:Rect)=>({position:'absolute' as const,left:r.x,top:r.y,width:r.width,height:r.height});
-export default function AdaptiveEditor({layout,header,renderPreview,tools,onSwap}:{layout:EditorLayout;header:React.ReactNode;renderPreview:(width:number)=>React.ReactNode;tools:React.ReactNode;onSwap:()=>void}){
-  if(layout.mode==='stacked')return <ScrollView testID="stacked-editor" style={[s.surface,position(layout.area)]} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+export default function AdaptiveEditor({layout,header,renderPreview,tools,onSwap,scrollMemory}:{layout:EditorLayout;header:React.ReactNode;renderPreview:(width:number)=>React.ReactNode;tools:React.ReactNode;onSwap:()=>void;scrollMemory:ScrollMemory}){
+  if(layout.mode==='stacked')return <RememberedScroll key="stacked" memory={scrollMemory} slot="editor-stacked" testID="stacked-editor" style={[s.surface,position(layout.area)]} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
     {header}
     <View testID="print-preview-pane" style={s.compactPreview}>{renderPreview(fitPrintPreview(Math.min(layout.area.width-24,420)))}</View>
     {tools}
-  </ScrollView>;
+  </RememberedScroll>;
   return <View style={s.surface}>
     <View key="preview" testID="print-preview-pane" style={[position(layout.preview),s.preview]} accessibilityLabel="Print preview">
       {renderPreview(fitPrintPreview(layout.preview.width,layout.preview.height))}
     </View>
-    <ScrollView key="tools" testID="editing-tools-pane" style={[position(layout.tools),s.tools]} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator>
+    <RememberedScroll key="tools" memory={scrollMemory} slot="editor-tools" testID="editing-tools-pane" style={[position(layout.tools),s.tools]} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator>
       {header}
       <Text style={s.kicker}>{layout.mode==='tabletop'?'FLEX MODE · EDITING TOOLS':'PRINT STUDIO · EDITING TOOLS'}</Text>
       {tools}
-    </ScrollView>
+    </RememberedScroll>
     {layout.swap&&<Pressable testID="swap-panes" accessibilityRole="button" accessibilityLabel="Swap preview and editing tools" onPress={onSwap} style={[position(layout.swap),s.swap]}>
       <Ionicons name="swap-horizontal" size={24} color={C.ink}/>
     </Pressable>}

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Image, Platform, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View, useWindowDimensions } from 'react-native';
+import { Alert, BackHandler, Image, Platform, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as DocumentPicker from 'expo-document-picker';
@@ -24,7 +24,7 @@ import {saveEditedPhoto,readLibraryPhotoDate} from './photoSave';
 import AnnotationOverlay from './AnnotationOverlay';
 import InkSurface from './InkSurface';
 import AnnotationControls from './AnnotationControls';
-import { DEFAULT_STAMP, MAX_STROKES, MAX_TOTAL_POINTS, appendPoints, dateStampLayout, localStampNow, paintAnnotations, type InkStroke, type InkEvent, type StampOptions, type StampLayout } from './printAnnotations';
+import { DEFAULT_STAMP, MAX_STROKES, MAX_TOTAL_POINTS, appendPoints, eraseInkAt, dateStampLayout, localStampNow, paintAnnotations, type InkStroke, type InkEvent, type StampOptions, type StampLayout } from './printAnnotations';
 import Acknowledgements from './Acknowledgements';
 import AboutProject from './AboutProject';
 import RemoteShooting from './RemoteShooting';
@@ -38,6 +38,7 @@ import { useIncomingStickers } from './incomingStickers';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { FoldObserver } from './foldObserver';
 import AdaptiveEditor from './AdaptiveEditor';
+import RememberedScroll,{type ScrollMemory} from './RememberedScroll';
 import { getEditorLayout, validFold, singleArea, navigationRailWidth, fitPrintPreview, type FoldInfo } from './adaptiveLayout';
 
 type Screen = 'home' | 'connect' | 'devices' | 'editor' | 'frames' | 'shortcuts' | 'settings' | 'remote';
@@ -49,12 +50,12 @@ const STORE_KEY = 'liplay-next-state-v1';
 const SHOW_TOAST_MS = 0; // Messages remain visible until the next action, no timers needed.
 
 function Round({ name, onPress, inverted=false, selected=false, size=54, disabled=false }: { name:IconName; onPress:()=>void; inverted?:boolean; selected?:boolean; size?:number; disabled?:boolean }) {
-  return <TouchableOpacity accessibilityRole="button" disabled={disabled} onPress={onPress} style={[styles.round, {width:size,height:size,borderRadius:size/2}, inverted && styles.roundDark, selected && styles.roundSelected, disabled && {opacity:0.4}]}>
+  return <TouchableOpacity accessibilityRole="button" accessibilityLabel={name.replace(/-outline$/,'').replace(/-/g,' ')} accessibilityState={{selected,disabled}} disabled={disabled} onPress={onPress} style={[styles.round, {width:Math.max(48,size),height:Math.max(48,size),borderRadius:Math.max(48,size)/2}, inverted && styles.roundDark, selected && styles.roundSelected, disabled && {opacity:0.4}]}>
     <Ionicons name={name} size={Math.round(size*0.36)} color={inverted?'#FFFFFF':C.ink}/>
   </TouchableOpacity>;
 }
 function Pill({ children, onPress, dark=false, outline=false, icon }: {children:React.ReactNode;onPress:()=>void;dark?:boolean;outline?:boolean;icon?:IconName}) {
-  return <TouchableOpacity onPress={onPress} style={[styles.pill, dark?{backgroundColor:C.dark}: {backgroundColor:C.neon}, outline && {backgroundColor:'transparent',borderWidth:1,borderColor:C.dark}]}>
+  return <TouchableOpacity accessibilityRole="button" onPress={onPress} style={[styles.pill, dark?{backgroundColor:C.dark}: {backgroundColor:C.neon}, outline && {backgroundColor:'transparent',borderWidth:1,borderColor:C.dark}]}>
     {icon && <Ionicons name={icon} size={16} color={dark?C.white:C.ink}/>}
     <Text style={[styles.pillText,dark && {color:C.white}]}>{children}</Text>
   </TouchableOpacity>;
@@ -63,7 +64,7 @@ function SectionHeading({ title, caption }: {title:string;caption?:string}) {
   return <View style={{marginTop:26,marginBottom:16}}><Text style={styles.sectionTitle}>{title}</Text>{caption && <Text style={styles.sectionCaption}>{caption}</Text>}</View>;
 }
 function Chip({ children, active, onPress }: {children:string;active:boolean;onPress:()=>void}) {
-  return <TouchableOpacity onPress={onPress} style={[styles.chip,active && {backgroundColor:C.neon,borderColor:C.neon}]}><Text style={{fontSize:13,color:C.ink,fontWeight:active?'700':'500'}}>{children}</Text></TouchableOpacity>;
+  return <TouchableOpacity accessibilityRole="button" accessibilityState={{selected:active}} onPress={onPress} style={[styles.chip,active && {backgroundColor:C.neon,borderColor:C.neon}]}><Text style={{fontSize:13,color:C.ink,fontWeight:active?'700':'500'}}>{children}</Text></TouchableOpacity>;
 }
 function PrinterShape() {
   return <View style={styles.printerShape}>
@@ -93,17 +94,19 @@ function FilmPreview({ photo, border, color, caption, filter, stickers, qr=null,
   </View>;
 }
 function MonoButton({ name, label, onPress }: {name:IconName;label:string;onPress:()=>void}) {
-  return <TouchableOpacity style={styles.monoButton} onPress={onPress}><Ionicons name={name} size={22} color={C.ink}/><Text style={{fontWeight:'600',fontSize:13,marginTop:8}}>{label}</Text></TouchableOpacity>;
+  return <TouchableOpacity accessibilityRole="button" accessibilityLabel={label} style={styles.monoButton} onPress={onPress}><Ionicons name={name} size={22} color={C.ink}/><Text style={{fontWeight:'600',fontSize:13,marginTop:8}}>{label}</Text></TouchableOpacity>;
 }
 export default function App(){return <SafeAreaProvider><Workspace/></SafeAreaProvider>;}
 function Workspace() {
   const photographyTips=usePhotographyTips();
   const [screen,setScreen]=useState<Screen>('home');
+  const scrollMemory=useRef<ScrollMemory>({}).current;
   const [photo,setPhoto]=useState<string|null>(null);
   const [archiveQr,setArchiveQr]=useState<QrLayout|null>(null);
   const [ink,setInk]=useState<InkStroke[]>([]),[draft,setDraft]=useState<InkStroke|null>(null);
   const draftRef=useRef<InkStroke|null>(null);
   const [drawing,setDrawing]=useState(false),[penOnly,setPenOnly]=useState(false),[inkColor,setInkColor]=useState('#171717'),[inkWidth,setInkWidth]=useState(6);
+  const [erasing,setErasing]=useState(false);
   const [stampOptions,setStampOptions]=useState<StampOptions>(DEFAULT_STAMP);
   const [stampTime,setStampTime]=useState(''),[stampSource,setStampSource]=useState<StampSource>('auto');
   const [photoTiming,setPhotoTiming]=useState<PhotoTiming|null>(null);
@@ -144,6 +147,7 @@ function Workspace() {
     if(source==='auto')setStampTime(automatic.value);else if(source==='now')setStampTime(localStampNow());
   };
   const handleInk=(event:InkEvent)=>{
+    if(erasing){if(event.phase==='start'||event.phase==='move')setInk(old=>event.points.reduce((strokes,p)=>eraseInkAt(strokes,p),old));return;}
     if(event.phase==='cancel'){draftRef.current=null;setDraft(null);return;}
     if(event.phase==='start'){const remaining=MAX_TOTAL_POINTS-ink.reduce((n,s)=>n+s.points.length,0);if(ink.length>=MAX_STROKES||remaining<=0){setMessage('Handwriting limit reached. Undo or clear strokes.');return;}draftRef.current=appendPoints({color:inkColor,width:inkWidth,points:[]},event.points,remaining);setDraft(draftRef.current);return;}
     if(!draftRef.current)return;
@@ -263,11 +267,12 @@ function Workspace() {
   const [frameToolsOpen,setFrameToolsOpen]=useState(false);
   const {width:viewportWidth,height:viewportHeight}=rootSize||windowSize;
   const fold=validFold(reportedFold,viewportWidth,viewportHeight);
-  const railWidth=navigationRailWidth(viewportWidth,viewportHeight,fold,Platform.OS==='web');
+  const railWidth=navigationRailWidth(viewportWidth,viewportHeight,fold,Platform.OS==='web',screen==='editor'||screen==='remote'||screen==='connect');
   const mainWidth=Math.max(1,viewportWidth-railWidth);
   const editorLayout=getEditorLayout(mainWidth,viewportHeight,fold,swapped);
   useEffect(()=>{draftRef.current=null;setDraft(null);},[screen,editorLayout.mode,editorLayout.preview.width,editorLayout.preview.height,swapped]);
   const ordinaryArea=singleArea(mainWidth,viewportHeight,fold);
+  const remoteLayout=getEditorLayout(mainWidth,viewportHeight,fold,false);
   const wideHome=ordinaryArea.width>=760;
   const activeDevice=devices.find(d=>d.id===activeId);
   const show=(m:string)=>setMessage(m);
@@ -377,6 +382,22 @@ function Workspace() {
   const selected=stickers.find(s=>s.id===selectedSticker);
   const updateSticker=(id:string,patch:Partial<Sticker>)=>setStickers(list=>list.map(s=>s.id===id?{...s,...patch}:s));
   const selectNav=(next:Screen)=>{setScreen(next);setMessage('');};
+  useEffect(()=>{
+    if(Platform.OS!=='android')return;
+    const subscription=BackHandler.addEventListener('hardwareBackPress',()=>{if(screen==='home')return false;setScreen('home');setMessage('');return true;});
+    return()=>subscription.remove();
+  },[screen]);
+  useEffect(()=>{
+    if(Platform.OS!=='web')return;
+    const onKey=(event:KeyboardEvent)=>{
+      const target=event.target as HTMLElement|null;
+      if(event.defaultPrevented||event.isComposing||event.repeat||tourVisible||libraryOpen||document.querySelector('[aria-modal="true"]')||target?.closest('input,textarea,select,[contenteditable="true"]'))return;
+      if(screen==='editor'&&(event.ctrlKey||event.metaKey)&&!event.altKey&&event.key.toLowerCase()==='s'){event.preventDefault();void exportImage('save');}
+      else if(screen==='editor'&&(event.ctrlKey||event.metaKey)&&!event.altKey&&!event.shiftKey&&event.key.toLowerCase()==='z'){event.preventDefault();if(drawing)setInk(old=>old.slice(0,-1));else undoLook();}
+      else if(event.key==='Escape'&&screen!=='home'){event.preventDefault();if(drawing)toggleDrawing(false);else if(frameToolsOpen)setFrameToolsOpen(false);else selectNav('home');}
+    };
+    window.addEventListener('keydown',onKey);return()=>window.removeEventListener('keydown',onKey);
+  });
   const Header=({title,dark=false}:{title:string;dark?:boolean})=><View style={styles.header}>
     <Round name="chevron-back-outline" onPress={()=>selectNav('home')} inverted={dark} size={48}/>
     <Text style={[styles.headerTitle,dark&&{color:C.white}]}>{title}</Text>
@@ -384,7 +405,7 @@ function Workspace() {
   </View>;
   const Navigation=<View style={styles.navBar}>
     {([{id:'home',icon:'home-outline'},{id:'devices',icon:'bluetooth-outline'},{id:'frames',icon:'albums-outline'},{id:'shortcuts',icon:'grid-outline'}] as {id:Screen;icon:IconName}[]).map(n=>
-      <TouchableOpacity key={n.id} onPress={()=>selectNav(n.id)} style={[styles.navItem,screen===n.id&&{backgroundColor:C.dark}]}>
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel={n.id} accessibilityState={{selected:screen===n.id}} key={n.id} onPress={()=>selectNav(n.id)} style={[styles.navItem,screen===n.id&&{backgroundColor:C.dark}]}>
         <Ionicons name={n.icon} size={20} color={screen===n.id?C.white:C.ink}/>
       </TouchableOpacity>)}
   </View>;
@@ -410,18 +431,18 @@ function Workspace() {
   return <SafeAreaView style={{flex:1,backgroundColor:screen==='editor'||screen==='connect'||screen==='remote'?C.dark:C.canvas}}><View style={styles.outer} onLayout={e=>{const {width,height}=e.nativeEvent.layout;setRootSize(old=>old?.width===width&&old?.height===height?old:{width,height});}}>
     {FoldObserver&&<FoldObserver pointerEvents="none" style={StyleSheet.absoluteFillObject} onFoldChanged={e=>setReportedFold(e.nativeEvent.fold||null)}/>}
     <StatusBar barStyle={screen==='editor'||screen==='connect'||screen==='remote'?'light-content':'dark-content'}/>
-    {railWidth>0&&<ScrollView style={[styles.desktopRail,{width:railWidth}]} contentContainerStyle={{padding:16,gap:6}} showsVerticalScrollIndicator={false}>
-      <Text style={{fontSize:14,fontWeight:'700',letterSpacing:2,color:C.ink}}>INSTAX / NEXT</Text>
+    {railWidth>0&&<ScrollView style={[styles.desktopRail,{width:railWidth}]} contentContainerStyle={{padding:railWidth<200?8:16,gap:6}} showsVerticalScrollIndicator={false}>
+      {railWidth>=200&&<><Text style={{fontSize:14,fontWeight:'700',letterSpacing:2,color:C.ink}}>INSTAX / NEXT</Text>
       <Text style={{fontSize:43,lineHeight:48,marginTop:20,color:C.ink,fontWeight:'500'}}>Print.{"\n"}Create.{"\n"}Repeat.</Text>
       <Text style={{color:C.muted,fontSize:15,lineHeight:23,marginTop:16}}>An independent workspace for camera connections, frame design, and 600 × 800 print compositions.</Text>
       <View style={{height:1,backgroundColor:'#CCCCCC',marginVertical:35}}/>
-      <Text style={{fontSize:12,fontWeight:'700',letterSpacing:1.5,color:C.muted}}>WORKSPACE</Text>
-      {([['home','Home','home-outline'],['devices','Devices','bluetooth-outline'],['editor','Print Studio','image-outline'],['remote','Remote Shooting','camera-outline'],['frames','Frames','albums-outline'],['shortcuts','Shortcuts','grid-outline'],['settings','Settings','settings-outline']] as [Screen,string,IconName][]).map(([s,l,i])=><TouchableOpacity key={s} onPress={()=>selectNav(s)} style={[styles.railLink,screen===s&&{backgroundColor:C.neon}]}><Ionicons name={i} size={18} color={C.ink}/><Text style={{fontWeight:'600',fontSize:15}}>{l}</Text></TouchableOpacity>)}
-      <Text style={{marginTop:24,color:C.muted,fontSize:12}}>LiPlay Next · Preview build v0.1</Text>
+      <Text style={{fontSize:12,fontWeight:'700',letterSpacing:1.5,color:C.muted}}>WORKSPACE</Text></>}
+      {([['home','Home','home-outline'],['devices','Devices','bluetooth-outline'],['editor','Print Studio','image-outline'],['remote','Remote Shooting','camera-outline'],['frames','Frames','albums-outline'],['shortcuts','Shortcuts','grid-outline'],['settings','Settings','settings-outline']] as [Screen,string,IconName][]).map(([s,l,i])=><TouchableOpacity key={s} accessibilityRole="button" accessibilityLabel={l} accessibilityState={{selected:screen===s}} onPress={()=>selectNav(s)} style={[styles.railLink,railWidth<200&&{padding:8,justifyContent:'center',minHeight:56},screen===s&&{backgroundColor:C.neon}]}><Ionicons name={i} size={22} color={C.ink}/>{railWidth>=200&&<Text style={{fontWeight:'600',fontSize:15,flexShrink:1}}>{l}</Text>}</TouchableOpacity>)}
+      {railWidth>=200&&<Text style={{marginTop:24,color:C.muted,fontSize:12}}>LiPlay Next · Preview build v0.1</Text>}
     </ScrollView>}
     <View style={[styles.phone,(screen==='editor'||screen==='connect'||screen==='remote')&&{backgroundColor:C.dark}]}>
-      <View style={screen==='editor'?{flex:1}:{position:'absolute',left:ordinaryArea.x,top:ordinaryArea.y,width:ordinaryArea.width,height:ordinaryArea.height}}>
-      {screen==='home'&&<ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <View style={(screen==='editor'||screen==='remote')?{flex:1}:{position:'absolute',left:ordinaryArea.x,top:ordinaryArea.y,width:ordinaryArea.width,height:ordinaryArea.height}}>
+      {screen==='home'&&<RememberedScroll key="home" memory={scrollMemory} slot="home" contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={styles.topRow}><Round name="menu-outline" onPress={()=>selectNav('settings')} size={56}/><Round name="notifications-outline" inverted onPress={()=>show('No notifications.')} size={56}/></View>
         <Text style={styles.heroTitle}>Printer{'\n'}Module</Text>
         <PhotographyTipCard controller={photographyTips}/>
@@ -438,13 +459,13 @@ function Workspace() {
         </View>
         <View style={{marginTop:16}}><Pill onPress={()=>selectNav('remote')} icon="camera-outline">Remote Shooting</Pill></View></View></View>
         <View style={{height:75}}/>
-      </ScrollView>}
-      {screen==='connect'&&<ScrollView contentContainerStyle={{width:'100%',maxWidth:760,alignSelf:'center',paddingBottom:20,flexGrow:1}}>
+      </RememberedScroll>}
+      {screen==='connect'&&<RememberedScroll key="connect" memory={scrollMemory} slot="connect" contentContainerStyle={{width:'100%',maxWidth:760,alignSelf:'center',paddingBottom:20,flexGrow:1}}>
         <View style={{paddingHorizontal:22,paddingTop:27}}><Round name="chevron-back-outline" inverted onPress={()=>selectNav('home')}/></View>
         <View style={{margin:26,borderRadius:48,backgroundColor:C.canvas,minHeight:300,maxHeight:400,alignItems:'center',justifyContent:'center',overflow:'hidden'}}><Text style={{fontSize:19,color:C.muted,marginBottom:50}}>Press and Hold the Button</Text><Ionicons name="chevron-down-outline" size={90} color={C.white}/><View style={{marginTop:30,width:150,height:210,borderRadius:90,backgroundColor:'#F4F4F4',justifyContent:'center',alignItems:'center'}}><View style={{width:58,height:44,borderRadius:30,borderWidth:1,borderColor:'#DDDDDD'}}/><View style={{width:13,height:13,backgroundColor:C.white,borderRadius:7,marginTop:16}}/></View></View>
         <View style={{paddingHorizontal:30,gap:16,flexGrow:1,justifyContent:'space-evenly'}}><Text style={{fontSize:35,lineHeight:41,color:C.white}}>Connect{'\n'}Your Printer</Text><Text style={{fontSize:14,color:'#B9B9B9',lineHeight:20}}>Enable Bluetooth pairing on the camera, pair it in Android settings, then scan for devices.</Text><Pill onPress={()=>{selectNav('devices');void syncDevices();}} icon="arrow-forward">View Devices</Pill></View>
-      </ScrollView>}
-      {screen==='devices'&&<ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      </RememberedScroll>}
+      {screen==='devices'&&<RememberedScroll key="devices" memory={scrollMemory} slot="devices" contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <Header title="Bluetooth"/>
         <Text style={styles.pageTitle}>Your{'\n'}Printers</Text>
         <SectionHeading title="Saved Devices" caption="You can save multiple device profiles. Only one phone can connect to the camera at a time."/>
@@ -454,9 +475,9 @@ function Workspace() {
         <View style={{marginTop:12}}><Pill dark onPress={()=>selectNav('connect')} icon="help-outline">Pairing Guide</Pill></View>
         <View style={{marginTop:12}}><Pill onPress={()=>selectNav('remote')} icon="camera-outline">Remote Shooting</Pill></View>
         <Text style={styles.notice}>Device profiles are visible on desktop, but a native RFCOMM bridge is not yet available outside Android. Printing remains disabled until the protocol is verified.</Text>
-      </ScrollView>}
-      {screen==='remote'&&<RemoteShooting device={activeDevice} onBack={()=>selectNav('home')} onDevices={()=>selectNav('devices')} onEdit={(uri,shutterTime)=>{setArchiveQr(null);setStickers([]);setSelectedSticker(null);setCaption('');setFilter('normal');loadPhoto(uri,{origin:'remote-demo',eventTime:shutterTime});selectNav('editor');show('Local demo image loaded. No remote camera capture occurred.');}}/>}
-      {screen==='editor'&&<AdaptiveEditor layout={editorLayout} onSwap={()=>setSwapped(v=>!v)} header={<View style={styles.editorHeader}><Round name="chevron-back-outline" inverted onPress={()=>selectNav('home')} size={44}/><View style={styles.statusChip}><Text style={{color:C.white,fontSize:15,fontWeight:'600'}}>{activeDevice?.name||'LiPlay Studio'}</Text><Text style={{color:C.neon,fontSize:12}}>● {activeDevice?.connected?'Connected':'Preview Mode'}</Text></View></View>} renderPreview={width=><FilmPreview shotRef={previewRef} previewWidth={width} photo={compareOriginal?photo:(processedCurrent||photo)} border={border} color={borderColor} caption={caption} filter={filter} stickers={stickers} qr={archiveQr} ink={draft?[...ink,draft]:ink} stamp={stampLayout} drawing={drawing} penOnly={penOnly} onInk={handleInk}/>} tools={<>
+      </RememberedScroll>}
+      {screen==='remote'&&<RemoteShooting layout={remoteLayout} scrollMemory={scrollMemory} device={activeDevice} onBack={()=>selectNav('home')} onDevices={()=>selectNav('devices')} onEdit={(uri,shutterTime)=>{setArchiveQr(null);setStickers([]);setSelectedSticker(null);setCaption('');setFilter('normal');loadPhoto(uri,{origin:'remote-demo',eventTime:shutterTime});selectNav('editor');show('Local demo image loaded. No remote camera capture occurred.');}}/>}
+      {screen==='editor'&&<AdaptiveEditor scrollMemory={scrollMemory} layout={editorLayout} onSwap={()=>setSwapped(v=>!v)} header={<View style={styles.editorHeader}><Round name="chevron-back-outline" inverted onPress={()=>selectNav('home')} size={44}/><View style={styles.statusChip}><Text style={{color:C.white,fontSize:15,fontWeight:'600'}}>{activeDevice?.name||'LiPlay Studio'}</Text><Text style={{color:C.neon,fontSize:12}}>● {activeDevice?.connected?'Connected':'Preview Mode'}</Text></View></View>} renderPreview={width=><FilmPreview shotRef={previewRef} previewWidth={width} photo={compareOriginal?photo:(processedCurrent||photo)} border={border} color={borderColor} caption={caption} filter={filter} stickers={stickers} qr={archiveQr} ink={draft?[...ink,draft]:ink} stamp={stampLayout} drawing={drawing} penOnly={penOnly} onInk={handleInk}/>} tools={<>
         <View style={styles.toolRow}>
           <Round name="grid-outline" selected onPress={()=>setFrameToolsOpen(v=>!v)} size={48}/>
           <Round name="images-outline" inverted onPress={()=>void openFile('photo')} size={48}/>
@@ -467,7 +488,7 @@ function Workspace() {
         <TouchableOpacity accessibilityRole="button" accessibilityState={{expanded:frameToolsOpen}} onPress={()=>setFrameToolsOpen(v=>!v)} style={{backgroundColor:C.neon,padding:14,borderRadius:20,flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:6}}><Text style={{fontWeight:'700',color:C.ink,flex:1}}>Frames & Sticker Layers</Text><Ionicons name={frameToolsOpen?'chevron-up':'chevron-down'} size={20} color={C.ink}/></TouchableOpacity>
         {frameToolsOpen&&<View style={{backgroundColor:C.canvas,borderRadius:20,padding:12}}>{FrameTools}</View>}
         <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}><Pill dark outline onPress={()=>void openFile('instax')} icon="camera-outline">Import original LiPlay photo</Pill>{Platform.OS!=='web'&&<Pill dark outline onPress={()=>void openDeviceCamera()} icon="camera-outline">Take device photo</Pill>}</View>
-        <AnnotationControls drawing={drawing} setDrawing={toggleDrawing} penOnly={penOnly} setPenOnly={setPenOnly} color={inkColor} setColor={setInkColor} width={inkWidth} setWidth={setInkWidth} undo={()=>setInk(old=>old.slice(0,-1))} clear={()=>{setInk([]);draftRef.current=null;setDraft(null);}} count={ink.length} stamp={stampOptions} setStamp={setStampOptions} time={stampTime} setTime={value=>{stampTouched.current=true;setStampSource('manual');setStampTime(value);}} automatic={automatic} metadataPending={metadataPending} source={stampSource} chooseSource={chooseStampSource} layout={stampLayout}/>
+        <AnnotationControls erasing={erasing} setErasing={v=>{setErasing(v);toggleDrawing(true);}} drawing={drawing} setDrawing={toggleDrawing} penOnly={penOnly} setPenOnly={setPenOnly} color={inkColor} setColor={setInkColor} width={inkWidth} setWidth={setInkWidth} undo={()=>setInk(old=>old.slice(0,-1))} clear={()=>{setInk([]);draftRef.current=null;setDraft(null);}} count={ink.length} stamp={stampOptions} setStamp={setStampOptions} time={stampTime} setTime={value=>{stampTouched.current=true;setStampSource('manual');setStampTime(value);}} automatic={automatic} metadataPending={metadataPending} source={stampSource} chooseSource={chooseStampSource} layout={stampLayout}/>
         <Text style={styles.editorLabel}>SMART PRINT ENGINE · EXPERIMENTAL</Text>
         <View style={{backgroundColor:'#343636',borderRadius:20,padding:15,gap:11}}>
           <Text style={{color:C.white,fontWeight:'700'}}>
@@ -528,22 +549,22 @@ function Workspace() {
         <View style={{flexDirection:'row',flexWrap:'wrap',gap:10,marginTop:14}}><Pill onPress={()=>void exportImage('save')} icon="download-outline">{saving?'Saving photo...':'Save Photo'}</Pill>{Platform.OS==='web'&&<Pill dark outline onPress={()=>void exportImage('jpeg')} icon="download-outline">Prepare Print JPEG</Pill>}{Platform.OS!=='web'&&<Pill dark outline onPress={()=>void exportImage('share')} icon="share-outline">Share PNG</Pill>}<Pill dark outline onPress={()=>show('Camera print commands are not verified; printing is safely disabled.')} icon="print-outline">Print</Pill></View>
         <View style={{height:30}}/>
       </>}/>}
-      {screen==='frames'&&<ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      {screen==='frames'&&<RememberedScroll key="frames" memory={scrollMemory} slot="frames" contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <Header title="Frame Studio"/>
         <Text style={styles.pageTitle}>Create{'\n'}Frames</Text>
         <Text style={styles.sectionCaption}>Create custom frames with PNG/WebP stickers, colors, borders, and typography.</Text>
         <View style={{alignItems:'center',marginVertical:25}}><FilmPreview previewWidth={fitPrintPreview(Math.min(ordinaryArea.width-24,420))} photo={compareOriginal?photo:(processedCurrent||photo)} border={border} color={borderColor} caption={caption} filter={filter} stickers={stickers}/></View>
         {FrameTools}
         <View style={{height:85}}/>
-      </ScrollView>}
-      {screen==='shortcuts'&&<ScrollView contentContainerStyle={styles.content}>
+      </RememberedScroll>}
+      {screen==='shortcuts'&&<RememberedScroll key="shortcuts" memory={scrollMemory} slot="shortcuts" contentContainerStyle={styles.content}>
         <Header title="Shortcuts"/><Text style={styles.pageTitle}>Quick{'\n'}Actions</Text>
         <Text style={[styles.sectionCaption,{marginBottom:24}]}>Prepare local frame/filter assignments for the three physical shortcut buttons. Transferring them to the camera requires a verified protocol.</Text>
         {shortcuts.map((slot,i)=><View key={i} style={styles.shortcutBlock}><View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}><Text style={{fontSize:21,fontWeight:'700'}}>BUTTON 0{i+1}</Text><View style={{backgroundColor:C.neon,borderRadius:24,paddingHorizontal:13,paddingVertical:8}}><Ionicons name="flash-outline" size={19}/></View></View><Text style={{marginTop:8,color:C.muted}}>Frame: {presets.find(p=>p.id===slot.frameId)?.name||'Unknown'} · Filter: {slot.filter}</Text><View style={[styles.chipsRow,{marginTop:13}]}>{presets.map(p=><Chip key={p.id} active={slot.frameId===p.id} onPress={()=>updateShortcut(i,p)}>{p.name}</Chip>)}</View><View style={[styles.chipsRow,{marginTop:10}]}>{FILTERS.map(f=><Chip key={f} active={slot.filter===f} onPress={()=>setShortcuts(old=>old.map((v,j)=>i===j?{...v,filter:f}:v))}>{f}</Chip>)}</View></View>)}
         <Text style={styles.notice}>These assignments are stored locally in the app and do not yet change the behavior of the camera's physical buttons.</Text>
         <View style={{height:90}}/>
-      </ScrollView>}
-      {screen==='settings'&&<ScrollView contentContainerStyle={styles.content}>
+      </RememberedScroll>}
+      {screen==='settings'&&<RememberedScroll key="settings" memory={scrollMemory} slot="settings" contentContainerStyle={styles.content}>
         <Header title="Settings"/><Text style={styles.pageTitle}>Project{'\n'}Settings</Text>
         <SectionHeading title="Instax LiPlay Next" caption="Independent React Native + Expo client, version 0.1"/>
         <View style={styles.settingRow}><Ionicons name="images-outline" size={24}/><Text style={{fontWeight:'600'}}>Print Canvas</Text><Text>600 × 800 px</Text></View>
@@ -564,7 +585,7 @@ function Workspace() {
         <MiniFilms/>
         <SoundArchive onApply={(uri,qr,capture)=>{setStickers([]);setSelectedSticker(null);setCaption('');setFilter('normal');loadPhoto(uri,{origin:'archive',eventTime:localStampNow(),confirmedCapture:capture.local,confirmedOffset:capture.offset});setArchiveQr(qr);setScreen('editor');show('Drive QR added to the new print composition.');}}/>
         <Acknowledgements/>
-      </ScrollView>}
+      </RememberedScroll>}
       {!railWidth&&screen!=='connect'&&screen!=='editor'&&screen!=='remote'&&Navigation}
       {Boolean(message)&&<TouchableOpacity onPress={()=>setMessage('')} style={[styles.message,screen==='editor'&&{backgroundColor:'#4B4B4B'},screen==='editor'&&{left:editorLayout.tools.x+8,right:mainWidth-editorLayout.tools.x-editorLayout.tools.width+8,bottom:Math.max(8,viewportHeight-editorLayout.tools.y-editorLayout.tools.height+8)}]}><Ionicons name="information-circle-outline" color={C.neon} size={21}/><Text style={{fontSize:12,color:C.white,flex:1}}>{message}</Text><Ionicons name="close" color={C.white} size={16}/></TouchableOpacity>}
       </View>
@@ -597,16 +618,16 @@ const styles=StyleSheet.create({
   actionText:{fontWeight:'700',fontSize:18,lineHeight:21,color:C.ink},
   actionArrow:{position:'absolute',right:10,top:10,width:38,height:38,borderRadius:19,backgroundColor:'#F1F1F1',alignItems:'center',justifyContent:'center'},
   navBar:{position:'absolute',bottom:13,alignSelf:'center',backgroundColor:'#FFFFFF',padding:5,borderRadius:40,flexDirection:'row',gap:6,zIndex:5,shadowOpacity:0.06,shadowRadius:10},
-  navItem:{width:44,height:44,borderRadius:22,alignItems:'center',justifyContent:'center'},
+  navItem:{width:48,height:48,borderRadius:24,alignItems:'center',justifyContent:'center'},
   header:{height:66,alignItems:'center',justifyContent:'space-between',flexDirection:'row'},
-  headerTitle:{fontWeight:'700',fontSize:15,color:C.ink},
+  headerTitle:{flexShrink:1,textAlign:'center',fontWeight:'700',fontSize:15,color:C.ink},
   pageTitle:{fontWeight:'400',fontSize:46,lineHeight:51,letterSpacing:-2,color:C.ink,marginTop:12,marginBottom:14},
   sectionTitle:{fontWeight:'700',fontSize:22,color:C.ink},
   sectionCaption:{fontSize:13,color:C.muted,lineHeight:20,marginTop:4},
   emptyState:{minHeight:155,borderRadius:25,backgroundColor:C.white,alignItems:'center',justifyContent:'center',marginBottom:17,gap:12},
   emptyText:{fontSize:14,color:C.muted,textAlign:'center'},
   deviceRow:{borderRadius:22,backgroundColor:C.white,padding:14,marginBottom:12,flexDirection:'row',alignItems:'center',gap:8},
-  pill:{borderRadius:40,minHeight:47,paddingHorizontal:17,paddingVertical:11,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:7},
+  pill:{borderRadius:40,minHeight:48,paddingHorizontal:17,paddingVertical:11,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:7},
   pillText:{fontSize:14,fontWeight:'700',color:C.ink},
   notice:{color:C.muted,fontSize:12,lineHeight:19,marginTop:24},
   editorHeader:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginBottom:17},
@@ -616,16 +637,16 @@ const styles=StyleSheet.create({
   toolRow:{flexDirection:'row',flexWrap:'wrap',gap:7,justifyContent:'space-between',marginTop:10,marginBottom:12},
   editorLabel:{fontSize:11,color:'#BABABA',letterSpacing:1.6,marginTop:15,marginBottom:10,fontWeight:'700'},
   chipsRow:{flexDirection:'row',gap:7,flexWrap:'wrap',alignItems:'center'},
-  chip:{paddingHorizontal:12,paddingVertical:10,borderRadius:22,borderWidth:1,borderColor:'#C6C6C6',backgroundColor:C.white},
+  chip:{minHeight:48,justifyContent:'center',paddingHorizontal:12,paddingVertical:10,borderRadius:22,borderWidth:1,borderColor:'#C6C6C6',backgroundColor:C.white},
   darkInput:{backgroundColor:C.darkElevated,color:C.white,borderRadius:14,padding:13,fontSize:15},
   lightInput:{backgroundColor:C.white,borderRadius:14,padding:13,fontSize:15,color:C.ink},
   fieldLabel:{fontSize:11,color:C.muted,fontWeight:'700',letterSpacing:1.5,marginBottom:10},
-  colorDot:{width:41,height:41,borderRadius:21},
+  colorDot:{width:48,height:48,borderRadius:24},
   layerRow:{backgroundColor:C.white,borderRadius:15,padding:11,marginTop:9,flexDirection:'row',alignItems:'center',gap:13,borderWidth:2,borderColor:'transparent'},
   layerPanel:{backgroundColor:'#D9D9D9',padding:14,borderRadius:22,marginTop:12},
   monoButton:{alignItems:'center',justifyContent:'center',backgroundColor:C.white,borderRadius:13,paddingHorizontal:12,paddingVertical:12},
   shortcutBlock:{padding:18,backgroundColor:C.white,borderRadius:27,marginBottom:13},
   settingRow:{backgroundColor:C.white,padding:15,borderRadius:14,flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginBottom:8},
-  railLink:{padding:15,flexDirection:'row',alignItems:'center',gap:14,borderRadius:16,marginTop:6},
+  railLink:{minHeight:48,padding:15,flexDirection:'row',alignItems:'center',gap:14,borderRadius:16,marginTop:6},
   message:{position:'absolute',bottom:78,left:13,right:13,padding:13,borderRadius:19,backgroundColor:C.dark,flexDirection:'row',alignItems:'center',gap:10,zIndex:10},
 });

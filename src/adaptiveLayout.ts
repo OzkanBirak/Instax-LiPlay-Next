@@ -22,21 +22,24 @@ export function getEditorLayout(w:number,h:number,fold:FoldInfo|null,swapped=fal
     return {mode:'tabletop',area,preview:rect(0,0,w,f.start),tools:rect(0,f.end,w,h-f.end),swap:null,hinge:true};
   }
   if(f?.axis==='vertical'){
-    if(f.start<178||w-f.end<130)return stacked(singleArea(w,h,f));
+    if(f.start<182||w-f.end<130)return stacked(singleArea(w,h,f));
     // Reserve space immediately beside the hinge rather than placing a button on it.
-    const left=rect(0,0,f.start-48,h),right=rect(f.end,0,w-f.end,h);
-    return {mode:'side-by-side',area,preview:swapped?right:left,tools:swapped?left:right,swap:rect(f.start-46,Math.max(0,(h-44)/2),44,44),hinge:true};
+    const left=rect(0,0,f.start-52,h),right=rect(f.end,0,w-f.end,h);
+    return {mode:'side-by-side',area,preview:swapped?right:left,tools:swapped?left:right,swap:rect(f.start-50,Math.max(0,(h-48)/2),48,48),hinge:true};
   }
   if(w>=600&&h>=260){
     const gap=52,half=(w-gap)/2,left=rect(0,0,half,h),right=rect(half+gap,0,half,h);
-    return {mode:'side-by-side',area,preview:swapped?right:left,tools:swapped?left:right,swap:rect(half+4,Math.max(0,(h-44)/2),44,44),hinge:false};
+    return {mode:'side-by-side',area,preview:swapped?right:left,tools:swapped?left:right,swap:rect(half+2,Math.max(0,(h-48)/2),48,48),hinge:false};
   }
   return stacked(area);
 }
 export function fitPrintPreview(width:number,height?:number):number{
   return Math.max(1,Math.floor(Math.min(600,Math.max(1,width-24),height===undefined?600:Math.max(1,(height-24)*600/800))));
 }
-export function navigationRailWidth(width:number,height:number,fold:FoldInfo|null,desktop:boolean):number{
+export function navigationRailWidth(width:number,height:number,fold:FoldInfo|null,desktop:boolean,immersive=false):number{
   if(fold||height<420)return 0;
-  return width>=1100?(desktop?236:200):0;
+  return width>=1100?(desktop?236:200):!immersive&&width>=600?80:0;
 }
+
+export function windowClass(width:number):'compact'|'medium'|'expanded'|'large'|'extra-large'{return width<600?'compact':width<840?'medium':width<1200?'expanded':width<1600?'large':'extra-large';}
+export function gridColumns(width:number,minWidth=160,gap=8,max=6){return Math.max(1,Math.min(max,Math.floor((Math.max(0,width)+gap)/(minWidth+gap))));}

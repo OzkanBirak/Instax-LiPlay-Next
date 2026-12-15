@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Image, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { MINI_FILMS, FILM_SOURCE, amazonFilmSearch, type MiniFilm, type FilmCrop } from './miniFilms';
+import {gridColumns} from './adaptiveLayout';
 import {LOCAL_FILM_ARTWORK} from './miniFilmLocalArtwork';
 
 // Local user-provided artwork is preferred when present; otherwise use the official URL.
@@ -34,6 +35,7 @@ export default function MiniFilms() {
   const [selected,setSelected]=useState<MiniFilm|null>(null);
   const [group,setGroup]=useState<'All'|'Film designs'|'Multi-packs'>('All');
   const [error,setError]=useState('');
+  const [gridWidth,setGridWidth]=useState(0);
   const {width,height}=useWindowDimensions();
   const films=MINI_FILMS.filter(f=>group==='All'||f.group===group);
   const open=async(url:string)=>{setError('');try{await external(url);}catch{setError('Could not open the browser.');}};
@@ -46,7 +48,7 @@ export default function MiniFilms() {
     {expanded&&<View style={{gap:12,marginTop:12}}>
       <Text style={s.small}>FUJIFILM instax mini only. Film: 54 × 86 mm. Image: 46 × 62 mm. 10 exposures per cartridge.</Text>
       <View style={s.filters}>{(['All','Film designs','Multi-packs'] as const).map(g=><Pressable key={g} accessibilityRole="button" accessibilityState={{selected:g===group}} onPress={()=>setGroup(g)} style={[s.chip,g===group&&s.active]}><Text style={s.chipText}>{g}</Text></Pressable>)}</View>
-      <View style={s.grid}>{films.map(f=><Pressable key={f.id} accessibilityRole="button" accessibilityLabel={'View '+f.name} onPress={()=>{setError('');setSelected(f);}} style={({pressed})=>[s.card,{backgroundColor:f.accent,opacity:pressed?0.8:1}]}>
+      <View style={s.grid} onLayout={e=>setGridWidth(e.nativeEvent.layout.width)}>{films.map(f=><Pressable key={f.id} accessibilityRole="button" accessibilityLabel={'View '+f.name} onPress={()=>{setError('');setSelected(f);}} style={({pressed})=>[s.card,{backgroundColor:f.accent,opacity:pressed?0.8:1,width:gridWidth?Math.floor((gridWidth-(gridColumns(gridWidth,145,8,5)-1)*8)/gridColumns(gridWidth,145,8,5)):'100%'}]}>
         <FilmImage key={f.id} film={f}/>
         <Text style={s.cardTitle}>{f.name}</Text><Text style={s.small}>{f.exposures} exposures</Text>
         <View style={s.arrow}><Ionicons name="arrow-forward" size={18} color="#212121"/></View>
@@ -85,13 +87,13 @@ const s=StyleSheet.create({
   header:{flexDirection:'row',alignItems:'center',gap:12,padding:14,backgroundColor:'#F3F3F0',borderRadius:26},
   headerIcon:{backgroundColor:'#FFFF1E',borderRadius:18,width:48,height:48,alignItems:'center',justifyContent:'center'},
   heading:{fontSize:17,fontWeight:'700',color:'#212121'},small:{fontSize:12,color:'#565656',lineHeight:17},
-  filters:{flexDirection:'row',flexWrap:'wrap',gap:7},chip:{backgroundColor:'#E8E8E6',paddingHorizontal:12,paddingVertical:10,borderRadius:22},active:{backgroundColor:'#FFFF1E'},chipText:{fontSize:12,fontWeight:'700',color:'#212121'},
-  grid:{flexDirection:'row',flexWrap:'wrap',gap:8},card:{width:'48%',flexGrow:1,minWidth:125,padding:10,borderRadius:24,gap:5,overflow:'hidden'},
+  filters:{flexDirection:'row',flexWrap:'wrap',gap:7},chip:{minHeight:48,justifyContent:'center',backgroundColor:'#E8E8E6',paddingHorizontal:12,paddingVertical:10,borderRadius:22},active:{backgroundColor:'#FFFF1E'},chipText:{fontSize:12,fontWeight:'700',color:'#212121'},
+  grid:{flexDirection:'row',flexWrap:'wrap',gap:8},card:{flexGrow:0,minWidth:0,padding:10,borderRadius:24,gap:5,overflow:'hidden'},
   imageWell:{height:110,borderRadius:18,backgroundColor:'#FFFFFF',overflow:'hidden'},largeWell:{height:240,borderRadius:28},image:{width:'100%',height:'100%'},fallback:{flex:1,alignItems:'center',justifyContent:'center',padding:6},
   cardTitle:{fontSize:13,fontWeight:'700',color:'#212121'},arrow:{alignSelf:'flex-end',width:34,height:34,borderRadius:17,backgroundColor:'#FFFFFF',alignItems:'center',justifyContent:'center'},
   scrim:{flex:1,backgroundColor:'rgba(0,0,0,0.52)',justifyContent:'center',alignItems:'center',padding:12},sheet:{backgroundColor:'#FAFAF7',borderRadius:32,padding:20,gap:10,elevation:10},
   handle:{width:36,height:4,borderRadius:2,backgroundColor:'#C4C4BF',alignSelf:'center'},sheetTop:{flexDirection:'row',alignItems:'center',justifyContent:'space-between'},kicker:{fontSize:11,letterSpacing:1.6,fontWeight:'700',color:'#555'},
-  close:{width:44,height:44,borderRadius:22,backgroundColor:'#EAEAE5',alignItems:'center',justifyContent:'center'},hero:{borderRadius:30,padding:12},title:{fontSize:26,fontWeight:'800',color:'#212121'},body:{fontSize:15,lineHeight:22,color:'#333'},
+  close:{width:48,height:48,borderRadius:24,backgroundColor:'#EAEAE5',alignItems:'center',justifyContent:'center'},hero:{borderRadius:30,padding:12},title:{fontSize:26,fontWeight:'800',color:'#212121'},body:{fontSize:15,lineHeight:22,color:'#333'},
   spec:{flexDirection:'row',justifyContent:'space-between',gap:8,padding:13,backgroundColor:'#ECECE7',borderRadius:16},specLabel:{fontSize:13,color:'#666'},specValue:{fontSize:13,fontWeight:'700',color:'#212121'},subheading:{fontSize:17,fontWeight:'700',color:'#212121'},
   link:{fontSize:13,fontWeight:'600',color:'#333',textDecorationLine:'underline',paddingVertical:5},purchase:{minHeight:56,backgroundColor:'#FFFF1E',borderRadius:28,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:10},purchaseText:{fontSize:16,fontWeight:'800',color:'#212121'}
 });
