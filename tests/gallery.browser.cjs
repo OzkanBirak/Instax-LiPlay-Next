@@ -13,6 +13,7 @@ async function main(){
     await page.getByText('Make room for memories',{exact:true}).waitFor();
     await page.mouse.move(340,720);await page.mouse.down();await page.mouse.move(40,720,{steps:14});await page.mouse.up();
     await page.waitForFunction(()=>document.querySelector('[role="tab"][aria-selected="true"]')?.textContent?.includes('Device photos'));
+    await page.getByText('Browse local photos',{exact:true}).waitFor();
     await page.getByRole('tab',{name:'Instax'}).click();
     await page.waitForTimeout(350);
     await page.screenshot({path:'/tmp/gallery-empty.png'});
@@ -37,7 +38,7 @@ async function main(){
     const wav=Buffer.alloc(44+8000);wav.write('RIFF');wav.writeUInt32LE(wav.length-8,4);wav.write('WAVEfmt ',8);wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);wav.writeUInt32LE(8000,24);wav.writeUInt32LE(8000,28);wav.writeUInt16LE(1,32);wav.writeUInt16LE(8,34);wav.write('data',36);wav.writeUInt32LE(8000,40);wav.fill(128,44);
     const soundChooser=page.waitForEvent('filechooser');await page.getByRole('button',{name:'Attach sound'}).click();await (await soundChooser).setFiles({name:'sample.wav',mimeType:'audio/wav',buffer:wav});
     await page.getByText('Recorded sound',{exact:true}).waitFor({timeout:20000});
-    const play=page.getByRole('button',{name:'Play recording'});await play.waitFor();await play.click();
+    const play=page.getByRole('button',{name:'Play recording'});await play.waitFor();await play.click();await page.getByRole('button',{name:'Pause recording'}).waitFor({timeout:5000});
     await page.getByRole('button',{name:'Save original audio'}).waitFor();
     await page.screenshot({path:'/tmp/gallery-viewer.png'});
     const soundDownload=page.waitForEvent('download');await page.getByRole('button',{name:'Save original audio'}).click();assert.deepEqual(await fs.readFile(await (await soundDownload).path()),wav);

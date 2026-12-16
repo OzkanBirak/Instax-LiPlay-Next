@@ -35,7 +35,7 @@ function ZoomPhoto({uri,identity,onNavigate,error,palette,reduced}:{uri?:string;
       else if(Math.abs(g.dx)>Math.abs(g.dy)*1.2)x.setValue(clamp(g.dx,-latest.current.layout.width,latest.current.layout.width));
     },
     onPanResponderRelease:(_,g)=>{const initial=start.current;
-      if(!initial.pinched&&current.current.scale<=1.01){const direction=swipeDirection(g.dx,g.dy,g.vx,latest.current.layout.width);if(direction)latest.current.onNavigate(direction);if(latest.current.reduced)x.setValue(0);else Animated.spring(x,{toValue:0,useNativeDriver:true,bounciness:0,speed:25}).start();}
+      if(!initial.pinched&&current.current.scale<=1.01){const direction=swipeDirection(g.dx,g.dy,g.vx,latest.current.layout.width);if(direction)latest.current.onNavigate(direction);if(latest.current.reduced)x.setValue(0);else Animated.spring(x,{toValue:0,useNativeDriver:Platform.OS!=='web',bounciness:0,speed:25}).start();}
       else if(current.current.scale<1.02)reset();setZoomLabel(current.current.scale);
     },
     onPanResponderTerminate:()=>{if(current.current.scale<=1.01)reset();setZoomLabel(current.current.scale);},
