@@ -291,6 +291,21 @@ export const CREDIT_GROUPS: CreditGroup[] = [
     "title": "Runtime dependencies",
     "entries": [
       {
+        "name": "expo-audio",
+        "detail": "~1.1.1 - MIT - Gallery audio playback.",
+        "url": "https://www.npmjs.com/package/expo-audio"
+      },
+      {
+        "name": "expo-image",
+        "detail": "~3.0.11 - MIT - Gallery thumbnail loading and caching.",
+        "url": "https://www.npmjs.com/package/expo-image"
+      },
+      {
+        "name": "expo-haptics",
+        "detail": "~15.0.8 - MIT - Gallery selection feedback.",
+        "url": "https://www.npmjs.com/package/expo-haptics"
+      },
+      {
         "name": "expo-media-library",
         "detail": "~18.2.1 - SDK 54 photo-library saving of finished PNG compositions.",
         "url": "https://www.npmjs.com/package/expo-media-library"

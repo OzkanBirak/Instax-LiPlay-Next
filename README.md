@@ -59,6 +59,10 @@ Settings > Mini Films lists all 23 Mini products in the supplied Fujifilm US cat
 
 Settings > Camera Specifications includes a browser-only BLE service probe that connects briefly, discovers characteristic properties and disconnects without sending application commands. Print Studio > Prepare Print JPEG exports the finished 600 x 800 composition as a checked baseline JPEG on web, including QR verification when present. The offline protocol planner tests the candidate chunk negotiation, indexed acknowledgements, fragmentation and transfer cancellation. Physical transfer, printing, audio extraction and native BLE remain disabled. See [hardware validation guide](docs/HARDWARE_VALIDATION.md). Special thanks to [splch](https://github.com/splch/instax-print) and hermanneduard for their research.
 
+## Gallery
+
+Open Gallery from Home or the navigation rail. Swipe horizontally or use the Instax and Device tabs. The Instax tab keeps original camera-exported, edited, and sound-recorded media with independent status indicators and filters. Device shows the photos permitted by Android or iOS, using paginated media queries; the browser uses the system file picker instead. Open a photo to zoom, swipe, play an associated recording, or begin a non-destructive Print Studio edit. Saved Print Studio PNGs and verified Sound Archive pairs are included automatically. Direct LiPlay media/audio commands remain blocked pending device-specific hardware verification; use the official Transfer Printed Images to Phone workflow, then import its saved files. See [Gallery integration and validation](docs/GALLERY.md).
+
 ## Sound Archive (experimental)
 
 Settings > Sound Archive imports a user-confirmed photo/audio pair, extracts JPEG EXIF capture time when available, preserves original bytes in a dated, restorable ZIP with SHA-256 manifest, and creates an on-device, decoded Drive-folder QR for the 600 × 800 print export. Manual Drive import is available on all platforms. A regular web browser can optionally authorize a configured Google Web OAuth client and upload the three files using Drive API v3, with private default sharing and an explicit link-sharing option. No account credentials are committed. Direct camera audio acquisition, native OAuth, persistent upload queues, and actual hardware printing remain unverified or unimplemented. See [Sound Archive setup and research](docs/SOUND_ARCHIVE.md).
@@ -202,6 +206,9 @@ Thank you to the open-source maintainers, researchers and authors listed below. 
 
 ### Runtime dependencies
 
+- [expo-audio](https://www.npmjs.com/package/expo-audio) - ~1.1.1 - MIT - Gallery audio playback.
+- [expo-image](https://www.npmjs.com/package/expo-image) - ~3.0.11 - MIT - Gallery thumbnail loading and caching.
+- [expo-haptics](https://www.npmjs.com/package/expo-haptics) - ~15.0.8 - MIT - Gallery selection feedback.
 - [expo-media-library](https://www.npmjs.com/package/expo-media-library) - ~18.2.1 - SDK 54 photo-library saving of finished PNG compositions.
 - [react-native-svg](https://www.npmjs.com/package/react-native-svg) - 15.12.1 - SDK 54 vector annotation preview.
 - [@react-native-community/slider](https://www.npmjs.com/package/@react-native-community/slider) - 5.0.1 - SDK 54 accessible brush and date stamp sliders.

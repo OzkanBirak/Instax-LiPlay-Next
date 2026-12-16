@@ -1,11 +1,11 @@
 import { decodeInstaxPacket } from './instaxPacket';
 export type CapabilityState='unknown'|'observed'|'verified';
-export type Capability='transport'|'framing'|'statusRead'|'imageUpload'|'printCommit'|'customFrameWrite'|'physicalShortcuts'|'liveView'|'remoteCapture'|'audioRead'|'mediaDatabase'|'nativeQr'|'usbMedia';
+export type Capability='transport'|'framing'|'statusRead'|'imageUpload'|'printCommit'|'customFrameWrite'|'physicalShortcuts'|'liveView'|'remoteCapture'|'imageReceive'|'audioRead'|'mediaDatabase'|'nativeQr'|'usbMedia';
 /** Application-level evidence for this project; not editable by users or device names.
  * APK, community and firmware strings corroborate subsystems but do not establish a verified session. Observed is not permission to send commands. */
 export const LIPLAY_CAPABILITIES:Readonly<Record<Capability,CapabilityState>>=Object.freeze({
  transport:'observed',framing:'observed',statusRead:'observed',imageUpload:'observed',
- printCommit:'observed',customFrameWrite:'observed',physicalShortcuts:'observed',liveView:'observed',remoteCapture:'observed',audioRead:'observed',mediaDatabase:'observed',nativeQr:'observed',usbMedia:'unknown'
+ printCommit:'observed',customFrameWrite:'observed',physicalShortcuts:'observed',liveView:'observed',remoteCapture:'observed',imageReceive:'unknown',audioRead:'observed',mediaDatabase:'observed',nativeQr:'observed',usbMedia:'unknown'
 });
 export function requireVerified(capability:Capability):void {
  if(LIPLAY_CAPABILITIES[capability]!=='verified')throw new Error('LiPlay hardware operation blocked: '+capability+' is not verified.');

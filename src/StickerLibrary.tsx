@@ -5,6 +5,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SOURCES, LIBRARY_KEY, MAX_BATCH, MAX_LIBRARY, cleanStickerName, type LibrarySticker, type StickerSource, type StickerInput } from './stickerModel';
+import {importGalleryPhoto} from './gallery/store';
 import { storeSticker, deleteStoredSticker } from './stickerStorage';
 import type { IncomingStickers } from './incomingStickers';
 import { KeyboardStickerReceiver, type KeyboardFrame } from './keyboardStickerReceiver';
@@ -16,8 +17,8 @@ const guides:Record<StickerSource,{text:string;url?:string}>={
   Files:{text:'Select one or more PNG, WebP or JPEG files from the system picker. Static stickers keep their existing transparency; JPEG backgrounds are not removed.'},
   Shared:{text:'Review the images received through the Android share menu. Choose the original source if known, then confirm import. No image is saved until you approve it.'}
 };
-type Props={visible:boolean;ready:boolean;library:LibrarySticker[];onChange:(items:LibrarySticker[])=>void;onClose:()=>void;onAdd:(item:LibrarySticker)=>void;inUse:(id:string)=>boolean;incoming:IncomingStickers};
-export default function StickerLibrary({visible,ready,library,onChange,onClose,onAdd,inUse,incoming}:Props){
+type Props={visible:boolean;ready:boolean;library:LibrarySticker[];onChange:(items:LibrarySticker[])=>void;onClose:()=>void;onAdd:(item:LibrarySticker)=>void;inUse:(id:string)=>boolean;incoming:IncomingStickers;onGalleryImported:()=>void};
+export default function StickerLibrary({visible,ready,library,onChange,onClose,onAdd,inUse,incoming,onGalleryImported}:Props){
   const [source,setSource]=useState<StickerSource>('Files'),[filter,setFilter]=useState<StickerSource|'All'>('All');
   const [status,setStatus]=useState(''),[busy,setBusy]=useState(false),[deleting,setDeleting]=useState<string|null>(null);
   const [keyboardOpen,setKeyboardOpen]=useState(false),[keyboardFrames,setKeyboardFrames]=useState<KeyboardFrame[]>([]),[frameIndex,setFrameIndex]=useState(0),[receiverKey,setReceiverKey]=useState(0);
@@ -52,6 +53,14 @@ export default function StickerLibrary({visible,ready,library,onChange,onClose,o
       }catch(e){failed++;last=String(e);}
     }
     setFilter('All');setStatus(added+' imported, '+duplicates+' already saved, '+failed+' rejected.'+(last?' '+last:''));return failed===0;
+  }
+  async function importSharedGallery(printed:boolean){
+    if(!incoming.files.length)throw Error('No shared image files were supplied.');
+    if(incoming.files.length>MAX_BATCH)throw Error('Select no more than 12 images at a time.');
+    let count=0;let last='';
+    for(const file of incoming.files){try{await importGalleryPhoto(file,{source:printed?'camera-export':'device-import',kinds:printed?['printed','transferred']:[]});count++;}catch(e){last=String(e);}}
+    if(count!==incoming.files.length){setStatus(count+' saved to Gallery. '+last+' You can retry safely or discard the remaining share.');return;}
+    incoming.clear();onGalleryImported();
   }
   async function pickFiles(){
     const result=await DocumentPicker.getDocumentAsync({type:['image/png','image/webp','image/jpeg','image/webp.wasticker','application/octet-stream'],multiple:true,copyToCacheDirectory:true});
@@ -91,6 +100,8 @@ export default function StickerLibrary({visible,ready,library,onChange,onClose,o
             <Text style={s.note}>Only approved local image files will be imported. No links or chat data are downloaded.</Text>
             {incoming.files.slice(0,MAX_BATCH).map((f,i)=><Text key={i} numberOfLines={1} style={s.body}>{cleanStickerName(f.name)}</Text>)}
             <Pressable disabled={busy||!ready||!incoming.files.length} accessibilityRole="button" onPress={()=>void run(async()=>{await importFiles(incoming.files,source);incoming.clear();})} style={[s.primary,(busy||!ready||!incoming.files.length)&&s.disabled]}><Text style={s.label}>Import shared images</Text></Pressable>
+            <Pressable disabled={busy||!ready||!incoming.files.length} accessibilityRole="button" onPress={()=>void run(()=>importSharedGallery(false))} style={s.secondary}><Text style={s.label}>Save originals to Gallery</Text></Pressable>
+            <Pressable disabled={busy||!ready||!incoming.files.length} accessibilityRole="button" onPress={()=>void run(()=>importSharedGallery(true))} style={s.secondary}><Text style={s.label}>Save as printed camera transfers</Text></Pressable>
             <Pressable accessibilityRole="button" disabled={busy} onPress={()=>{incoming.clear();setStatus('Shared images discarded.');}} style={s.secondary}><Text style={s.label}>Discard share</Text></Pressable>
           </View>:<View style={s.wrap}>
             <Pressable disabled={busy||!ready} accessibilityRole="button" onPress={()=>void run(pickFiles)} style={[s.primary,(busy||!ready)&&s.disabled]}><Ionicons name="folder-open-outline" size={19}/><Text style={s.label}>Import Files</Text></Pressable>

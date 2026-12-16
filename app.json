@@ -5,7 +5,7 @@
     "scheme": "instaxliplaynext",
     "version": "0.1.0",
     "orientation": "default",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "newArchEnabled": false,
     "android": {
       "package": "dev.instax.liplaynext",
@@ -15,7 +15,8 @@
         "BLUETOOTH_CONNECT",
         "BLUETOOTH_SCAN",
         "ACCESS_FINE_LOCATION",
-        "READ_MEDIA_IMAGES"
+        "READ_MEDIA_IMAGES",
+        "READ_MEDIA_VISUAL_USER_SELECTED"
       ]
     },
     "web": {
@@ -40,11 +41,18 @@
       [
         "expo-media-library",
         {
-          "photosPermission": false,
+          "photosPermission": "Allow Instax LiPlay Next to browse the photos you choose for Gallery.",
           "savePhotosPermission": "Allow Instax LiPlay Next to save your edited prints.",
           "granularPermissions": [
             "photo"
           ]
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "recordAudioAndroid": false,
+          "microphonePermission": false
         }
       ]
     ]
