@@ -38,5 +38,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: adaptive-browser-screenshots
-          path: adaptive-*.png
+          path: |
+            adaptive-*.png
+            gallery-*.png
           if-no-files-found: warn

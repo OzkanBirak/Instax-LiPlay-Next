@@ -16,7 +16,7 @@ async function main(){
     await page.getByText('Browse local photos',{exact:true}).waitFor();
     await page.getByRole('tab',{name:'Instax'}).click();
     await page.waitForTimeout(350);
-    await page.screenshot({path:'/tmp/gallery-empty.png'});
+    await page.screenshot({path:'gallery-empty.png'});
     await page.getByRole('tab',{name:'Device photos'}).click();
     await page.getByText('Browse local photos',{exact:true}).waitFor();
     await page.getByRole('tab',{name:'Instax'}).click();
@@ -32,7 +32,7 @@ async function main(){
     await importPhoto('edited');await importPhoto('transferred');
     const tile=page.getByRole('button',{name:'sample.png, Printed image, Transferred image, Edited image'});
     await tile.waitFor();assert.equal(await tile.count(),1);
-    await page.waitForTimeout(350);await page.screenshot({path:'/tmp/gallery-full.png'});
+    await page.waitForTimeout(350);await page.screenshot({path:'gallery-full.png'});
     await tile.click();await page.getByRole('button',{name:'Close image viewer'}).waitFor();
     await page.getByRole('button',{name:'Zoom in'}).click();await page.getByRole('button',{name:'Reset image zoom'}).click();
     const wav=Buffer.alloc(44+8000);wav.write('RIFF');wav.writeUInt32LE(wav.length-8,4);wav.write('WAVEfmt ',8);wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);wav.writeUInt32LE(8000,24);wav.writeUInt32LE(8000,28);wav.writeUInt16LE(1,32);wav.writeUInt16LE(8,34);wav.write('data',36);wav.writeUInt32LE(8000,40);wav.fill(128,44);
@@ -40,15 +40,15 @@ async function main(){
     await page.getByText('Recorded sound',{exact:true}).waitFor({timeout:20000});
     const play=page.getByRole('button',{name:'Play recording'});await play.waitFor();await play.click();await page.getByRole('button',{name:'Pause recording'}).waitFor({timeout:5000});
     await page.getByRole('button',{name:'Save original audio'}).waitFor();
-    await page.screenshot({path:'/tmp/gallery-viewer.png'});
+    await page.screenshot({path:'gallery-viewer.png'});
     const soundDownload=page.waitForEvent('download');await page.getByRole('button',{name:'Save original audio'}).click();assert.deepEqual(await fs.readFile(await (await soundDownload).path()),wav);
     const download=page.waitForEvent('download');await page.getByRole('button',{name:'Save original',exact:true}).click();assert.deepEqual(await fs.readFile(await (await download).path()),bytes);
     await page.getByRole('button',{name:'Close image viewer'}).click();
     await page.reload();await open();
     await page.getByRole('button',{name:'sample.png, Printed image, Sound-recorded image, Transferred image, Edited image'}).waitFor();
     await page.setViewportSize({width:800,height:1000});
-    await page.screenshot({path:'/tmp/gallery-tablet.png'});
-    await page.emulateMedia({colorScheme:'dark'});await page.waitForTimeout(200);await page.screenshot({path:'/tmp/gallery-dark.png'});
+    await page.screenshot({path:'gallery-tablet.png'});
+    await page.emulateMedia({colorScheme:'dark'});await page.waitForTimeout(200);await page.screenshot({path:'gallery-dark.png'});
     await page.setViewportSize({width:320,height:480});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2));
     assert.deepEqual(errors,[]);
     console.log('Gallery import, status deduplication, viewer, audio, exact-byte export, persistence, and viewport resizing passed.');
