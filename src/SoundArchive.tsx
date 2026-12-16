@@ -5,6 +5,7 @@ import { buildArchive, buildQr, captureTime, readExifCapture, driveFolderLink, r
 import { readArchiveMedia, saveLocalArchive, shareLocalArchive, restoreArchivePhoto } from './archiveStorage';
 import {dcfPairHint,inspectWave} from './protocol/cameraMedia';
 import LegacySoundLookup from './LegacySoundLookup';
+import {addGalleryArchive} from './galleryStorage';
 import { authorizeDrive, canUseDriveAuth, loadGoogleIdentity, uploadArchive } from './driveArchive';
 
 type Picked=Media&{uri:string};
@@ -37,14 +38,16 @@ export default function SoundArchive({onApply}:{onApply:(photoUri:string,qr:QrLa
       if(Platform.OS!=='web')await saveLocalArchive(a);
       const p=a.files[0],audio=a.files[1];
       setPhoto({...p,uri});setSound({...audio,uri:''});setTime(a.capture.local.replace('T',' '));setOffset(a.capture.offset||'');setExif(a.capture.source==='exif');setPaired(true);
-      setWaveInfo('');setArchive(a);setSaved(true);setLink('');setConfirmed(false);setMessage('Backup restored and original media checksums verified. You can retry the Drive upload.');
+      setWaveInfo('');setArchive(a);setSaved(true);setLink('');setConfirmed(false);
+      try{await addGalleryArchive(a);setMessage('Backup restored, checksums verified, and media added to Gallery.');}catch(e){setMessage('Backup restored, but Gallery storage failed: '+String(e));}
     }catch(e){setMessage(String(e));}finally{setBusy(false);}
   }
   async function backup(){
     if(!photo||!sound||!paired)return;
     setBusy(true);setMessage('');
     try{const a=buildArchive(photo,sound,captureTime(time,offset,exif?'exif':'user-confirmed'));
-      await saveLocalArchive(a);setArchive(a);setSaved(true);setConfirmed(false);setLink('');setMessage(Platform.OS==='web'?'ZIP download requested. Verify that it was saved.':'Local ZIP saved. Export a second copy before uploading.');
+      await saveLocalArchive(a);setArchive(a);setSaved(true);setConfirmed(false);setLink('');
+      try{await addGalleryArchive(a);setMessage(Platform.OS==='web'?'ZIP download requested and media saved to Gallery.':'Local ZIP and Gallery media saved. Export a second copy before uploading.');}catch(e){setMessage('Backup completed, but Gallery storage failed: '+String(e));}
     }catch(e){setMessage(String(e));}finally{setBusy(false);}
   }
   async function sync(){

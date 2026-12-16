@@ -14,6 +14,9 @@ import { processImageNative } from './imageRender';
 import CameraSpecifications from './CameraSpecifications';
 import MiniFilms from './MiniFilms';
 import SoundArchive from './SoundArchive';
+import Gallery from './Gallery';
+import {importGalleryImage} from './galleryStorage';
+import {useGalleryPalette} from './galleryTheme';
 import ArchiveQr from './ArchiveQr';
 import { qrRuns, verifyPrintQr, type QrLayout } from './soundArchive';
 import { finalizeNativeAnnotations, readArchiveMedia } from './archiveStorage';
@@ -41,7 +44,7 @@ import AdaptiveEditor from './AdaptiveEditor';
 import RememberedScroll,{type ScrollMemory} from './RememberedScroll';
 import { getEditorLayout, validFold, singleArea, navigationRailWidth, fitPrintPreview, type FoldInfo } from './adaptiveLayout';
 
-type Screen = 'home' | 'connect' | 'devices' | 'editor' | 'frames' | 'shortcuts' | 'settings' | 'remote';
+type Screen = 'home' | 'connect' | 'devices' | 'editor' | 'frames' | 'shortcuts' | 'settings' | 'remote' | 'gallery';
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 type Shortcut = { frameId: string; filter: FilterName };
 const FILTERS: FilterName[] = ['normal', 'warm', 'cool', 'mono'];
@@ -99,6 +102,7 @@ function MonoButton({ name, label, onPress }: {name:IconName;label:string;onPres
 export default function App(){return <SafeAreaProvider><Workspace/></SafeAreaProvider>;}
 function Workspace() {
   const photographyTips=usePhotographyTips();
+  const galleryPalette=useGalleryPalette();
   const [screen,setScreen]=useState<Screen>('home');
   const scrollMemory=useRef<ScrollMemory>({}).current;
   const [photo,setPhoto]=useState<string|null>(null);
@@ -368,13 +372,14 @@ function Workspace() {
           show('Prepared baseline JPEG ('+result.bytes+' bytes, quality '+result.quality+'). Camera size limit not verified. No transfer sent.');return;
         }
         const a=document.createElement('a');a.download=name;a.href=cv.toDataURL('image/png');a.click();
-        show('Edited 600 × 800 PNG download requested. No camera print command was sent.');
+        try{await importGalleryImage(a.href,{name,mime:'image/png',width:WIDTH,height:HEIGHT},['edited']);show('Edited PNG download requested and saved to Instax Gallery.');}
+        catch(e){show('PNG download requested, but Gallery storage failed: '+String(e));}
       } else {
         if(!previewRef.current)throw new Error('The image is not ready yet.');
         for(const st of stickers)await new Promise<void>((resolve,reject)=>Image.getSize(st.uri,()=>resolve(),()=>reject(Error('A sticker file is missing or unreadable.'))));
         const uri=await captureRef(previewRef,{format:'png',quality:1,result:'tmpfile',width:WIDTH,height:HEIGHT});
         const finished=ink.length||stampLayout||archiveQr?await finalizeNativeAnnotations(uri,ink,stampLayout,archiveQr):uri;
-        if(destination==='save'){await saveEditedPhoto(finished,name);show('Edited photo saved to your photo library (600 × 800 PNG).');}
+        if(destination==='save'){await saveEditedPhoto(finished,name);try{await importGalleryImage(finished,{name,mime:'image/png',width:WIDTH,height:HEIGHT},['edited']);show('Edited photo saved to device and Instax Gallery (600 × 800 PNG).');}catch(e){show('Photo saved to device, but Gallery storage failed: '+String(e));}}
         else{if(!await Sharing.isAvailableAsync())throw Error('Sharing is unavailable on this device.');await Sharing.shareAsync(finished,{mimeType:'image/png',dialogTitle:'Share the 600 × 800 Instax design'});show('The edited image is ready in the share sheet.');}
       }
     }catch(e){show('Export error: '+String(e));}finally{savingRef.current=false;setSaving(false);}
@@ -413,7 +418,7 @@ function Workspace() {
     <View style={{width:48}}/>
   </View>;
   const Navigation=<View style={styles.navBar}>
-    {([{id:'home',icon:'home-outline'},{id:'devices',icon:'bluetooth-outline'},{id:'frames',icon:'albums-outline'},{id:'shortcuts',icon:'grid-outline'}] as {id:Screen;icon:IconName}[]).map(n=>
+    {([{id:'home',icon:'home-outline'},{id:'devices',icon:'bluetooth-outline'},{id:'gallery',icon:'images-outline'},{id:'frames',icon:'albums-outline'},{id:'shortcuts',icon:'grid-outline'}] as {id:Screen;icon:IconName}[]).map(n=>
       <TouchableOpacity accessibilityRole="button" accessibilityLabel={n.id} accessibilityState={{selected:screen===n.id}} key={n.id} onPress={()=>selectNav(n.id)} style={[styles.navItem,screen===n.id&&{backgroundColor:C.dark}]}>
         <Ionicons name={n.icon} size={20} color={screen===n.id?C.white:C.ink}/>
       </TouchableOpacity>)}
@@ -437,19 +442,19 @@ function Workspace() {
         {presets.filter(p=>p.id!=='classic'&&p.id!=='neon').map(p=><TouchableOpacity key={p.id} accessibilityRole="button" onPress={()=>{setPresets(old=>old.filter(x=>x.id!==p.id));setShortcuts(old=>old.map(x=>x.frameId===p.id?{...x,frameId:'classic'}:x));show('Saved frame removed: '+p.name);}} style={{padding:10}}><Text style={{color:'#873838'}}>Remove saved frame: {p.name}</Text></TouchableOpacity>)}
 
   </View>;
-  return <SafeAreaView style={{flex:1,backgroundColor:screen==='editor'||screen==='connect'||screen==='remote'?C.dark:C.canvas}}><View style={styles.outer} onLayout={e=>{const {width,height}=e.nativeEvent.layout;setRootSize(old=>old?.width===width&&old?.height===height?old:{width,height});}}>
+  return <SafeAreaView style={{flex:1,backgroundColor:screen==='gallery'?galleryPalette.background:screen==='editor'||screen==='connect'||screen==='remote'?C.dark:C.canvas}}><View style={[styles.outer,screen==='gallery'&&{backgroundColor:galleryPalette.background}]} onLayout={e=>{const {width,height}=e.nativeEvent.layout;setRootSize(old=>old?.width===width&&old?.height===height?old:{width,height});}}>
     {FoldObserver&&<FoldObserver pointerEvents="none" style={StyleSheet.absoluteFillObject} onFoldChanged={e=>setReportedFold(e.nativeEvent.fold||null)}/>}
-    <StatusBar barStyle={screen==='editor'||screen==='connect'||screen==='remote'?'light-content':'dark-content'}/>
+    <StatusBar barStyle={screen==='gallery'?(galleryPalette.dark?'light-content':'dark-content'):screen==='editor'||screen==='connect'||screen==='remote'?'light-content':'dark-content'}/>
     {railWidth>0&&<ScrollView style={[styles.desktopRail,{width:railWidth}]} contentContainerStyle={{padding:railWidth<200?8:16,gap:6}} showsVerticalScrollIndicator={false}>
       {railWidth>=200&&<><Text style={{fontSize:14,fontWeight:'700',letterSpacing:2,color:C.ink}}>INSTAX / NEXT</Text>
       <Text style={{fontSize:43,lineHeight:48,marginTop:20,color:C.ink,fontWeight:'500'}}>Print.{"\n"}Create.{"\n"}Repeat.</Text>
       <Text style={{color:C.muted,fontSize:15,lineHeight:23,marginTop:16}}>An independent workspace for camera connections, frame design, and 600 × 800 print compositions.</Text>
       <View style={{height:1,backgroundColor:'#CCCCCC',marginVertical:35}}/>
       <Text style={{fontSize:12,fontWeight:'700',letterSpacing:1.5,color:C.muted}}>WORKSPACE</Text></>}
-      {([['home','Home','home-outline'],['devices','Devices','bluetooth-outline'],['editor','Print Studio','image-outline'],['remote','Remote Shooting','camera-outline'],['frames','Frames','albums-outline'],['shortcuts','Shortcuts','grid-outline'],['settings','Settings','settings-outline']] as [Screen,string,IconName][]).map(([s,l,i])=><TouchableOpacity key={s} accessibilityRole="button" accessibilityLabel={l} accessibilityState={{selected:screen===s}} onPress={()=>selectNav(s)} style={[styles.railLink,railWidth<200&&{padding:8,justifyContent:'center',minHeight:56},screen===s&&{backgroundColor:C.neon}]}><Ionicons name={i} size={22} color={C.ink}/>{railWidth>=200&&<Text style={{fontWeight:'600',fontSize:15,flexShrink:1}}>{l}</Text>}</TouchableOpacity>)}
+      {([['home','Home','home-outline'],['devices','Devices','bluetooth-outline'],['gallery','Gallery','images-outline'],['editor','Print Studio','image-outline'],['remote','Remote Shooting','camera-outline'],['frames','Frames','albums-outline'],['shortcuts','Shortcuts','grid-outline'],['settings','Settings','settings-outline']] as [Screen,string,IconName][]).map(([s,l,i])=><TouchableOpacity key={s} accessibilityRole="button" accessibilityLabel={l} accessibilityState={{selected:screen===s}} onPress={()=>selectNav(s)} style={[styles.railLink,railWidth<200&&{padding:8,justifyContent:'center',minHeight:56},screen===s&&{backgroundColor:C.neon}]}><Ionicons name={i} size={22} color={C.ink}/>{railWidth>=200&&<Text style={{fontWeight:'600',fontSize:15,flexShrink:1}}>{l}</Text>}</TouchableOpacity>)}
       {railWidth>=200&&<Text style={{marginTop:24,color:C.muted,fontSize:12}}>LiPlay Next · Preview build v0.1</Text>}
     </ScrollView>}
-    <View style={[styles.phone,(screen==='editor'||screen==='connect'||screen==='remote')&&{backgroundColor:C.dark}]}>
+    <View style={[styles.phone,screen==='gallery'&&{backgroundColor:galleryPalette.background},(screen==='editor'||screen==='connect'||screen==='remote')&&{backgroundColor:C.dark}]}>
       <View style={(screen==='editor'||screen==='remote')?{flex:1}:{position:'absolute',left:ordinaryArea.x,top:ordinaryArea.y,width:ordinaryArea.width,height:ordinaryArea.height}}>
       {screen==='home'&&<RememberedScroll key="home" memory={scrollMemory} slot="home" contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={styles.topRow}><Round name="menu-outline" onPress={()=>selectNav('settings')} size={56}/><Round name="notifications-outline" inverted onPress={()=>show('No notifications.')} size={56}/></View>
@@ -485,6 +490,13 @@ function Workspace() {
         <View style={{marginTop:12}}><Pill onPress={()=>selectNav('remote')} icon="camera-outline">Remote Shooting</Pill></View>
         <Text style={styles.notice}>Device profiles are visible on desktop, but a native RFCOMM bridge is not yet available outside Android. Printing remains disabled until the protocol is verified.</Text>
       </RememberedScroll>}
+      {screen==='gallery'&&<Gallery onBack={()=>selectNav('home')} onDevices={()=>selectNav('devices')} onEdit={(uri,item)=>{
+        setArchiveQr(null);setStickers([]);setSelectedSticker(null);setCaption('');setFilter('normal');
+        if(item.kind==='instax'&&item.record.capture?.source==='user-confirmed'){loadPhoto(uri,{origin:'archive',eventTime:localStampNow(),confirmedCapture:item.record.capture.local,confirmedOffset:item.record.capture.offset});}
+        else if(item.kind==='device')loadPhoto(uri,{origin:'gallery',eventTime:localStampNow(),assetId:item.asset.id,libraryDate:item.asset.creationTime});
+        else loadPhoto(uri,{origin:'file',eventTime:localStampNow(),fileModified:item.record.modifiedAt});
+        selectNav('editor');show('Original photo loaded from Gallery.');
+      }}/>}
       {screen==='remote'&&<RemoteShooting layout={remoteLayout} scrollMemory={scrollMemory} device={activeDevice} onBack={()=>selectNav('home')} onDevices={()=>selectNav('devices')} onEdit={(uri,shutterTime)=>{setArchiveQr(null);setStickers([]);setSelectedSticker(null);setCaption('');setFilter('normal');loadPhoto(uri,{origin:'remote-demo',eventTime:shutterTime});selectNav('editor');show('Local demo image loaded. No remote camera capture occurred.');}}/>}
       {screen==='editor'&&<AdaptiveEditor scrollMemory={scrollMemory} layout={editorLayout} onSwap={()=>setSwapped(v=>!v)} header={<View style={styles.editorHeader}><Round name="chevron-back-outline" inverted onPress={()=>selectNav('home')} size={44}/><View style={styles.statusChip}><Text style={{color:C.white,fontSize:15,fontWeight:'600'}}>{activeDevice?.name||'LiPlay Studio'}</Text><Text style={{color:C.neon,fontSize:12}}>● {activeDevice?.connected?'Connected':'Preview Mode'}</Text></View></View>} renderPreview={width=><FilmPreview shotRef={previewRef} previewWidth={width} photo={compareOriginal?photo:(processedCurrent||photo)} border={border} color={borderColor} caption={caption} filter={filter} stickers={stickers} qr={archiveQr} ink={draft?[...ink,draft]:ink} stamp={stampLayout} drawing={drawing} penOnly={penOnly} onInk={handleInk}/>} tools={<>
         <View style={styles.toolRow}>
@@ -586,6 +598,7 @@ function Workspace() {
         <SectionHeading title="Application Modules"/>
         <Pill onPress={()=>selectNav('devices')} icon="bluetooth-outline">Device Management</Pill>
         <View style={{marginTop:12}}><Pill onPress={()=>selectNav('remote')} icon="camera-outline">Remote Shooting</Pill></View>
+        <View style={{marginTop:12}}><Pill onPress={()=>selectNav('gallery')} icon="images-outline">Gallery</Pill></View>
         <View style={{marginTop:12}}><Pill onPress={()=>selectNav('frames')} icon="layers-outline">Frame Studio</Pill></View>
         <View style={{marginTop:12}}><Pill onPress={()=>setLibraryOpen(true)} icon="happy-outline">Sticker Library</Pill></View>
         <Text style={styles.notice}>Camera firmware is not modified. Unverified print commands are never sent.</Text>
@@ -596,11 +609,11 @@ function Workspace() {
         <SoundArchive onApply={(uri,qr,capture)=>{setStickers([]);setSelectedSticker(null);setCaption('');setFilter('normal');loadPhoto(uri,{origin:'archive',eventTime:localStampNow(),confirmedCapture:capture.local,confirmedOffset:capture.offset});setArchiveQr(qr);setScreen('editor');show('Drive QR added to the new print composition.');}}/>
         <Acknowledgements/>
       </RememberedScroll>}
-      {!railWidth&&screen!=='connect'&&screen!=='editor'&&screen!=='remote'&&Navigation}
+      {!railWidth&&screen!=='connect'&&screen!=='editor'&&screen!=='remote'&&screen!=='gallery'&&Navigation}
       {Boolean(message)&&<TouchableOpacity onPress={()=>setMessage('')} style={[styles.message,screen==='editor'&&{backgroundColor:'#4B4B4B'},screen==='editor'&&{left:editorLayout.tools.x+8,right:mainWidth-editorLayout.tools.x-editorLayout.tools.width+8,bottom:Math.max(8,viewportHeight-editorLayout.tools.y-editorLayout.tools.height+8)}]}><Ionicons name="information-circle-outline" color={C.neon} size={21}/><Text style={{fontSize:12,color:C.white,flex:1}}>{message}</Text><Ionicons name="close" color={C.white} size={16}/></TouchableOpacity>}
       </View>
       <Onboarding visible={tourVisible} onFinish={finishTour}/>
-      <StickerLibrary visible={libraryOpen} ready={libraryReady} library={library} onChange={setLibrary} onClose={()=>setLibraryOpen(false)} onAdd={addLibrarySticker} inUse={stickerInUse} incoming={incomingStickers}/>
+      <StickerLibrary visible={libraryOpen} ready={libraryReady} library={library} onChange={setLibrary} onClose={()=>setLibraryOpen(false)} onAdd={addLibrarySticker} inUse={stickerInUse} incoming={incomingStickers} onGallerySaved={message=>{setLibraryOpen(false);setScreen('gallery');show(message);}}/>
     </View>
   </View></SafeAreaView>;
 }

@@ -8,6 +8,8 @@ import { SOURCES, LIBRARY_KEY, MAX_BATCH, MAX_LIBRARY, cleanStickerName, type Li
 import { storeSticker, deleteStoredSticker } from './stickerStorage';
 import type { IncomingStickers } from './incomingStickers';
 import { KeyboardStickerReceiver, type KeyboardFrame } from './keyboardStickerReceiver';
+import {importGalleryImage} from './galleryStorage';
+import {MAX_GALLERY_BYTES} from './galleryModel';
 
 const guides:Record<StickerSource,{text:string;url?:string}>={
   Telegram:{text:'On Telegram Desktop, right-click an accessible static sticker and choose Save File As when available. Select the saved WebP or PNG here. TGS and WebM are animated; export a still PNG first. Pack links do not give this app access to your chats.',url:'https://core.telegram.org/stickers'},
@@ -16,8 +18,8 @@ const guides:Record<StickerSource,{text:string;url?:string}>={
   Files:{text:'Select one or more PNG, WebP or JPEG files from the system picker. Static stickers keep their existing transparency; JPEG backgrounds are not removed.'},
   Shared:{text:'Review the images received through the Android share menu. Choose the original source if known, then confirm import. No image is saved until you approve it.'}
 };
-type Props={visible:boolean;ready:boolean;library:LibrarySticker[];onChange:(items:LibrarySticker[])=>void;onClose:()=>void;onAdd:(item:LibrarySticker)=>void;inUse:(id:string)=>boolean;incoming:IncomingStickers};
-export default function StickerLibrary({visible,ready,library,onChange,onClose,onAdd,inUse,incoming}:Props){
+type Props={visible:boolean;ready:boolean;library:LibrarySticker[];onChange:(items:LibrarySticker[])=>void;onClose:()=>void;onAdd:(item:LibrarySticker)=>void;inUse:(id:string)=>boolean;incoming:IncomingStickers;onGallerySaved:(message:string)=>void};
+export default function StickerLibrary({visible,ready,library,onChange,onClose,onAdd,inUse,incoming,onGallerySaved}:Props){
   const [source,setSource]=useState<StickerSource>('Files'),[filter,setFilter]=useState<StickerSource|'All'>('All');
   const [status,setStatus]=useState(''),[busy,setBusy]=useState(false),[deleting,setDeleting]=useState<string|null>(null);
   const [keyboardOpen,setKeyboardOpen]=useState(false),[keyboardFrames,setKeyboardFrames]=useState<KeyboardFrame[]>([]),[frameIndex,setFrameIndex]=useState(0),[receiverKey,setReceiverKey]=useState(0);
@@ -61,6 +63,16 @@ export default function StickerLibrary({visible,ready,library,onChange,onClose,o
     const result=await ImagePicker.launchImageLibraryAsync({mediaTypes:['images'],allowsMultipleSelection:true,selectionLimit:MAX_BATCH,quality:1});
     if(!result.canceled)await importFiles(result.assets.map(a=>({uri:a.uri,name:a.fileName||'Gallery sticker',size:a.fileSize})),source);
   }
+  async function importSharedGallery(kind:'edited'|'transferred'){
+    let added=0,failed=0,last='';
+    for(const file of incoming.files){
+      try{if((file.size||0)>MAX_GALLERY_BYTES)throw Error('Image exceeds 64 MB.');
+        await importGalleryImage(file.uri,{name:file.name,mime:file.mime||'',width:file.width||undefined,height:file.height||undefined},kind==='edited'?['edited']:['printed','transferred']);added++;
+      }catch(e){last=String(e);failed++;}
+    }
+    if(failed){setStatus(added+' saved to Gallery; '+failed+' failed. '+last+' Retry or discard the share.');return;}
+    incoming.clear();onGallerySaved(added+' shared original photo'+(added===1?'':'s')+' saved to Instax Gallery.');
+  }
   function close(){if(!busy&&!incoming.pending){setKeyboardOpen(false);setKeyboardFrames([]);onClose();}}
   return <Modal visible={visible} transparent animationType="fade" onRequestClose={close}>
     <View style={s.scrim}>
@@ -90,7 +102,9 @@ export default function StickerLibrary({visible,ready,library,onChange,onClose,o
             <Text style={s.heading}>Incoming share · {incoming.files.length} files</Text>
             <Text style={s.note}>Only approved local image files will be imported. No links or chat data are downloaded.</Text>
             {incoming.files.slice(0,MAX_BATCH).map((f,i)=><Text key={i} numberOfLines={1} style={s.body}>{cleanStickerName(f.name)}</Text>)}
-            <Pressable disabled={busy||!ready||!incoming.files.length} accessibilityRole="button" onPress={()=>void run(async()=>{await importFiles(incoming.files,source);incoming.clear();})} style={[s.primary,(busy||!ready||!incoming.files.length)&&s.disabled]}><Text style={s.label}>Import shared images</Text></Pressable>
+            <Pressable disabled={busy||!ready||!incoming.files.length} accessibilityRole="button" onPress={()=>void run(async()=>{await importFiles(incoming.files,source);incoming.clear();})} style={[s.primary,(busy||!ready||!incoming.files.length)&&s.disabled]}><Text style={s.label}>Import shared images as stickers</Text></Pressable>
+            <Pressable disabled={busy||!ready||!incoming.files.length} accessibilityRole="button" onPress={()=>void run(()=>importSharedGallery('transferred'))} style={[s.secondary,busy&&s.disabled]}><Text style={s.label}>Save as transferred prints</Text></Pressable>
+            <Pressable disabled={busy||!ready||!incoming.files.length} accessibilityRole="button" onPress={()=>void run(()=>importSharedGallery('edited'))} style={[s.secondary,busy&&s.disabled]}><Text style={s.label}>Save as edited photos</Text></Pressable>
             <Pressable accessibilityRole="button" disabled={busy} onPress={()=>{incoming.clear();setStatus('Shared images discarded.');}} style={s.secondary}><Text style={s.label}>Discard share</Text></Pressable>
           </View>:<View style={s.wrap}>
             <Pressable disabled={busy||!ready} accessibilityRole="button" onPress={()=>void run(pickFiles)} style={[s.primary,(busy||!ready)&&s.disabled]}><Ionicons name="folder-open-outline" size={19}/><Text style={s.label}>Import Files</Text></Pressable>

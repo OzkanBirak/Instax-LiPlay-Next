@@ -291,8 +291,23 @@ export const CREDIT_GROUPS: CreditGroup[] = [
     "title": "Runtime dependencies",
     "entries": [
       {
+        "name": "expo-image",
+        "detail": "~3.0.11 - Cached, downsampled Gallery thumbnails and image viewer.",
+        "url": "https://www.npmjs.com/package/expo-image"
+      },
+      {
+        "name": "expo-audio",
+        "detail": "~1.1.1 - Local playback and seeking for recorded sound.",
+        "url": "https://www.npmjs.com/package/expo-audio"
+      },
+      {
+        "name": "expo-haptics",
+        "detail": "~15.0.8 - Selection and successful import feedback.",
+        "url": "https://www.npmjs.com/package/expo-haptics"
+      },
+      {
         "name": "expo-media-library",
-        "detail": "~18.2.1 - SDK 54 photo-library saving of finished PNG compositions.",
+        "detail": "~18.2.1 - SDK 54 photo-library access and saving.",
         "url": "https://www.npmjs.com/package/expo-media-library"
       },
       {

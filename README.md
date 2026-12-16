@@ -202,7 +202,10 @@ Thank you to the open-source maintainers, researchers and authors listed below. 
 
 ### Runtime dependencies
 
-- [expo-media-library](https://www.npmjs.com/package/expo-media-library) - ~18.2.1 - SDK 54 photo-library saving of finished PNG compositions.
+- [expo-media-library](https://www.npmjs.com/package/expo-media-library) - ~18.2.1 - SDK 54 photo-library access and saving.
+- [expo-image](https://www.npmjs.com/package/expo-image) - ~3.0.11 - Cached, downsampled Gallery thumbnails and image viewer.
+- [expo-audio](https://www.npmjs.com/package/expo-audio) - ~1.1.1 - Local playback and seeking for recorded sound.
+- [expo-haptics](https://www.npmjs.com/package/expo-haptics) - ~15.0.8 - Selection and successful import feedback.
 - [react-native-svg](https://www.npmjs.com/package/react-native-svg) - 15.12.1 - SDK 54 vector annotation preview.
 - [@react-native-community/slider](https://www.npmjs.com/package/@react-native-community/slider) - 5.0.1 - SDK 54 accessible brush and date stamp sliders.
 - [@expo/metro-runtime](https://www.npmjs.com/package/@expo/metro-runtime) - ~6.1.2 - SDK 54 web bundler runtime.
@@ -342,3 +345,7 @@ See [Firmware 3.09 evidence and implementation roadmap](docs/FIRMWARE_3_09_RESEA
 - [Fujifilm Sound Print service notice](https://www.instax.com/news/en/mini_liplay_20230718/) - Historical firmware 3.05 Sound Print compatibility notice.
 - [MDN TLS security](https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Transport_Layer_Security) - HTTPS authenticates the server hostname; no DNS poisoning or certificate bypass.
 - [jpwsutton/instax_api](https://github.com/jpwsutton/instax_api) - Historical SP-2/SP-3 Wi-Fi protocol reference, not LiPlay transport evidence.
+
+## Gallery
+
+Open Gallery from the navigation bar or Settings. Swipe between Instax and accessible device photos, or tap the tabs. Import transferred prints, edited images, or a verified Sound Archive ZIP; see [Gallery implementation and validation](docs/GALLERY.md). Native LiPlay media and sound commands remain blocked until a verified receiver exists.
