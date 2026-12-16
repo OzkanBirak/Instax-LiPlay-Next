@@ -21,7 +21,7 @@ Gallery uses Android 12+ system tonal colors when available and branded contrast
 ## Validation checklist
 
 - Unit tests: `npm run test:gallery` (provenance merging, byte fidelity, conflict handling, missing data and write failure, blocked direct receiver).
-- `npm run typecheck`, `npm run build:web`, existing responsive and protocol tests, and `npm run test:gallery:browser` on a locally served web export (or the responsive web CI job).
+- `npm run typecheck`, `npm run build:web`, existing responsive and protocol tests, and `npm run test:gallery:browser` (including selected page geometry at compact/tablet/desktop widths and compact full-screen viewer) on a locally served web export (or the responsive web CI job).
 - On real Android 12 through 16 (including compact and expanded layouts), verify denied, limited, settings-revoked and full photo access, return from Settings, photo additions/removals, scrolling through several pages, a shared filename with different content, unmount/background playback stopping, repeat play/seek, pinch/drag/swipe, ROTATION and TalkBack/large font.
 - Import known JPG/WAV originals exported by the camera's official workflow, compare saved file checksums and EXIF to originals, play the recording, restart, then verify the status filters and unchanged original files. Test low storage and unsupported codecs.
 - Rebuild before device testing. No live camera test is performed by unit or browser tests; direct transfer remains explicitly blocked.

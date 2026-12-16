@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, BackHandler, Image, Platform, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View, useWindowDimensions } from 'react-native';
+import { Alert, BackHandler, Image, Linking, Platform, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as DocumentPicker from 'expo-document-picker';
@@ -7,7 +7,9 @@ import * as ImagePicker from 'expo-image-picker';
 import * as Sharing from 'expo-sharing';
 import { captureRef } from 'react-native-view-shot';
 import { C, DEFAULT_PRESETS, HEIGHT, WIDTH, uid, type BorderName, type DeviceProfile, type FilterName, type FramePreset, type Sticker } from './theme';
-import { connectDevice, disconnectDevice, discoverPaired } from './deviceTransport';
+import { connectDevice, disconnectDevice, discoverPaired, subscribeDisconnected } from './deviceTransport';
+import BleResearchPanel from './BleResearchPanel';
+import {LIPLAY_CAPABILITIES, type Capability} from './protocol/capabilities';
 
 import { analyzePixels, recommendLook, renderLooks, MAIN_LOOKS, OTHER_LOOKS, LOOKS, type Analysis, type LookId, type LookApplication } from './imageEngine';
 import { processImageNative } from './imageRender';
@@ -57,8 +59,8 @@ function Round({ name, onPress, inverted=false, selected=false, size=54, disable
     <Ionicons name={name} size={Math.round(size*0.36)} color={inverted?'#FFFFFF':C.ink}/>
   </TouchableOpacity>;
 }
-function Pill({ children, onPress, dark=false, outline=false, icon }: {children:React.ReactNode;onPress:()=>void;dark?:boolean;outline?:boolean;icon?:IconName}) {
-  return <TouchableOpacity accessibilityRole="button" onPress={onPress} style={[styles.pill, dark?{backgroundColor:C.dark}: {backgroundColor:C.neon}, outline && {backgroundColor:'transparent',borderWidth:1,borderColor:C.dark}]}>
+function Pill({ children, onPress, dark=false, outline=false, icon, disabled=false }: {children:React.ReactNode;onPress:()=>void;dark?:boolean;outline?:boolean;icon?:IconName;disabled?:boolean}) {
+  return <TouchableOpacity accessibilityRole="button" accessibilityState={{disabled}} disabled={disabled} onPress={onPress} style={[styles.pill, dark?{backgroundColor:C.dark}: {backgroundColor:C.neon}, outline && {backgroundColor:'transparent',borderWidth:1,borderColor:dark?'#B9B9B9':C.dark},disabled&&{opacity:.5}]}>
     {icon && <Ionicons name={icon} size={16} color={dark?C.white:C.ink}/>}
     <Text style={[styles.pillText,dark && {color:C.white}]}>{children}</Text>
   </TouchableOpacity>;
@@ -245,6 +247,12 @@ function Workspace() {
   const resetLooks=()=>{if(lookStack.length)changeLooks([]);};
   const [devices,setDevices]=useState<DeviceProfile[]>([]);
   const [activeId,setActiveId]=useState<string|null>(null);
+  const [deviceBusy,setDeviceBusy]=useState(false);
+  const deviceBusyRef=useRef(false);
+  useEffect(()=>subscribeDisconnected(address=>{
+    setDevices(list=>list.map(d=>!address||d.address===address?{...d,connected:false}:d));
+    setActiveId(id=>!address||id===address?null:id);
+  }),[]);
   const [presets,setPresets]=useState<FramePreset[]>(DEFAULT_PRESETS);
   const [shortcuts,setShortcuts]=useState<Shortcut[]>(Array.from({length:3},()=>({frameId:'classic',filter:'normal'})));
   const [border,setBorder]=useState<BorderName>('classic');
@@ -316,17 +324,30 @@ function Workspace() {
     }catch(e){show('Could not open the device camera: '+String(e));}
   },[loadPhoto]);
   const syncDevices=useCallback(async()=>{
+    if(Platform.OS!=='android'||deviceBusyRef.current)return;
+    deviceBusyRef.current=true;setDeviceBusy(true);
     try{
       const found=await discoverPaired();
-      setDevices(old=>{const table=new Map(old.map(d=>[d.address,d]));found.forEach(d=>table.set(d.address,{...table.get(d.address),...d,connected:table.get(d.address)?.connected||false}));return Array.from(table.values());});
-      show(found.length?found.length+' paired Instax devices found.':'No paired LiPlay found. Pair it in Android Bluetooth settings first.');
+      const connected=found.find(d=>d.connected);
+      setDevices(old=>{const table=new Map<string,DeviceProfile>(old.map(d=>[d.address,{...d,connected:false}]));found.forEach(d=>table.set(d.address,d));return Array.from(table.values());});
+      setActiveId(connected?.id||null);
+      show(found.length?found.length+' paired Instax devices found.':'No paired LiPlay found. Follow the camera pairing guide first.');
     }catch(e){show('Bluetooth: '+String(e));}
+    finally{deviceBusyRef.current=false;setDeviceBusy(false);}
   },[]);
   const toggleConnect=useCallback(async(d:DeviceProfile)=>{
+    if(Platform.OS!=='android'||deviceBusyRef.current)return;
+    deviceBusyRef.current=true;setDeviceBusy(true);
     try {
-      if(d.connected){await disconnectDevice(d);setDevices(list=>list.map(x=>x.id===d.id?{...x,connected:false}:x));if(activeId===d.id)setActiveId(null);show('Connection closed.');}
-      else { await connectDevice(d);setDevices(list=>list.map(x=>({...x,connected:x.id===d.id})));setActiveId(d.id);show('RFCOMM connection established. The print protocol is not implemented yet.'); }
+      if(d.connected){await disconnectDevice(d);setDevices(list=>list.map(x=>x.id===d.id?{...x,connected:false}:x));setActiveId(id=>id===d.id?null:id);show('Connection closed.');}
+      else {
+        // One experimental socket at a time; never replace an existing session silently.
+        if(activeId&&activeId!==d.id)throw Error('Disconnect the active camera first.');
+        await connectDevice(d);setDevices(list=>list.map(x=>({...x,connected:x.id===d.id})));setActiveId(d.id);
+        show('RFCOMM socket connected. Camera handshake and commands are not verified.');
+      }
     }catch(e){show('Connection: '+String(e));}
+    finally{deviceBusyRef.current=false;setDeviceBusy(false);}
   },[activeId]);
   const applyPreset=(p:FramePreset)=>{const layers:Sticker[]=[];for(const layer of p.stickers||[]){const asset=library.find(x=>x.id===layer.assetId);if(!asset){show('A sticker used by this frame is missing. Restore the sticker library first.');return;}layers.push({...layer,uri:asset.uri,name:asset.name});}setStickers(layers);setSelectedSticker(null);setBorder(p.border);setBorderColor(p.color);setCaption(p.caption);setFilter(p.filter);setScreen('editor');show(p.name+' applied.');};
   const saveFrame=()=>{
@@ -477,19 +498,37 @@ function Workspace() {
       </RememberedScroll>}
       {screen==='connect'&&<RememberedScroll key="connect" memory={scrollMemory} slot="connect" contentContainerStyle={{width:'100%',maxWidth:760,alignSelf:'center',paddingBottom:20,flexGrow:1}}>
         <View style={{paddingHorizontal:22,paddingTop:27}}><Round name="chevron-back-outline" inverted onPress={()=>selectNav('home')}/></View>
-        <View style={{margin:26,borderRadius:48,backgroundColor:C.canvas,minHeight:300,maxHeight:400,alignItems:'center',justifyContent:'center',overflow:'hidden'}}><Text style={{fontSize:19,color:C.muted,marginBottom:50}}>Press and Hold the Button</Text><Ionicons name="chevron-down-outline" size={90} color={C.white}/><View style={{marginTop:30,width:150,height:210,borderRadius:90,backgroundColor:'#F4F4F4',justifyContent:'center',alignItems:'center'}}><View style={{width:58,height:44,borderRadius:30,borderWidth:1,borderColor:'#DDDDDD'}}/><View style={{width:13,height:13,backgroundColor:C.white,borderRadius:7,marginTop:16}}/></View></View>
-        <View style={{paddingHorizontal:30,gap:16,flexGrow:1,justifyContent:'space-evenly'}}><Text style={{fontSize:35,lineHeight:41,color:C.white}}>Connect{'\n'}Your Printer</Text><Text style={{fontSize:14,color:'#B9B9B9',lineHeight:20}}>Enable Bluetooth pairing on the camera, pair it in Android settings, then scan for devices.</Text><Pill onPress={()=>{selectNav('devices');void syncDevices();}} icon="arrow-forward">View Devices</Pill></View>
+        <View style={{paddingHorizontal:24,gap:16,paddingBottom:24}}>
+          <Text accessibilityRole="header" style={{fontSize:32,lineHeight:40,color:C.white,fontWeight:'700'}}>Connect your LiPlay</Text>
+          <View style={{backgroundColor:C.darkElevated,padding:18,borderRadius:24,gap:12}}>
+            <Ionicons name="bluetooth-outline" size={34} color={C.neon}/>
+            {['Turn on the camera. Open MENU/OK > Bluetooth SETTINGS > PAIRING REGISTRATION.',
+              'On your Galaxy, enable Bluetooth and allow Nearby devices for LiPlay Next. Pair using the official INSTAX MINI LIPLAY app if required; approve the camera verification code.',
+              'Close the official app to release its connection. In LiPlay Next, scan the existing Android paired devices and select your camera.']
+              .map((step,i)=><Text key={i} style={{fontSize:15,lineHeight:23,color:C.white}}>{i+1}. {step}</Text>)}
+          </View>
+          {Platform.OS==='android'?<Pill dark outline icon="settings-outline" onPress={()=>void Linking.sendIntent('android.settings.BLUETOOTH_SETTINGS').catch(()=>show('Open Settings > Connections > Bluetooth on your Galaxy.'))}>Open Bluetooth settings</Pill>:
+            <Text style={{fontSize:14,lineHeight:22,color:'#D1D1D1'}}>Linux and Windows do not have a native RFCOMM bridge in this build. A supported regular browser can discover the BLE service without writing commands.</Text>}
+          <Pill onPress={()=>selectNav('devices')} icon="arrow-forward">View Devices</Pill>
+          <Text style={{color:'#D1D1D1',fontSize:13,lineHeight:20}}>A paired device or open socket does not verify camera commands. Do not remove an existing pairing unless you intend to switch hosts.</Text>
+        </View>
       </RememberedScroll>}
       {screen==='devices'&&<RememberedScroll key="devices" memory={scrollMemory} slot="devices" contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <Header title="Bluetooth"/>
-        <Text style={styles.pageTitle}>Your{'\n'}Printers</Text>
+        <Text style={styles.pageTitle}>Your{'\n'}Cameras</Text>
         <SectionHeading title="Saved Devices" caption="You can save multiple device profiles. Only one phone can connect to the camera at a time."/>
-        {!devices.length&&<View style={styles.emptyState}><Ionicons name="bluetooth-outline" size={40} color={C.muted}/><Text style={styles.emptyText}>No saved LiPlay camera found.</Text></View>}
-        {devices.map(d=><View key={d.id} style={styles.deviceRow}><View style={{flex:1}}><Text style={{fontSize:17,fontWeight:'700'}}>{d.name}</Text><Text style={{color:C.muted,fontSize:12,marginTop:3}}>{d.address}</Text><Text style={{color:d.connected?'#268E57':C.muted,marginTop:6,fontSize:12}}>{d.connected?'● RFCOMM connected':'○ Paired / saved'}</Text></View><Pill onPress={()=>void toggleConnect(d)}>{d.connected?'Disconnect':'Connect'}</Pill></View>)}
-        <Pill onPress={()=>void syncDevices()} icon="refresh-outline">Scan Paired Devices</Pill>
+        {Platform.OS==='android'&&!devices.length&&<View style={styles.emptyState}><Ionicons name="bluetooth-outline" size={40} color={C.muted}/><Text style={styles.emptyText}>No saved LiPlay camera found.</Text></View>}
+        {devices.map(d=><View key={d.id} style={styles.deviceRow}><View style={{flex:1,minWidth:0}}><Text style={{fontSize:17,fontWeight:'700'}}>{d.name}</Text><Text style={{color:C.muted,fontSize:12,marginTop:3}}>{d.address}</Text><Text style={{color:d.connected?'#17663B':C.muted,marginTop:6,fontSize:12}}>{d.connected?'● RFCOMM socket open':'○ Saved profile'}</Text></View><Pill disabled={deviceBusy||Platform.OS!=='android'||!!(activeId&&!d.connected)} onPress={()=>void toggleConnect(d)}>{d.connected?'Disconnect':'Connect'}</Pill></View>)}
+        {Platform.OS==='android'?<Pill disabled={deviceBusy} onPress={()=>void syncDevices()} icon="refresh-outline">{deviceBusy?'Checking Bluetooth...':'Scan Paired Devices'}</Pill>:<Text style={styles.notice}>Android-only RFCOMM connection. On this platform use local editing and the browser BLE research probe below.</Text>}
         <View style={{marginTop:12}}><Pill dark onPress={()=>selectNav('connect')} icon="help-outline">Pairing Guide</Pill></View>
         <View style={{marginTop:12}}><View style={{gap:8}}><Pill onPress={()=>selectNav('remote')} icon="camera-outline">Remote Shooting</Pill><Pill dark onPress={()=>selectNav('gallery')} icon="images-outline">Gallery</Pill></View></View>
-        <Text style={styles.notice}>Device profiles are visible on desktop, but a native RFCOMM bridge is not yet available outside Android. Printing remains disabled until the protocol is verified.</Text>
+        <SectionHeading title="Camera feature status" caption="Research evidence is not live hardware verification."/>
+        {([['Connection and framing',['transport','framing']],['Battery and film count',['statusRead']],['Direct print',['imageUpload','printCommit']],['Remote shooting',['liveView','remoteCapture']],['Physical shortcuts',['customFrameWrite','physicalShortcuts']],['Printed image transfer',['mediaDatabase','imageReceive']],['Sound and camera QR',['audioRead','nativeQr']]] as [string,Capability[]][]).map(([label,keys])=>{
+          const states=keys.map(key=>LIPLAY_CAPABILITIES[key]);const verified=states.every(state=>state==='verified');
+          return <View key={label} style={[styles.settingRow,{flexWrap:'wrap',gap:8}]}><Text style={{fontSize:14,color:C.ink,fontWeight:'600',flexShrink:1}}>{label}</Text><Text style={{fontSize:12,color:C.muted}}>{verified?'Verified evidence':states.includes('unknown')?'Unknown / blocked':'Research only / blocked'}</Text></View>;
+        })}
+        <BleResearchPanel/>
+        <Text style={styles.notice}>No camera commands are enabled. Use the official app to print or transfer, then import original files in Gallery.</Text>
       </RememberedScroll>}
       {screen==='gallery'&&<Gallery onBack={()=>selectNav('home')} onEdit={(uri,item)=>{
         setArchiveQr(null);setStickers([]);setSelectedSticker(null);setCaption('');setFilter('normal');setLookStack([]);setLookHistory([]);
@@ -591,7 +630,7 @@ function Workspace() {
         <Header title="Settings"/><Text style={styles.pageTitle}>Project{'\n'}Settings</Text>
         <SectionHeading title="Instax LiPlay Next" caption="Independent React Native + Expo client, version 0.1"/>
         <View style={styles.settingRow}><Ionicons name="images-outline" size={24}/><Text style={{fontWeight:'600'}}>Print Canvas</Text><Text>600 × 800 px</Text></View>
-        <View style={styles.settingRow}><Ionicons name="bluetooth-outline" size={24}/><Text style={{fontWeight:'600'}}>Bluetooth</Text><Text>RFCOMM / SPP</Text></View>
+        <View style={styles.settingRow}><Ionicons name="bluetooth-outline" size={24}/><Text style={{fontWeight:'600'}}>Bluetooth</Text><Text style={{flexShrink:1,textAlign:'right'}}>{Platform.OS==='android'?'RFCOMM research':'BLE probe / no RFCOMM'}</Text></View>
         <View style={styles.settingRow}><Ionicons name="desktop-outline" size={24}/><Text style={{fontWeight:'600'}}>Platform</Text><Text>{Platform.OS}</Text></View>
         <SectionHeading title="Preferences"/>
         <PhotographyTipsSettings controller={photographyTips}/>
@@ -629,7 +668,7 @@ const styles=StyleSheet.create({
   roundSelected:{backgroundColor:C.white},
   heroTitle:{fontSize:47,lineHeight:52,fontWeight:'400',letterSpacing:-2,marginTop:20,marginBottom:24,color:C.ink},
   heroCard:{height:315,borderRadius:38,backgroundColor:'#D3CCC3',padding:16,overflow:'hidden',justifyContent:'space-between',alignItems:'flex-start'},
-  connectionBadge:{backgroundColor:'rgba(139,127,113,0.5)',paddingVertical:11,paddingHorizontal:16,borderRadius:30,zIndex:2},
+  connectionBadge:{backgroundColor:C.darkElevated,paddingVertical:11,paddingHorizontal:16,borderRadius:30,zIndex:2},
   printerShape:{width:'100%',height:126,borderRadius:85,backgroundColor:'#F4F4F4',borderWidth:1,borderColor:'#E4E4E4',alignItems:'center',justifyContent:'center',shadowColor:'#000',shadowOpacity:.15,shadowRadius:13,elevation:4},
   printerGlow:{width:'72%',height:43,backgroundColor:'#E8E8E8',borderRadius:60,flexDirection:'row',justifyContent:'space-between',alignItems:'center',paddingHorizontal:28},
   printerLED:{width:11,height:11,borderRadius:6,backgroundColor:'#FFFFFF',borderWidth:1,borderColor:'#DFDFDF'},

@@ -1,4 +1,4 @@
-export const C = { dark:'#212121', darkElevated:'#343636', ink:'#171717', neon:'#FFFF1E', canvas:'#EEEEEE', white:'#FFFFFF', muted:'#858585', taupe:'#C3B9AC' } as const;
+export const C = { dark:'#212121', darkElevated:'#343636', ink:'#171717', neon:'#FFFF1E', canvas:'#EEEEEE', white:'#FFFFFF', muted:'#606060', taupe:'#C3B9AC' } as const;
 export const WIDTH = 600;
 export const HEIGHT = 800;
 export type FilterName = 'normal' | 'warm' | 'cool' | 'mono';

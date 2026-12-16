@@ -1,5 +1,6 @@
 import type { DeviceProfile } from './theme';
-export const discoverPaired = async (): Promise<DeviceProfile[]> => [];
+export const discoverPaired = async (): Promise<DeviceProfile[]> => { throw new Error('Paired device discovery requires the Android native build.'); };
+export function subscribeDisconnected(_listener:(address:string|null)=>void):()=>void {return ()=>{};}
 export const connectDevice = async (_profile: DeviceProfile): Promise<void> => { throw new Error('A Bluetooth RFCOMM bridge for Windows, Linux, and the web is not implemented yet.'); };
 export const disconnectDevice = async (_profile: DeviceProfile): Promise<void> => {};
 

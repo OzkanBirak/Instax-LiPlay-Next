@@ -50,8 +50,28 @@ async function main(){
     await page.screenshot({path:'gallery-populated.png'});
     await page.reload();await goGallery();
     await page.getByRole('button',{name:'DSCF0001.JPG, Printed image, Sound-recorded image, Transferred image'}).waitFor();
+    const settled=async(tab)=>{
+      await page.getByRole('tab',{name:tab,selected:true}).waitFor();
+      await page.waitForFunction(tab=>{
+        const outer=document.querySelector('[data-testid="gallery-pager"]').getBoundingClientRect();
+        const selected=document.querySelector('[data-testid="gallery-'+tab.toLowerCase()+'-page"]').getBoundingClientRect();
+        const other=document.querySelector('[data-testid="gallery-'+(tab==='Instax'?'device':'instax')+'-page"]').getBoundingClientRect();
+        return Math.abs(outer.width-selected.width)<2&&Math.abs(outer.left-selected.left)<2&&(other.right<=outer.left+2||other.left>=outer.right-2);
+      },tab);
+    };
     await page.setViewportSize({width:820,height:1000});await page.emulateMedia({colorScheme:'dark'});
+    await settled('Instax');
     await page.screenshot({path:'gallery-tablet-dark.png'});
+    await page.getByRole('tab',{name:'Device'}).click();await settled('Device');
+    await page.getByText('Browse your files').waitFor();
+    await page.setViewportSize({width:1280,height:850});await settled('Device');
+    await page.setViewportSize({width:320,height:480});await settled('Device');
+    await page.getByRole('tab',{name:'Instax'}).click();await settled('Instax');
+    await page.getByRole('button',{name:'DSCF0001.JPG, Printed image, Sound-recorded image, Transferred image'}).click();
+    await page.getByRole('button',{name:'Export original recording'}).scrollIntoViewIfNeeded();
+    await page.waitForTimeout(350);
+    await page.screenshot({path:'gallery-compact-viewer.png'});
+    await page.getByRole('button',{name:'Close photo viewer'}).click();
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'Gallery document overflow');
     assert.deepEqual(errors,[]);
     console.log('Gallery browser import, filters, device fallback, zoom, sound attachment/play, persistence and resized dark layout passed.');

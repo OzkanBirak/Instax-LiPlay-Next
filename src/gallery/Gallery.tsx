@@ -48,9 +48,10 @@ function Grid({data,width,p,onOpen,reduced,empty,header,onEnd,footer}:{data:Gall
 export default function Gallery({onBack,onEdit}:Props){
   const p=useGalleryPalette();
   const [width,setWidth]=useState(0),[page,setPage]=useState<0|1>(0),[reduced,setReduced]=useState(false);
-  const pager=useRef<ScrollView>(null),pageRef=useRef<0|1>(0);
+  const pager=useRef<ScrollView>(null),pageRef=useRef<0|1>(0),resizePending=useRef(false);
+  const measuredWidth=useRef(0);
   const [filter,setFilter]=useState<Filter>('all'),[local,setLocal]=useState<GalleryItem[]>([]),[localLoading,setLocalLoading]=useState(true),[localError,setLocalError]=useState('');
-  const [permission,setPermission]=useState<DevicePermission|null>(null),[photos,setPhotos]=useState<DevicePhoto[]>([]),[total,setTotal]=useState(0),[deviceLoading,setDeviceLoading]=useState(false),[deviceError,setDeviceError]=useState('');
+  const [permission,setPermission]=useState<DevicePermission|null>(Platform.OS==='web'?'unsupported':null),[photos,setPhotos]=useState<DevicePhoto[]>([]),[total,setTotal]=useState(0),[deviceLoading,setDeviceLoading]=useState(false),[deviceError,setDeviceError]=useState('');
   const cursor=useRef<string|undefined>(undefined),generation=useRef(0),loading=useRef(false),mounted=useRef(true);
   const [menu,setMenu]=useState(false),[busy,setBusy]=useState(false),busyRef=useRef(false),[status,setStatus]=useState('');
   const [viewer,setViewer]=useState<{id:string;source:0|1}|null>(null),[viewerStatus,setViewerStatus]=useState(''),[pendingAudio,setPendingAudio]=useState<MediaInput|null>(null);
@@ -86,7 +87,16 @@ export default function Gallery({onBack,onEdit}:Props){
     return()=>{sub.remove();unsubscribe();};
   },[reloadDevice]);
   const changePage=(next:0|1,scroll=true)=>{if(scroll&&width>0){pager.current?.scrollTo({x:next*width,animated:!reduced});return;}if(next!==pageRef.current){pageRef.current=next;setPage(next);feedback();}};
-  useEffect(()=>{if(width>0)pager.current?.scrollTo({x:pageRef.current*width,animated:false});},[width]);
+  const realignPager=useCallback(()=>{
+    if(!width)return;
+    pager.current?.scrollTo({x:pageRef.current*width,animated:false});
+    resizePending.current=false;
+  },[width]);
+  useEffect(()=>{
+    if(!width)return;
+    // Wait for the resized native/web content to lay out before restoring the selected page.
+    const frame=requestAnimationFrame(realignPager);return()=>cancelAnimationFrame(frame);
+  },[width,realignPager]);
   const localPhotos=useMemo(()=>local.filter(r=>filter==='all'||r.kinds.includes(filter)).map(localPhoto),[local,filter]);
   const devicePhotos=useMemo(()=>photos.map(devicePhoto),[photos]);
   const openLocal=useCallback((id:string)=>{setViewer({id,source:0});setViewerStatus('');feedback();},[]);
@@ -158,7 +168,7 @@ export default function Gallery({onBack,onEdit}:Props){
   </View>;
   const deviceEmpty=deviceLoading?<ActivityIndicator style={{margin:36}} color={p.primary}/>:permission==='all'||permission==='limited'?<Empty p={p} icon="images-outline" title="No accessible photos" detail="New photos appear here when your device library changes." action={<Button p={p} label="Refresh" icon="refresh-outline" onPress={()=>void reloadDevice()}/>}/>:<Empty p={p} icon={permission==='unsupported'?'folder-open-outline':'lock-closed-outline'} title={permission==='unsupported'?'Browse your files':'Allow photo access'} detail={permission==='unsupported'?'Browsers cannot enumerate your device gallery. Choose local image files to import instead.':'Gallery only reads the photos you allow. You can change access at any time.'}
     action={<Button p={p} primary label={permission==='unsupported'?'Choose photos':permission==='blocked'?'Open settings':'Allow access'} icon={permission==='unsupported'?'folder-open-outline':'images-outline'} onPress={()=>permission==='unsupported'?pick('edited'):permission==='blocked'?void Linking.openSettings().catch(()=>setStatus('Open photo permissions in your device settings.')):void reloadDevice(true)}/>}/>;
-  return <View testID="gallery-screen" style={{flex:1,backgroundColor:p.background}} onLayout={e=>{const w=Math.floor(e.nativeEvent.layout.width);if(w>0)setWidth(w);}}>
+  return <View testID="gallery-screen" style={{flex:1,backgroundColor:p.background}} onLayout={e=>{const w=Math.floor(e.nativeEvent.layout.width);if(w>0&&w!==measuredWidth.current){measuredWidth.current=w;resizePending.current=true;setWidth(w);}}}>
     <View style={styles.header}><View style={{flexDirection:'row',alignItems:'center',gap:12}}>
       <IconButton icon="arrow-back" label="Back to home" onPress={onBack} palette={p}/><View style={{flex:1,minWidth:0}}><Text accessibilityRole="header" style={[styles.title,{color:p.text}]}>Gallery</Text></View>
       <IconButton icon="refresh-outline" label="Refresh gallery" palette={p} onPress={()=>page===0?void loadLocal():void reloadDevice()} disabled={busy}/>
@@ -168,10 +178,10 @@ export default function Gallery({onBack,onEdit}:Props){
     </View>
     {!!status&&<View style={[styles.notice,{backgroundColor:p.surfaceHigh}]}>{busy&&<ActivityIndicator color={p.primary}/>}<Text accessibilityLiveRegion="polite" style={[styles.body,{flex:1,color:p.text}]}>{status}</Text>{!busy&&<IconButton icon="close" label="Dismiss message" onPress={()=>setStatus('')} palette={p}/>}</View>}
     </View>
-    {width>0&&<ScrollView ref={pager} horizontal pagingEnabled showsHorizontalScrollIndicator={false} style={{flex:1}} contentContainerStyle={{height:'100%'}}
-      nestedScrollEnabled scrollEventThrottle={16} onScroll={e=>{const x=e.nativeEvent.contentOffset.x;const i=Math.max(0,Math.min(1,Math.round(x/width))) as 0|1;changePage(i,false);}}>
-      <View style={{width,height:'100%',flexShrink:0}} accessibilityElementsHidden={page!==0} importantForAccessibility={page===0?'auto':'no-hide-descendants'}><Grid data={localPhotos} width={width} p={p} onOpen={openLocal} reduced={reduced} header={localHeader} empty={localEmpty}/></View>
-      <View style={{width,height:'100%',flexShrink:0}} accessibilityElementsHidden={page!==1} importantForAccessibility={page===1?'auto':'no-hide-descendants'}><Grid data={devicePhotos} width={width} p={p} onOpen={openDevice} reduced={reduced} header={deviceHeader} empty={deviceEmpty} onEnd={()=>void loadMore()} footer={deviceLoading&&photos.length>0?<ActivityIndicator color={p.primary} style={{margin:10}}/>:undefined}/></View>
+    {width>0&&<ScrollView testID="gallery-pager" ref={pager} horizontal pagingEnabled showsHorizontalScrollIndicator={false} style={{flex:1}} contentContainerStyle={{height:'100%',width:width*2,flexGrow:0}}
+      nestedScrollEnabled scrollEventThrottle={16} onContentSizeChange={()=>{if(resizePending.current)realignPager();}} onScroll={e=>{if(resizePending.current)return;const x=e.nativeEvent.contentOffset.x;const i=Math.max(0,Math.min(1,Math.round(x/width))) as 0|1;changePage(i,false);}}>
+      <View testID="gallery-instax-page" style={{width,height:'100%',flexShrink:0}} aria-hidden={page!==0} accessibilityElementsHidden={page!==0} importantForAccessibility={page===0?'auto':'no-hide-descendants'}><Grid data={localPhotos} width={width} p={p} onOpen={openLocal} reduced={reduced} header={localHeader} empty={localEmpty}/></View>
+      <View testID="gallery-device-page" style={{width,height:'100%',flexShrink:0}} aria-hidden={page!==1} accessibilityElementsHidden={page!==1} importantForAccessibility={page===1?'auto':'no-hide-descendants'}><Grid data={devicePhotos} width={width} p={p} onOpen={openDevice} reduced={reduced} header={deviceHeader} empty={deviceEmpty} onEnd={()=>void loadMore()} footer={deviceLoading&&photos.length>0?<ActivityIndicator color={p.primary} style={{margin:10}}/>:undefined}/></View>
     </ScrollView>}
     <View style={[styles.bottom,{backgroundColor:p.background,borderColor:p.outline}]}>
       <Button p={p} icon="add" label="Import" primary onPress={()=>setMenu(true)} disabled={busy}/>

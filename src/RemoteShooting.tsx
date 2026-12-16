@@ -30,7 +30,7 @@ export default function RemoteShooting({layout,scrollMemory,device,onBack,onDevi
 </View>}
   <RememberedScroll key={split?'remote-split':'remote-stacked'} memory={scrollMemory} slot={split?'remote-tools':'remote-stacked'} style={pos(split?layout.tools:layout.area)} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator>
   <View style={s.header}><Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onBack} style={s.round}><Ionicons name="chevron-back" size={25} color={C.white}/></Pressable><Text style={s.headerText}>Remote Shooting</Text><View style={{width:48}}/></View>
-  <Text style={s.title}>Frame the\nmoment.</Text>
+  <Text style={s.title}>Frame the{'\n'}moment.</Text>
   <View style={s.status}><Ionicons name="bluetooth-outline" color={C.neon} size={22}/><View style={{flex:1}}><Text style={s.label}>{device?.name||'No camera selected'}</Text><Text style={s.small}>{device?.connected?'RFCOMM connected; remote protocol not hardware-verified':'Camera not connected'}</Text></View><Pressable accessibilityRole="button" onPress={onDevices}><Text style={s.link}>Devices</Text></Pressable></View>
 
   {!split&&<>  <View style={[s.finder,split&&{flex:1,aspectRatio:undefined,borderRadius:16}]}>

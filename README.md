@@ -22,7 +22,7 @@ Use Node.js 22 and npm. Android development requires an Android toolchain and a 
 
 ```bash
 npm install
-npm run android
+npx expo run:android
 npm run web
 npm run desktop
 ```
@@ -57,11 +57,11 @@ Settings > Mini Films lists all 23 Mini products in the supplied Fujifilm US cat
 
 ## BLE printing research (experimental)
 
-Settings > Camera Specifications includes a browser-only BLE service probe that connects briefly, discovers characteristic properties and disconnects without sending application commands. Print Studio > Prepare Print JPEG exports the finished 600 x 800 composition as a checked baseline JPEG on web, including QR verification when present. The offline protocol planner tests the candidate chunk negotiation, indexed acknowledgements, fragmentation and transfer cancellation. Physical transfer, printing, audio extraction and native BLE remain disabled. See [hardware validation guide](docs/HARDWARE_VALIDATION.md). Special thanks to [splch](https://github.com/splch/instax-print) and hermanneduard for their research.
+Settings > Camera Specifications includes a browser-only BLE service probe that connects briefly, discovers characteristic properties and disconnects without sending application commands. Print Studio > Prepare Print JPEG exports the finished 600 x 800 composition as a checked baseline JPEG on web, including QR verification when present. The offline protocol planner tests the candidate chunk negotiation, indexed acknowledgements, fragmentation and transfer cancellation. Physical transfer, printing, audio extraction and native BLE remain disabled. See [hardware validation guide](docs/HARDWARE_VALIDATION.md) and [Galaxy A55 / Nobara integration guide](docs/BLUETOOTH_INTEGRATION.md). Special thanks to [splch](https://github.com/splch/instax-print) and hermanneduard for their research.
 
 ## Gallery
 
-Open Gallery from Home or the navigation rail. Swipe horizontally or use the Instax and Device tabs. The Instax tab keeps original camera-exported, edited, and sound-recorded media with independent status indicators and filters. Device shows the photos permitted by Android or iOS, using paginated media queries; the browser uses the system file picker instead. Open a photo to zoom, swipe, play an associated recording, or begin a non-destructive Print Studio edit. Saved Print Studio PNGs and verified Sound Archive pairs are included automatically. Direct LiPlay media/audio commands remain blocked pending device-specific hardware verification; use the official Transfer Printed Images to Phone workflow, then import its saved files. See [Gallery integration and validation](docs/GALLERY.md).
+Open Gallery from Home or the navigation rail. Swipe horizontally or use the Instax and Device tabs. The Instax tab keeps original camera-exported, edited, and sound-recorded media with independent status indicators and filters. Device shows the photos permitted by Android, using paginated media queries; web/Electron and the current iOS fallback use the system file picker instead. Open a photo to zoom, swipe, play an associated recording, or begin a non-destructive Print Studio edit. Saved Print Studio PNGs and verified Sound Archive pairs are included automatically. Direct LiPlay media/audio commands remain blocked pending device-specific hardware verification; use the official Transfer Printed Images to Phone workflow, then import its saved files. See [Gallery integration and validation](docs/GALLERY.md).
 
 ## Sound Archive (experimental)
 

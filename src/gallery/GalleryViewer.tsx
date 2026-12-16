@@ -1,5 +1,5 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {AccessibilityInfo,ActivityIndicator,Animated,AppState,Modal,PanResponder,Platform,Pressable,StatusBar,StyleSheet,Text,View,type GestureResponderEvent} from 'react-native';
+import {AccessibilityInfo,ActivityIndicator,Animated,AppState,Modal,PanResponder,Platform,Pressable,ScrollView,StatusBar,StyleSheet,Text,View,type GestureResponderEvent} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {Ionicons} from '@expo/vector-icons';
 import {Image} from 'expo-image';
@@ -92,12 +92,12 @@ export default function GalleryViewer({photo,index,total,onClose,onPrevious,onNe
         {photo.kinds.length>0&&<View style={{flexDirection:'row',gap:6}}>{photo.kinds.map(k=><Ionicons accessibilityLabel={KIND_LABEL[k]} key={k} name={KIND_ICON[k]} size={18} color="#DDE9AF"/>)}</View>}
       </View>
       <ZoomPhoto key={photo.id} photo={photo} onPrevious={onPrevious} onNext={onNext}/>
-      <View style={s.viewerFooter}>
+      <ScrollView style={s.viewerFooterScroll} contentContainerStyle={s.viewerFooter} keyboardShouldPersistTaps="handled">
         {photo.local?.capture&&<Text style={s.secondary}>Capture: {photo.local.capture.local.replace('T',' ')}{photo.local.capture.offset?' UTC'+photo.local.capture.offset:''}</Text>}
         {photo.local?.audioUnavailable&&<Text style={s.secondary}>Original recording is unavailable. Attach the same recording to restore it.</Text>}
         {photo.local?.audioUri&&<AudioControls key={photo.local.audioUri} uri={photo.local.audioUri} onExport={onExportSound}/>}
         {!!message&&<Text accessibilityLiveRegion="polite" style={s.secondary}>{message}</Text>}
-        {onConfirmAudio&&<View style={{flexDirection:'row',gap:10,justifyContent:'center'}}><Pressable accessibilityRole="button" onPress={onCancelAudio} style={[s.viewerAction,{backgroundColor:'#CDD0C5'}]}><Text style={s.actionText}>Cancel</Text></Pressable><Pressable accessibilityRole="button" onPress={onConfirmAudio} style={s.viewerAction}><Text style={s.actionText}>Confirm matching sound</Text></Pressable></View>}
+        {onConfirmAudio&&<View style={{flexDirection:'row',gap:10,flexWrap:'wrap',justifyContent:'center'}}><Pressable accessibilityRole="button" onPress={onCancelAudio} style={[s.viewerAction,{backgroundColor:'#CDD0C5'}]}><Text style={s.actionText}>Cancel</Text></Pressable><Pressable accessibilityRole="button" onPress={onConfirmAudio} style={s.viewerAction}><Text style={s.actionText}>Confirm matching sound</Text></Pressable></View>}
         <View style={s.footerRow}><IconButton icon="chevron-back" label="Previous photo" disabled={index<=0||busy} onPress={onPrevious}/>
           <View style={{flex:1,flexDirection:'row',gap:8,flexWrap:'wrap',justifyContent:'center'}}>
             <Pressable disabled={busy} accessibilityRole="button" accessibilityLabel="Edit photo" onPress={onEdit} style={s.viewerAction}><Ionicons name="create-outline" size={18} color="#202B06"/><Text style={s.actionText}>Edit</Text></Pressable>
@@ -105,7 +105,7 @@ export default function GalleryViewer({photo,index,total,onClose,onPrevious,onNe
             {onAttach&&<Pressable disabled={busy} accessibilityRole="button" accessibilityLabel="Add sound" onPress={onAttach} style={s.viewerAction}><Ionicons name="musical-notes-outline" size={18} color="#202B06"/><Text style={s.actionText}>Add sound</Text></Pressable>}
           </View><IconButton icon="chevron-forward" label="Next photo" disabled={index>=total-1||busy} onPress={onNext}/>
         </View>
-      </View>
+      </ScrollView>
     </SafeAreaView>
   </Modal>;
 }
@@ -116,7 +116,7 @@ const s=StyleSheet.create({
   label:{color:'#F4F5EF',fontWeight:'600',fontSize:16},secondary:{color:'#CDD0C5',fontSize:12,lineHeight:18},
   imageArea:{flex:1,overflow:'hidden',justifyContent:'center',alignItems:'center',minHeight:0},
   imageError:{alignItems:'center',gap:12,padding:20},zoomTools:{position:'absolute',bottom:8,right:12,flexDirection:'row',gap:8},
-  viewerFooter:{padding:12,gap:8},footerRow:{flexDirection:'row',alignItems:'center',gap:10},
-  viewerAction:{flexDirection:'row',alignItems:'center',justifyContent:'center',minHeight:48,backgroundColor:'#DDE9AF',borderRadius:28,paddingHorizontal:16,gap:6},actionText:{fontSize:14,fontWeight:'700',color:'#202B06'},
+  viewerFooterScroll:{flexGrow:0,flexShrink:1,maxHeight:'55%'},viewerFooter:{padding:12,gap:8},footerRow:{flexDirection:'row',alignItems:'center',gap:10},
+  viewerAction:{flexDirection:'row',alignItems:'center',justifyContent:'center',minHeight:48,backgroundColor:'#DDE9AF',borderRadius:28,paddingHorizontal:12,gap:6,maxWidth:'100%'},actionText:{fontSize:14,fontWeight:'700',color:'#202B06'},
   audio:{borderRadius:24,padding:10,backgroundColor:'#262A23',gap:4},audioHeader:{flexDirection:'row',alignItems:'center',gap:12}
 });

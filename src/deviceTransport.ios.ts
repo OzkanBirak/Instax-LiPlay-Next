@@ -1,1 +1,1 @@
-export {discoverPaired,connectDevice,disconnectDevice} from './deviceTransport.web';
+export {discoverPaired,connectDevice,disconnectDevice,subscribeDisconnected,writeBytes} from './deviceTransport.web';
