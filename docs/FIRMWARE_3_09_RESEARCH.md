@@ -1,16 +1,16 @@
 # Instax mini LiPlay firmware 3.09 - evidence and engineering decisions
 
-Source: supplied Deep Research report, 2026-12-15. This document transcribes its factual observations and limitations. No new disassembly or live hardware tests were performed for this commit. All offsets are offsets in the complete firmware file, not runtime addresses. Both attachments were reported byte-for-byte identical. Official page lists 3.09 (enhanced Bluetooth pairing); the exact user-visible version field and official server hash were not independently decoded/verified. No older 3.08 or 3.07 comparison is available.
+Source: supplied Deep Research report, 2026-12-15. This document transcribes its factual observations and limitations. No disassembly or live hardware tests were performed in the original report transcription; the 2026-12-16 follow-up independently verified the header layout against the supplied firmware. All offsets are offsets in the complete firmware file, not runtime addresses. Both attachments were reported byte-for-byte identical. Official page lists 3.09 (enhanced Bluetooth pairing); the exact user-visible version field and official server hash were not independently decoded/verified. No older 3.08 or 3.07 comparison is available.
 
 ## Binary identity and structure
 
 - FPUPDATE.DAT and FPUPDATE(1).DAT: 58,412,324 bytes (0x037B4D24), SHA-256 8301ef6d4039f78da1195ad2ae31f64e3a798a432fad3f6905b313bdcb7a8ca2.
 - Magic at zero: SUNP BURN FILE. Further matches 0x000A4400, 0x0372D340, 0x0378223C are diagnostic-string candidates, not proven nested containers.
-- Little-endian candidate header words: offset 0x10 = 0x037B4820 (1,284 bytes shorter than file), 0x18 = 0x000B1A00, 0x1C = 0x000B2A00, 0x20 = 0x032B2B20, 0x28 = 0x037B1D20. Meanings unknown. SUNP BURN HDR 1/2/3, Storage Type and Card ISP diagnostics appear.
+- **Corrected 2026-12-16 from direct read-only inspection:** LE32 at 0x10 = 0x037B4820 (declared container extent, 1,284 bytes shorter than file); 0x14 = 0x000B1A00 (HDR 1); 0x18 = 0x000B2A00 (HDR 2); 0x1C = 0x032B2B20 (candidate code start); 0x20 = 0; 0x24 = 0x037B1D20 (HDR 3); 0x28 = 0. All three pointed-to header signatures match. HDR 3 contains 98 nonempty distinct 112-byte filename records after its 32-byte header, ending exactly at 0x037B4820. The candidate code span between 0x032B2B20 and HDR 3 is 5,239,296 bytes; its runtime address and section boundaries are still unverified. See [community repository review](COMMUNITY_REPOSITORY_REVIEW.md) for provenance and limits.
 - ThreadX MIPS32_4Kx/GNU Version G4.0c.4.0 banners near 0x000B154C and 0x037AFB28. Platform strings CA5310A, CA5000A, SPCA5330, BR28-00.08.45a, BASEFW_RELEASE_VERSION, 15759. Evidence of platform components, not exact retail SoC or universal instruction endian mode.
 - HM1 product identifier; SIDC_DEVICE_VERSION 1.00 is a PTP field, not firmware version. FFSD_BRN:KC36800 v3.0x09.0x00@HW_KC36800_B0 near 0x032B3228 supports but does not prove version.
 - Report counts 314 valid PNG headers, 340 JPEG SOI signatures, 33 bounded RIFF chunks (many WAVE); examples near 0x01C86D20. Headers are not necessarily complete decodable images; UI WAVs are not user recordings. Gzip-looking sequence at 0x034D5864 failed decompression. Low entropy and readable resources exclude a uniformly encrypted/compressed interpretation, not local compression/encryption.
-- No trustworthy section extraction, checksum schema, load map or Ghidra XREF/dispatch mapping yet. Report environment lacked Binwalk, Ghidra, Radare2, MIPS GNU objdump. Use the read-only inspection script below to reproduce selected observations, not to extract proprietary code.
+- No complete section extraction, checksum schema, load map or Ghidra XREF/dispatch mapping yet. Report environment lacked Binwalk, Ghidra, Radare2, MIPS GNU objdump. Use the read-only inspection script below to reproduce selected observations, not to extract proprietary code.
 
 ## Bluetooth and direct print
 
