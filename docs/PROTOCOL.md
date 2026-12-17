@@ -1,5 +1,7 @@
 # Instax Mini LiPlay 5.9.0 (70) - Initial static APK analysis
 
+**Update:** the subsequent [HM1 SPP capture](SPP_CAPTURE.md) confirms the wire framing and observed read-only request/reply pairs. Earlier static and community findings below are historical.
+
 ## Evidence
 
 Source: the approximately 111 MB original APK supplied for analysis. The findings below came from an ASCII string scan of `classes.dex`, `classes2.dex`, and `classes3.dex` inside the APK. This is **not** a complete decompilation or a capture of real Bluetooth traffic.
@@ -15,7 +17,7 @@ Source: the approximately 111 MB original APK supplied for analysis. The finding
 | `InstaxBo19Service`, `BtcConnectionService` | Manufacturer-specific connection/data layer |
 | `CustomFrame1PrintTimes` / `CustomFrame2PrintTimes` / `CustomFrame3PrintTimes` | Print counters for three custom-frame slots |
 
-**Not yet known:** whether the UUID is used by every LiPlay hardware revision, packet framing, the handshake, session identifiers, command set, image encoding, frame-storage commands, acknowledgment behavior, checksums, and error codes.
+**At the time of the initial APK scan, not yet known:** whether the UUID is used by every LiPlay hardware revision, packet framing, the handshake, session identifiers, command set, image encoding, frame-storage commands, acknowledgment behavior, checksums, and error codes.
 
 ## Official support reference
 
@@ -50,9 +52,9 @@ Pinned upstream: [javl/InstaxBLE @ 804dca8cfaba5db48bc5f961aab106006e600303](htt
 
 - Requests use 41 62, responses 61 42, two-byte big-endian total size and opcode, payload, and a checksum making the byte sum 255 modulo 256. The TypeScript parser handles fragmented and concatenated frames; invalid framing fails closed.
 - SUPPORT_FUNCTION_INFO (0002) types 0/1/2 are decoded offline for dimensions, battery, film and charging. Response byte 6 is retained without assigning unverified meaning. Camera/print/frame opcodes are catalogued, not executed.
-- The upstream GATT UUIDs are recorded as reference only. Android Classic RFCOMM remains unchanged; the new writeBytes entry point always rejects. No device read queries or writes, including printing, are enabled. Desktop RFCOMM IPC and BLE adapter work are not implemented.
+- The upstream GATT UUIDs are recorded as reference only. The generic writeBytes entry point always rejects. A later HM1 capture-backed read-only diagnostic is available on Android and Linux Electron; no printing or mutation writes are enabled. Native BLE is not implemented.
 - Upstream lists LiPlay as tested but describes its image size as guessed. Its 900-byte Mini Link chunks, 182-byte GATT fragments and 105 KiB JPEG target are not LiPlay constants; issue #18 and #21 describe model differences. Print sequence 1000/1001/1002/1080 and custom frame family 8300–8304 are candidates only. Physical shortcut and live view require independent captures.
-- Tests use synthetic bytes, not actual camera traffic. Capture pairing/reconnection, device information, direct print, and three individual shortcut assignments with the official app. Compare RFCOMM payload framing, direction, length, checksum, ACK, image encoding and chunk limits before enabling each operation separately. Record firmware/revision without assuming USB connector type defines Bluetooth capability.
+- Original tests use synthetic bytes; the status-specific fixture now contains selected nonserial captured packet pairs. Capture pairing/reconnection, device information, direct print, and three individual shortcut assignments with the official app. Compare RFCOMM payload framing, direction, length, checksum, ACK, image encoding and chunk limits before enabling each operation separately. Record firmware/revision without assuming USB connector type defines Bluetooth capability.
 
 ## Community hardware research
 

@@ -291,6 +291,21 @@ export const CREDIT_GROUPS: CreditGroup[] = [
     "title": "Runtime dependencies",
     "entries": [
       {
+        "name": "expo-audio",
+        "detail": "~1.1.1 - MIT - Gallery audio playback.",
+        "url": "https://www.npmjs.com/package/expo-audio"
+      },
+      {
+        "name": "expo-image",
+        "detail": "~3.0.11 - MIT - Gallery thumbnail loading and caching.",
+        "url": "https://www.npmjs.com/package/expo-image"
+      },
+      {
+        "name": "expo-haptics",
+        "detail": "~15.0.8 - MIT - Gallery selection feedback.",
+        "url": "https://www.npmjs.com/package/expo-haptics"
+      },
+      {
         "name": "expo-media-library",
         "detail": "~18.2.1 - SDK 54 photo-library saving of finished PNG compositions.",
         "url": "https://www.npmjs.com/package/expo-media-library"
@@ -417,7 +432,7 @@ export const CREDIT_GROUPS: CreditGroup[] = [
       },
       {
         "name": "react-native-bluetooth-classic",
-        "detail": "^1.60.0-rc.30 - npm package; see upstream package metadata and license.",
+        "detail": "1.73.0-rc.17 - npm package; see upstream package metadata and license.",
         "url": "https://www.npmjs.com/package/react-native-bluetooth-classic"
       },
       {

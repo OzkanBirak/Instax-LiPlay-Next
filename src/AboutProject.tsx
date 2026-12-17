@@ -29,7 +29,7 @@ export default function AboutProject() {
       <Text style={styles.heading}>What is included</Text>
       <Text style={styles.body}>A 600 × 800 print-composition workspace, an experimental twelve-Look image engine with scene-adaptive Instax Rich Mode, frame editing and a reusable Telegram, WhatsApp, Samsung and Files sticker library, system image pickers, local camera profiles, three local shortcut presets, a Mini film catalogue, an experimental Sound Archive with local backup and new Drive QR export, and a feedback panel.</Text>
       <Text style={styles.heading}>Platform support</Text>
-      <Text style={styles.body}>Android uses React Native and Expo, with paired-device discovery and Bluetooth Classic connection scaffolding. Windows and Linux use a web interface within Electron. Native desktop RFCOMM is not implemented.</Text>
+      <Text style={styles.body}>Android uses React Native and Expo, with paired-device discovery and experimental binary Bluetooth Classic status reads. Linux Electron has a read-only RFCOMM diagnostic for an SDP-confirmed paired camera; Windows remains UI-only.</Text>
       <Text style={styles.heading}>Current limitations</Text>
       <Text style={styles.body}>Remote shooting is available as an offline demo; live camera controls need hardware verification. Camera printing, hardware shortcut uploads, live status and USB/MTP file transfers are not enabled. Bluetooth command formats are not verified on a real LiPlay. The filter recipes are independent approximations, not original Snapseed algorithms. Physical Instax print calibration and Android device testing are pending.</Text>
       <Text style={styles.heading}>Open source and community</Text>

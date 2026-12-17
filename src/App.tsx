@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, BackHandler, Image, Platform, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View, useWindowDimensions } from 'react-native';
+import { Alert, BackHandler, Image, Linking, Platform, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as DocumentPicker from 'expo-document-picker';
@@ -7,13 +7,20 @@ import * as ImagePicker from 'expo-image-picker';
 import * as Sharing from 'expo-sharing';
 import { captureRef } from 'react-native-view-shot';
 import { C, DEFAULT_PRESETS, HEIGHT, WIDTH, uid, type BorderName, type DeviceProfile, type FilterName, type FramePreset, type Sticker } from './theme';
-import { connectDevice, disconnectDevice, discoverPaired } from './deviceTransport';
+import { connectDevice, disconnectDevice, discoverPaired, subscribeDisconnected, readCameraStatus } from './deviceTransport';
+import BleResearchPanel from './BleResearchPanel';
+import DesktopStatusPanel,{hasDesktopStatus} from './DesktopStatusPanel';
+import type {LiPlayStatus} from './protocol/liplayStatusSession';
+import {LIPLAY_CAPABILITIES, type Capability} from './protocol/capabilities';
 
 import { analyzePixels, recommendLook, renderLooks, MAIN_LOOKS, OTHER_LOOKS, LOOKS, type Analysis, type LookId, type LookApplication } from './imageEngine';
 import { processImageNative } from './imageRender';
 import CameraSpecifications from './CameraSpecifications';
 import MiniFilms from './MiniFilms';
 import SoundArchive from './SoundArchive';
+import Gallery from './gallery/Gallery';
+import {useGalleryPalette} from './gallery/palette';
+import {importGalleryPhoto} from './gallery/store';
 import ArchiveQr from './ArchiveQr';
 import { qrRuns, verifyPrintQr, type QrLayout } from './soundArchive';
 import { finalizeNativeAnnotations, readArchiveMedia } from './archiveStorage';
@@ -41,7 +48,7 @@ import AdaptiveEditor from './AdaptiveEditor';
 import RememberedScroll,{type ScrollMemory} from './RememberedScroll';
 import { getEditorLayout, validFold, singleArea, navigationRailWidth, fitPrintPreview, type FoldInfo } from './adaptiveLayout';
 
-type Screen = 'home' | 'connect' | 'devices' | 'editor' | 'frames' | 'shortcuts' | 'settings' | 'remote';
+type Screen = 'home' | 'connect' | 'devices' | 'editor' | 'frames' | 'shortcuts' | 'settings' | 'remote' | 'gallery';
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 type Shortcut = { frameId: string; filter: FilterName };
 const FILTERS: FilterName[] = ['normal', 'warm', 'cool', 'mono'];
@@ -54,8 +61,8 @@ function Round({ name, onPress, inverted=false, selected=false, size=54, disable
     <Ionicons name={name} size={Math.round(size*0.36)} color={inverted?'#FFFFFF':C.ink}/>
   </TouchableOpacity>;
 }
-function Pill({ children, onPress, dark=false, outline=false, icon }: {children:React.ReactNode;onPress:()=>void;dark?:boolean;outline?:boolean;icon?:IconName}) {
-  return <TouchableOpacity accessibilityRole="button" onPress={onPress} style={[styles.pill, dark?{backgroundColor:C.dark}: {backgroundColor:C.neon}, outline && {backgroundColor:'transparent',borderWidth:1,borderColor:C.dark}]}>
+function Pill({ children, onPress, dark=false, outline=false, icon, disabled=false }: {children:React.ReactNode;onPress:()=>void;dark?:boolean;outline?:boolean;icon?:IconName;disabled?:boolean}) {
+  return <TouchableOpacity accessibilityRole="button" accessibilityState={{disabled}} disabled={disabled} onPress={onPress} style={[styles.pill, dark?{backgroundColor:C.dark}: {backgroundColor:C.neon}, outline && {backgroundColor:'transparent',borderWidth:1,borderColor:dark?'#B9B9B9':C.dark},disabled&&{opacity:.5}]}>
     {icon && <Ionicons name={icon} size={16} color={dark?C.white:C.ink}/>}
     <Text style={[styles.pillText,dark && {color:C.white}]}>{children}</Text>
   </TouchableOpacity>;
@@ -99,6 +106,8 @@ function MonoButton({ name, label, onPress }: {name:IconName;label:string;onPres
 export default function App(){return <SafeAreaProvider><Workspace/></SafeAreaProvider>;}
 function Workspace() {
   const photographyTips=usePhotographyTips();
+  const galleryPalette=useGalleryPalette();
+  const editorReturn=useRef<'home'|'gallery'>('home');
   const [screen,setScreen]=useState<Screen>('home');
   const scrollMemory=useRef<ScrollMemory>({}).current;
   const [photo,setPhoto]=useState<string|null>(null);
@@ -119,7 +128,7 @@ function Workspace() {
   const savingRef=useRef(false);
   // Keep metadata associated with the selected original, never the filtered copy.
   const loadPhoto=useCallback((uri:string,timing:PhotoTiming)=>{
-    stampTouched.current=false;timingRevision.current++;
+    editorReturn.current='home';stampTouched.current=false;timingRevision.current++;
     setMetadataPending(!['archive','remote-demo','remote-camera'].includes(timing.origin));
     const initial=automaticStamp(timing);
     setPhoto(uri);setPhotoTiming(timing);setAutomatic(initial);setStampTime(initial.value);setStampSource('auto');
@@ -240,6 +249,16 @@ function Workspace() {
   const resetLooks=()=>{if(lookStack.length)changeLooks([]);};
   const [devices,setDevices]=useState<DeviceProfile[]>([]);
   const [activeId,setActiveId]=useState<string|null>(null);
+  const [deviceBusy,setDeviceBusy]=useState(false);
+  const deviceBusyRef=useRef(false);
+  const [cameraStatus,setCameraStatus]=useState<{id:string;data:LiPlayStatus}|null>(null);
+  const disconnectedEpoch=useRef(0);
+  useEffect(()=>subscribeDisconnected(address=>{
+    disconnectedEpoch.current++;
+    setCameraStatus(old=>!address||old?.id===address?null:old);
+    setDevices(list=>list.map(d=>!address||d.address===address?{...d,connected:false}:d));
+    setActiveId(id=>!address||id===address?null:id);
+  }),[]);
   const [presets,setPresets]=useState<FramePreset[]>(DEFAULT_PRESETS);
   const [shortcuts,setShortcuts]=useState<Shortcut[]>(Array.from({length:3},()=>({frameId:'classic',filter:'normal'})));
   const [border,setBorder]=useState<BorderName>('classic');
@@ -311,18 +330,44 @@ function Workspace() {
     }catch(e){show('Could not open the device camera: '+String(e));}
   },[loadPhoto]);
   const syncDevices=useCallback(async()=>{
+    if(Platform.OS!=='android'||deviceBusyRef.current)return;
+    deviceBusyRef.current=true;setDeviceBusy(true);setCameraStatus(null);
     try{
       const found=await discoverPaired();
-      setDevices(old=>{const table=new Map(old.map(d=>[d.address,d]));found.forEach(d=>table.set(d.address,{...table.get(d.address),...d,connected:table.get(d.address)?.connected||false}));return Array.from(table.values());});
-      show(found.length?found.length+' paired Instax devices found.':'No paired LiPlay found. Pair it in Android Bluetooth settings first.');
+      const connected=found.find(d=>d.connected);
+      setDevices(old=>{const table=new Map<string,DeviceProfile>(old.map(d=>[d.address,{...d,connected:false}]));found.forEach(d=>table.set(d.address,d));return Array.from(table.values());});
+      setActiveId(connected?.id||null);
+      show(found.length?found.length+' paired Instax devices found.':'No paired LiPlay found. Follow the camera pairing guide first.');
     }catch(e){show('Bluetooth: '+String(e));}
+    finally{deviceBusyRef.current=false;setDeviceBusy(false);}
   },[]);
   const toggleConnect=useCallback(async(d:DeviceProfile)=>{
+    if(Platform.OS!=='android'||deviceBusyRef.current)return;
+    deviceBusyRef.current=true;setDeviceBusy(true);setCameraStatus(null);
     try {
-      if(d.connected){await disconnectDevice(d);setDevices(list=>list.map(x=>x.id===d.id?{...x,connected:false}:x));if(activeId===d.id)setActiveId(null);show('Connection closed.');}
-      else { await connectDevice(d);setDevices(list=>list.map(x=>({...x,connected:x.id===d.id})));setActiveId(d.id);show('RFCOMM connection established. The print protocol is not implemented yet.'); }
+      if(d.connected){await disconnectDevice(d);setDevices(list=>list.map(x=>x.id===d.id?{...x,connected:false}:x));setActiveId(id=>id===d.id?null:id);show('Connection closed.');}
+      else {
+        // One experimental socket at a time; never replace an existing session silently.
+        if(activeId&&activeId!==d.id)throw Error('Disconnect the active camera first.');
+        await connectDevice(d);setDevices(list=>list.map(x=>({...x,connected:x.id===d.id})));setActiveId(d.id);
+        show('Binary RFCOMM socket connected. Read camera status to test the capture-backed queries.');
+      }
     }catch(e){show('Connection: '+String(e));}
+    finally{deviceBusyRef.current=false;setDeviceBusy(false);}
   },[activeId]);
+  const refreshCameraStatus=async()=>{
+    if(Platform.OS!=='android'||deviceBusyRef.current||!activeDevice?.connected)return;
+    const device=activeDevice,epoch=disconnectedEpoch.current;
+    deviceBusyRef.current=true;setDeviceBusy(true);setCameraStatus(null);
+    try{
+      const data=await readCameraStatus(device);
+      if(epoch!==disconnectedEpoch.current)throw Error('Camera disconnected during status read.');
+      setCameraStatus({id:device.id,data});show('Camera replied to the read-only status queries.');
+    }catch(e){
+      setDevices(list=>list.map(d=>d.id===device.id?{...d,connected:false}:d));setActiveId(id=>id===device.id?null:id);
+      show('Camera status: '+String(e));
+    }finally{deviceBusyRef.current=false;setDeviceBusy(false);}
+  };
   const applyPreset=(p:FramePreset)=>{const layers:Sticker[]=[];for(const layer of p.stickers||[]){const asset=library.find(x=>x.id===layer.assetId);if(!asset){show('A sticker used by this frame is missing. Restore the sticker library first.');return;}layers.push({...layer,uri:asset.uri,name:asset.name});}setStickers(layers);setSelectedSticker(null);setBorder(p.border);setBorderColor(p.color);setCaption(p.caption);setFilter(p.filter);setScreen('editor');show(p.name+' applied.');};
   const saveFrame=()=>{
     const preset:FramePreset={id:uid(),name:frameName.trim()||'New frame',border,color:borderColor,caption,filter,stickers:stickers.map(st=>({...st,uri:''}))};
@@ -368,13 +413,14 @@ function Workspace() {
           show('Prepared baseline JPEG ('+result.bytes+' bytes, quality '+result.quality+'). Camera size limit not verified. No transfer sent.');return;
         }
         const a=document.createElement('a');a.download=name;a.href=cv.toDataURL('image/png');a.click();
-        show('Edited 600 × 800 PNG download requested. No camera print command was sent.');
+        try{await importGalleryPhoto({uri:a.href,name,mime:'image/png'},{source:'studio-export',kinds:['edited'],width:WIDTH,height:HEIGHT});show('Edited PNG download requested and saved to Gallery. No camera print command was sent.');}
+        catch{show('Edited PNG download requested, but Gallery could not save its copy.');}
       } else {
         if(!previewRef.current)throw new Error('The image is not ready yet.');
         for(const st of stickers)await new Promise<void>((resolve,reject)=>Image.getSize(st.uri,()=>resolve(),()=>reject(Error('A sticker file is missing or unreadable.'))));
         const uri=await captureRef(previewRef,{format:'png',quality:1,result:'tmpfile',width:WIDTH,height:HEIGHT});
         const finished=ink.length||stampLayout||archiveQr?await finalizeNativeAnnotations(uri,ink,stampLayout,archiveQr):uri;
-        if(destination==='save'){await saveEditedPhoto(finished,name);show('Edited photo saved to your photo library (600 × 800 PNG).');}
+        if(destination==='save'){await saveEditedPhoto(finished,name);try{await importGalleryPhoto({uri:finished,name,mime:'image/png'},{source:'studio-export',kinds:['edited'],width:WIDTH,height:HEIGHT});show('Edited photo saved to your photo library and Gallery (600 × 800 PNG).');}catch{show('Edited photo saved to your photo library, but Gallery could not save its copy.');}}
         else{if(!await Sharing.isAvailableAsync())throw Error('Sharing is unavailable on this device.');await Sharing.shareAsync(finished,{mimeType:'image/png',dialogTitle:'Share the 600 × 800 Instax design'});show('The edited image is ready in the share sheet.');}
       }
     }catch(e){show('Export error: '+String(e));}finally{savingRef.current=false;setSaving(false);}
@@ -383,10 +429,10 @@ function Workspace() {
   const stickerInUse=(id:string)=>stickers.some(s=>s.assetId===id)||presets.some(p=>p.stickers?.some(s=>s.assetId===id));
   const selected=stickers.find(s=>s.id===selectedSticker);
   const updateSticker=(id:string,patch:Partial<Sticker>)=>setStickers(list=>list.map(s=>s.id===id?{...s,...patch}:s));
-  const selectNav=(next:Screen)=>{setScreen(next);setMessage('');};
+  const selectNav=(next:Screen)=>{if(screen==='editor'&&next!=='editor')editorReturn.current='home';setScreen(next);setMessage('');};
   useEffect(()=>{
     if(Platform.OS!=='android')return;
-    const subscription=BackHandler.addEventListener('hardwareBackPress',()=>{if(screen==='home')return false;setScreen('home');setMessage('');return true;});
+    const subscription=BackHandler.addEventListener('hardwareBackPress',()=>{if(screen==='home')return false;setScreen(screen==='editor'?editorReturn.current:'home');editorReturn.current='home';setMessage('');return true;});
     return()=>subscription.remove();
   },[screen]);
   useEffect(()=>{
@@ -396,7 +442,7 @@ function Workspace() {
       if(event.defaultPrevented||event.isComposing||event.repeat||tourVisible||libraryOpen||document.querySelector('[aria-modal="true"]')||target?.closest('input,textarea,select,[contenteditable="true"]'))return;
       if(screen==='editor'&&(event.ctrlKey||event.metaKey)&&!event.altKey&&event.key.toLowerCase()==='s'){event.preventDefault();void exportImage('save');}
       else if(screen==='editor'&&(event.ctrlKey||event.metaKey)&&!event.altKey&&!event.shiftKey&&event.key.toLowerCase()==='z'){event.preventDefault();if(drawing)setInk(old=>old.slice(0,-1));else undoLook();}
-      else if(event.key==='Escape'&&screen!=='home'){event.preventDefault();if(drawing)toggleDrawing(false);else if(frameToolsOpen)setFrameToolsOpen(false);else selectNav('home');}
+      else if(event.key==='Escape'&&screen!=='home'){event.preventDefault();if(drawing)toggleDrawing(false);else if(frameToolsOpen)setFrameToolsOpen(false);else selectNav(screen==='editor'?editorReturn.current:'home');}
     };
     window.addEventListener('keydown',onKey);return()=>window.removeEventListener('keydown',onKey);
   });
@@ -413,7 +459,7 @@ function Workspace() {
     <View style={{width:48}}/>
   </View>;
   const Navigation=<View style={styles.navBar}>
-    {([{id:'home',icon:'home-outline'},{id:'devices',icon:'bluetooth-outline'},{id:'frames',icon:'albums-outline'},{id:'shortcuts',icon:'grid-outline'}] as {id:Screen;icon:IconName}[]).map(n=>
+    {([{id:'home',icon:'home-outline'},{id:'devices',icon:'bluetooth-outline'},{id:'gallery',icon:'images-outline'},{id:'frames',icon:'albums-outline'},{id:'shortcuts',icon:'grid-outline'}] as {id:Screen;icon:IconName}[]).map(n=>
       <TouchableOpacity accessibilityRole="button" accessibilityLabel={n.id} accessibilityState={{selected:screen===n.id}} key={n.id} onPress={()=>selectNav(n.id)} style={[styles.navItem,screen===n.id&&{backgroundColor:C.dark}]}>
         <Ionicons name={n.icon} size={20} color={screen===n.id?C.white:C.ink}/>
       </TouchableOpacity>)}
@@ -437,19 +483,19 @@ function Workspace() {
         {presets.filter(p=>p.id!=='classic'&&p.id!=='neon').map(p=><TouchableOpacity key={p.id} accessibilityRole="button" onPress={()=>{setPresets(old=>old.filter(x=>x.id!==p.id));setShortcuts(old=>old.map(x=>x.frameId===p.id?{...x,frameId:'classic'}:x));show('Saved frame removed: '+p.name);}} style={{padding:10}}><Text style={{color:'#873838'}}>Remove saved frame: {p.name}</Text></TouchableOpacity>)}
 
   </View>;
-  return <SafeAreaView style={{flex:1,backgroundColor:screen==='editor'||screen==='connect'||screen==='remote'?C.dark:C.canvas}}><View style={styles.outer} onLayout={e=>{const {width,height}=e.nativeEvent.layout;setRootSize(old=>old?.width===width&&old?.height===height?old:{width,height});}}>
+  return <SafeAreaView style={{flex:1,backgroundColor:screen==='gallery'?galleryPalette.background:screen==='editor'||screen==='connect'||screen==='remote'?C.dark:C.canvas}}><View style={styles.outer} onLayout={e=>{const {width,height}=e.nativeEvent.layout;setRootSize(old=>old?.width===width&&old?.height===height?old:{width,height});}}>
     {FoldObserver&&<FoldObserver pointerEvents="none" style={StyleSheet.absoluteFillObject} onFoldChanged={e=>setReportedFold(e.nativeEvent.fold||null)}/>}
-    <StatusBar barStyle={screen==='editor'||screen==='connect'||screen==='remote'?'light-content':'dark-content'}/>
-    {railWidth>0&&<ScrollView style={[styles.desktopRail,{width:railWidth}]} contentContainerStyle={{padding:railWidth<200?8:16,gap:6}} showsVerticalScrollIndicator={false}>
-      {railWidth>=200&&<><Text style={{fontSize:14,fontWeight:'700',letterSpacing:2,color:C.ink}}>INSTAX / NEXT</Text>
-      <Text style={{fontSize:43,lineHeight:48,marginTop:20,color:C.ink,fontWeight:'500'}}>Print.{"\n"}Create.{"\n"}Repeat.</Text>
-      <Text style={{color:C.muted,fontSize:15,lineHeight:23,marginTop:16}}>An independent workspace for camera connections, frame design, and 600 × 800 print compositions.</Text>
+    <StatusBar barStyle={(screen==='gallery'&&galleryPalette.dark)||screen==='editor'||screen==='connect'||screen==='remote'?'light-content':'dark-content'}/>
+    {railWidth>0&&<ScrollView style={[styles.desktopRail,{width:railWidth},screen==='gallery'&&{backgroundColor:galleryPalette.surface}]} contentContainerStyle={{padding:railWidth<200?8:16,gap:6}} showsVerticalScrollIndicator={false}>
+      {railWidth>=200&&<><Text style={{fontSize:14,fontWeight:'700',letterSpacing:2,color:screen==='gallery'?galleryPalette.text:C.ink}}>INSTAX / NEXT</Text>
+      <Text style={{fontSize:43,lineHeight:48,marginTop:20,color:screen==='gallery'?galleryPalette.text:C.ink,fontWeight:'500'}}>Print.{"\n"}Create.{"\n"}Repeat.</Text>
+      <Text style={{color:screen==='gallery'?galleryPalette.muted:C.muted,fontSize:15,lineHeight:23,marginTop:16}}>An independent workspace for camera connections, frame design, and 600 × 800 print compositions.</Text>
       <View style={{height:1,backgroundColor:'#CCCCCC',marginVertical:35}}/>
-      <Text style={{fontSize:12,fontWeight:'700',letterSpacing:1.5,color:C.muted}}>WORKSPACE</Text></>}
-      {([['home','Home','home-outline'],['devices','Devices','bluetooth-outline'],['editor','Print Studio','image-outline'],['remote','Remote Shooting','camera-outline'],['frames','Frames','albums-outline'],['shortcuts','Shortcuts','grid-outline'],['settings','Settings','settings-outline']] as [Screen,string,IconName][]).map(([s,l,i])=><TouchableOpacity key={s} accessibilityRole="button" accessibilityLabel={l} accessibilityState={{selected:screen===s}} onPress={()=>selectNav(s)} style={[styles.railLink,railWidth<200&&{padding:8,justifyContent:'center',minHeight:56},screen===s&&{backgroundColor:C.neon}]}><Ionicons name={i} size={22} color={C.ink}/>{railWidth>=200&&<Text style={{fontWeight:'600',fontSize:15,flexShrink:1}}>{l}</Text>}</TouchableOpacity>)}
-      {railWidth>=200&&<Text style={{marginTop:24,color:C.muted,fontSize:12}}>LiPlay Next · Preview build v0.1</Text>}
+      <Text style={{fontSize:12,fontWeight:'700',letterSpacing:1.5,color:screen==='gallery'?galleryPalette.muted:C.muted}}>WORKSPACE</Text></>}
+      {([['home','Home','home-outline'],['devices','Devices','bluetooth-outline'],['gallery','Gallery','images-outline'],['editor','Print Studio','image-outline'],['remote','Remote Shooting','camera-outline'],['frames','Frames','albums-outline'],['shortcuts','Shortcuts','grid-outline'],['settings','Settings','settings-outline']] as [Screen,string,IconName][]).map(([s,l,i])=><TouchableOpacity key={s} accessibilityRole="button" accessibilityLabel={l} accessibilityState={{selected:screen===s}} onPress={()=>selectNav(s)} style={[styles.railLink,railWidth<200&&{padding:8,justifyContent:'center',minHeight:56},screen===s&&{backgroundColor:screen==='gallery'?galleryPalette.container:C.neon}]}><Ionicons name={i} size={22} color={screen==='gallery'?(screen===s?galleryPalette.onContainer:galleryPalette.text):C.ink}/>{railWidth>=200&&<Text style={{fontWeight:'600',fontSize:15,flexShrink:1,color:screen==='gallery'?(screen===s?galleryPalette.onContainer:galleryPalette.text):C.ink}}>{l}</Text>}</TouchableOpacity>)}
+      {railWidth>=200&&<Text style={{marginTop:24,color:screen==='gallery'?galleryPalette.muted:C.muted,fontSize:12}}>LiPlay Next · Preview build v0.1</Text>}
     </ScrollView>}
-    <View style={[styles.phone,(screen==='editor'||screen==='connect'||screen==='remote')&&{backgroundColor:C.dark}]}>
+    <View style={[styles.phone,(screen==='editor'||screen==='connect'||screen==='remote')&&{backgroundColor:C.dark},screen==='gallery'&&{backgroundColor:galleryPalette.background}]}>
       <View style={(screen==='editor'||screen==='remote')?{flex:1}:{position:'absolute',left:ordinaryArea.x,top:ordinaryArea.y,width:ordinaryArea.width,height:ordinaryArea.height}}>
       {screen==='home'&&<RememberedScroll key="home" memory={scrollMemory} slot="home" contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={styles.topRow}><Round name="menu-outline" onPress={()=>selectNav('settings')} size={56}/><Round name="notifications-outline" inverted onPress={()=>show('No notifications.')} size={56}/></View>
@@ -466,27 +512,66 @@ function Workspace() {
         <View style={styles.actionRow}><TouchableOpacity onPress={()=>openFile('photo')} style={styles.actionCard}><Ionicons name="document-text-outline" size={23}/><Text style={styles.actionText}>Print{'\n'}Documents</Text><View style={styles.actionArrow}><Ionicons name="arrow-up-outline" size={22} style={{transform:[{rotate:'45deg'}]}}/></View></TouchableOpacity>
           <TouchableOpacity onPress={openGallery} style={[styles.actionCard,{backgroundColor:C.neon}]}><Ionicons name="image-outline" size={23}/><Text style={styles.actionText}>Print{'\n'}Photos</Text><View style={styles.actionArrow}><Ionicons name="arrow-up-outline" size={22} style={{transform:[{rotate:'45deg'}]}}/></View></TouchableOpacity>
         </View>
-        <View style={{marginTop:16}}><Pill onPress={()=>selectNav('remote')} icon="camera-outline">Remote Shooting</Pill></View></View></View>
+        <View style={{marginTop:16}}><View style={{gap:8}}><Pill onPress={()=>selectNav('remote')} icon="camera-outline">Remote Shooting</Pill><Pill dark onPress={()=>selectNav('gallery')} icon="images-outline">Gallery</Pill></View></View></View></View>
         <View style={{height:75}}/>
       </RememberedScroll>}
       {screen==='connect'&&<RememberedScroll key="connect" memory={scrollMemory} slot="connect" contentContainerStyle={{width:'100%',maxWidth:760,alignSelf:'center',paddingBottom:20,flexGrow:1}}>
         <View style={{paddingHorizontal:22,paddingTop:27}}><Round name="chevron-back-outline" inverted onPress={()=>selectNav('home')}/></View>
-        <View style={{margin:26,borderRadius:48,backgroundColor:C.canvas,minHeight:300,maxHeight:400,alignItems:'center',justifyContent:'center',overflow:'hidden'}}><Text style={{fontSize:19,color:C.muted,marginBottom:50}}>Press and Hold the Button</Text><Ionicons name="chevron-down-outline" size={90} color={C.white}/><View style={{marginTop:30,width:150,height:210,borderRadius:90,backgroundColor:'#F4F4F4',justifyContent:'center',alignItems:'center'}}><View style={{width:58,height:44,borderRadius:30,borderWidth:1,borderColor:'#DDDDDD'}}/><View style={{width:13,height:13,backgroundColor:C.white,borderRadius:7,marginTop:16}}/></View></View>
-        <View style={{paddingHorizontal:30,gap:16,flexGrow:1,justifyContent:'space-evenly'}}><Text style={{fontSize:35,lineHeight:41,color:C.white}}>Connect{'\n'}Your Printer</Text><Text style={{fontSize:14,color:'#B9B9B9',lineHeight:20}}>Enable Bluetooth pairing on the camera, pair it in Android settings, then scan for devices.</Text><Pill onPress={()=>{selectNav('devices');void syncDevices();}} icon="arrow-forward">View Devices</Pill></View>
+        <View style={{paddingHorizontal:24,gap:16,paddingBottom:24}}>
+          <Text accessibilityRole="header" style={{fontSize:32,lineHeight:40,color:C.white,fontWeight:'700'}}>Connect your LiPlay</Text>
+          <View style={{backgroundColor:C.darkElevated,padding:18,borderRadius:24,gap:12}}>
+            <Ionicons name="bluetooth-outline" size={34} color={C.neon}/>
+            {['Turn on the camera. Open MENU/OK > Bluetooth SETTINGS > PAIRING REGISTRATION.',
+              'On your Galaxy, enable Bluetooth and allow Nearby devices for LiPlay Next. Pair using the official INSTAX MINI LIPLAY app if required; approve the camera verification code.',
+              'Close the official app to release its connection. In LiPlay Next, scan the existing Android paired devices and select your camera.']
+              .map((step,i)=><Text key={i} style={{fontSize:15,lineHeight:23,color:C.white}}>{i+1}. {step}</Text>)}
+          </View>
+          {Platform.OS==='android'?<Pill dark outline icon="settings-outline" onPress={()=>void Linking.sendIntent('android.settings.BLUETOOTH_SETTINGS').catch(()=>show('Open Settings > Connections > Bluetooth on your Galaxy.'))}>Open Bluetooth settings</Pill>:
+            <Text style={{fontSize:14,lineHeight:22,color:'#D1D1D1'}}>Linux Electron offers a read-only RFCOMM status diagnostic after normal BlueZ pairing and SDP inspection. Windows and regular browsers have no Classic bridge; supported browsers can probe BLE properties.</Text>}
+          <Pill onPress={()=>selectNav('devices')} icon="arrow-forward">View Devices</Pill>
+          <Text style={{color:'#D1D1D1',fontSize:13,lineHeight:20}}>A paired device or open socket does not verify camera commands. Do not remove an existing pairing unless you intend to switch hosts.</Text>
+        </View>
       </RememberedScroll>}
       {screen==='devices'&&<RememberedScroll key="devices" memory={scrollMemory} slot="devices" contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <Header title="Bluetooth"/>
-        <Text style={styles.pageTitle}>Your{'\n'}Printers</Text>
+        <Text style={styles.pageTitle}>Your{'\n'}Cameras</Text>
         <SectionHeading title="Saved Devices" caption="You can save multiple device profiles. Only one phone can connect to the camera at a time."/>
-        {!devices.length&&<View style={styles.emptyState}><Ionicons name="bluetooth-outline" size={40} color={C.muted}/><Text style={styles.emptyText}>No saved LiPlay camera found.</Text></View>}
-        {devices.map(d=><View key={d.id} style={styles.deviceRow}><View style={{flex:1}}><Text style={{fontSize:17,fontWeight:'700'}}>{d.name}</Text><Text style={{color:C.muted,fontSize:12,marginTop:3}}>{d.address}</Text><Text style={{color:d.connected?'#268E57':C.muted,marginTop:6,fontSize:12}}>{d.connected?'● RFCOMM connected':'○ Paired / saved'}</Text></View><Pill onPress={()=>void toggleConnect(d)}>{d.connected?'Disconnect':'Connect'}</Pill></View>)}
-        <Pill onPress={()=>void syncDevices()} icon="refresh-outline">Scan Paired Devices</Pill>
+        {Platform.OS==='android'&&!devices.length&&<View style={styles.emptyState}><Ionicons name="bluetooth-outline" size={40} color={C.muted}/><Text style={styles.emptyText}>No saved LiPlay camera found.</Text></View>}
+        {devices.map(d=><View key={d.id} style={styles.deviceRow}><View style={{flex:1,minWidth:0}}><Text style={{fontSize:17,fontWeight:'700'}}>{d.name}</Text><Text style={{color:C.muted,fontSize:12,marginTop:3}}>{d.address}</Text><Text style={{color:d.connected?'#17663B':C.muted,marginTop:6,fontSize:12}}>{d.connected?'● RFCOMM socket open':'○ Saved profile'}</Text></View><Pill disabled={deviceBusy||Platform.OS!=='android'||!!(activeId&&!d.connected)} onPress={()=>void toggleConnect(d)}>{d.connected?'Disconnect':'Connect'}</Pill></View>)}
+        {Platform.OS==='android'?<Pill disabled={deviceBusy} onPress={()=>void syncDevices()} icon="refresh-outline">{deviceBusy?'Checking Bluetooth...':'Scan Paired Devices'}</Pill>:<Text style={styles.notice}>Android supports a persistent RFCOMM socket. Nobara Electron offers a read-only status test; regular browsers can probe BLE properties without sending camera commands.</Text>}
         <View style={{marginTop:12}}><Pill dark onPress={()=>selectNav('connect')} icon="help-outline">Pairing Guide</Pill></View>
-        <View style={{marginTop:12}}><Pill onPress={()=>selectNav('remote')} icon="camera-outline">Remote Shooting</Pill></View>
-        <Text style={styles.notice}>Device profiles are visible on desktop, but a native RFCOMM bridge is not yet available outside Android. Printing remains disabled until the protocol is verified.</Text>
+        <View style={{marginTop:12}}><View style={{gap:8}}><Pill onPress={()=>selectNav('remote')} icon="camera-outline">Remote Shooting</Pill><Pill dark onPress={()=>selectNav('gallery')} icon="images-outline">Gallery</Pill></View></View>
+        {Platform.OS==='web'&&hasDesktopStatus()&&<DesktopStatusPanel/>}
+        {Platform.OS==='android'&&<View style={{backgroundColor:galleryPalette.surface,borderRadius:20,padding:16,gap:10,marginTop:16}}>
+          <Text style={{color:galleryPalette.text,fontSize:18,fontWeight:'700'}}>Camera status</Text>
+          <Text style={{color:galleryPalette.muted,lineHeight:20}}>Experimental read-only HM1 session. Connect first, then read identity and status. No print or shutter command is sent.</Text>
+          <Pill icon="refresh-outline" disabled={deviceBusy||!activeDevice?.connected} onPress={()=>void refreshCameraStatus()}>Read camera status</Pill>
+          {cameraStatus&&cameraStatus.id===activeId&&activeDevice?.connected&&<View accessibilityLiveRegion="polite" style={{gap:7}}>
+            <Text style={{color:galleryPalette.text,fontWeight:'700'}}>{cameraStatus.data.manufacturer} {cameraStatus.data.model} · firmware {cameraStatus.data.firmware}</Text>
+            <Text style={{color:galleryPalette.text}}>Reported image size: {cameraStatus.data.imageWidth} × {cameraStatus.data.imageHeight}</Text>
+            <Text style={{color:galleryPalette.text}}>Reported image limit: {cameraStatus.data.reportedImageLimit} bytes</Text>
+            <Text style={{color:galleryPalette.text}}>Possible film remaining: {cameraStatus.data.filmRemainingCandidate} (verify on camera)</Text>
+            <Text style={{color:galleryPalette.text}}>Battery codes: {cameraStatus.data.batteryStateCode} / {cameraStatus.data.batteryLevelCode} (not a percentage)</Text>
+            <Text style={{color:galleryPalette.muted}}>Printer flags: 0x{cameraStatus.data.printerFlags.toString(16).padStart(2,'0')}. One read, not continuous telemetry.</Text>
+          </View>}
+        </View>}
+        <SectionHeading title="Camera feature status" caption="Capture evidence is not live hardware verification."/>
+        {([['Connection and framing',['transport','framing']],['Battery and film count',['statusRead']],['Direct print',['imageUpload','printCommit']],['Remote shooting',['liveView','remoteCapture']],['Physical shortcuts',['customFrameWrite','physicalShortcuts']],['Printed image transfer',['mediaDatabase','imageReceive']],['Sound and camera QR',['audioRead','nativeQr']]] as [string,Capability[]][]).map(([label,keys])=>{
+          const states=keys.map(key=>LIPLAY_CAPABILITIES[key]);const verified=states.every(state=>state==='verified');
+          return <View key={label} style={[styles.settingRow,{flexWrap:'wrap',gap:8}]}><Text style={{fontSize:14,color:C.ink,fontWeight:'600',flexShrink:1}}>{label}</Text><Text style={{fontSize:12,color:C.muted}}>{verified?'Verified evidence':keys.includes('statusRead')?'Capture-backed read-only test':keys.includes('framing')?'SPP framing observed':states.includes('unknown')?'Unknown / blocked':'Research only / blocked'}</Text></View>;
+        })}
+        <BleResearchPanel/>
+        <Text style={styles.notice}>Only the read-only status test is enabled on Android and Linux Electron. Use the official app to print or transfer, then import original files in Gallery.</Text>
       </RememberedScroll>}
+      {screen==='gallery'&&<Gallery onBack={()=>selectNav('home')} onEdit={(uri,item)=>{
+        setArchiveQr(null);setStickers([]);setSelectedSticker(null);setCaption('');setFilter('normal');setLookStack([]);setLookHistory([]);
+        const capture=item.local?.capture;
+        loadPhoto(uri,capture?{origin:'archive',eventTime:localStampNow(),confirmedCapture:capture.local,confirmedOffset:capture.offset}:
+          {origin:item.local?.sources.includes('camera-export')?'instax':item.device?'gallery':'file',eventTime:localStampNow(),libraryDate:item.device?.date,fileModified:item.local?.sourceDate});
+        editorReturn.current='gallery';selectNav('editor');show('Photo opened from Gallery. The stored original is unchanged.');
+      }}/>}
       {screen==='remote'&&<RemoteShooting layout={remoteLayout} scrollMemory={scrollMemory} device={activeDevice} onBack={()=>selectNav('home')} onDevices={()=>selectNav('devices')} onEdit={(uri,shutterTime)=>{setArchiveQr(null);setStickers([]);setSelectedSticker(null);setCaption('');setFilter('normal');loadPhoto(uri,{origin:'remote-demo',eventTime:shutterTime});selectNav('editor');show('Local demo image loaded. No remote camera capture occurred.');}}/>}
-      {screen==='editor'&&<AdaptiveEditor scrollMemory={scrollMemory} layout={editorLayout} onSwap={()=>setSwapped(v=>!v)} header={<View style={styles.editorHeader}><Round name="chevron-back-outline" inverted onPress={()=>selectNav('home')} size={44}/><View style={styles.statusChip}><Text style={{color:C.white,fontSize:15,fontWeight:'600'}}>{activeDevice?.name||'LiPlay Studio'}</Text><Text style={{color:C.neon,fontSize:12}}>● {activeDevice?.connected?'Connected':'Preview Mode'}</Text></View></View>} renderPreview={width=><FilmPreview shotRef={previewRef} previewWidth={width} photo={compareOriginal?photo:(processedCurrent||photo)} border={border} color={borderColor} caption={caption} filter={filter} stickers={stickers} qr={archiveQr} ink={draft?[...ink,draft]:ink} stamp={stampLayout} drawing={drawing} penOnly={penOnly} onInk={handleInk}/>} tools={<>
+      {screen==='editor'&&<AdaptiveEditor scrollMemory={scrollMemory} layout={editorLayout} onSwap={()=>setSwapped(v=>!v)} header={<View style={styles.editorHeader}><Round name="chevron-back-outline" inverted onPress={()=>selectNav(editorReturn.current)} size={44}/><View style={styles.statusChip}><Text style={{color:C.white,fontSize:15,fontWeight:'600'}}>{activeDevice?.name||'LiPlay Studio'}</Text><Text style={{color:C.neon,fontSize:12}}>● {activeDevice?.connected?'Connected':'Preview Mode'}</Text></View></View>} renderPreview={width=><FilmPreview shotRef={previewRef} previewWidth={width} photo={compareOriginal?photo:(processedCurrent||photo)} border={border} color={borderColor} caption={caption} filter={filter} stickers={stickers} qr={archiveQr} ink={draft?[...ink,draft]:ink} stamp={stampLayout} drawing={drawing} penOnly={penOnly} onInk={handleInk}/>} tools={<>
         <View style={styles.toolRow}>
           <Round name="grid-outline" selected onPress={()=>setFrameToolsOpen(v=>!v)} size={48}/>
           <Round name="images-outline" inverted onPress={()=>void openFile('photo')} size={48}/>
@@ -578,7 +663,7 @@ function Workspace() {
         <Header title="Settings"/><Text style={styles.pageTitle}>Project{'\n'}Settings</Text>
         <SectionHeading title="Instax LiPlay Next" caption="Independent React Native + Expo client, version 0.1"/>
         <View style={styles.settingRow}><Ionicons name="images-outline" size={24}/><Text style={{fontWeight:'600'}}>Print Canvas</Text><Text>600 × 800 px</Text></View>
-        <View style={styles.settingRow}><Ionicons name="bluetooth-outline" size={24}/><Text style={{fontWeight:'600'}}>Bluetooth</Text><Text>RFCOMM / SPP</Text></View>
+        <View style={styles.settingRow}><Ionicons name="bluetooth-outline" size={24}/><Text style={{fontWeight:'600'}}>Bluetooth</Text><Text style={{flexShrink:1,textAlign:'right'}}>{Platform.OS==='android'?'RFCOMM research':'BLE probe / no RFCOMM'}</Text></View>
         <View style={styles.settingRow}><Ionicons name="desktop-outline" size={24}/><Text style={{fontWeight:'600'}}>Platform</Text><Text>{Platform.OS}</Text></View>
         <SectionHeading title="Preferences"/>
         <PhotographyTipsSettings controller={photographyTips}/>
@@ -596,11 +681,11 @@ function Workspace() {
         <SoundArchive onApply={(uri,qr,capture)=>{setStickers([]);setSelectedSticker(null);setCaption('');setFilter('normal');loadPhoto(uri,{origin:'archive',eventTime:localStampNow(),confirmedCapture:capture.local,confirmedOffset:capture.offset});setArchiveQr(qr);setScreen('editor');show('Drive QR added to the new print composition.');}}/>
         <Acknowledgements/>
       </RememberedScroll>}
-      {!railWidth&&screen!=='connect'&&screen!=='editor'&&screen!=='remote'&&Navigation}
+      {!railWidth&&screen!=='connect'&&screen!=='editor'&&screen!=='remote'&&screen!=='gallery'&&Navigation}
       {Boolean(message)&&<TouchableOpacity onPress={()=>setMessage('')} style={[styles.message,screen==='editor'&&{backgroundColor:'#4B4B4B'},screen==='editor'&&{left:editorLayout.tools.x+8,right:mainWidth-editorLayout.tools.x-editorLayout.tools.width+8,bottom:Math.max(8,viewportHeight-editorLayout.tools.y-editorLayout.tools.height+8)}]}><Ionicons name="information-circle-outline" color={C.neon} size={21}/><Text style={{fontSize:12,color:C.white,flex:1}}>{message}</Text><Ionicons name="close" color={C.white} size={16}/></TouchableOpacity>}
       </View>
       <Onboarding visible={tourVisible} onFinish={finishTour}/>
-      <StickerLibrary visible={libraryOpen} ready={libraryReady} library={library} onChange={setLibrary} onClose={()=>setLibraryOpen(false)} onAdd={addLibrarySticker} inUse={stickerInUse} incoming={incomingStickers}/>
+      <StickerLibrary visible={libraryOpen} ready={libraryReady} library={library} onChange={setLibrary} onClose={()=>setLibraryOpen(false)} onAdd={addLibrarySticker} inUse={stickerInUse} incoming={incomingStickers} onGalleryImported={()=>{setLibraryOpen(false);selectNav('gallery');}}/>
     </View>
   </View></SafeAreaView>;
 }
@@ -616,7 +701,7 @@ const styles=StyleSheet.create({
   roundSelected:{backgroundColor:C.white},
   heroTitle:{fontSize:47,lineHeight:52,fontWeight:'400',letterSpacing:-2,marginTop:20,marginBottom:24,color:C.ink},
   heroCard:{height:315,borderRadius:38,backgroundColor:'#D3CCC3',padding:16,overflow:'hidden',justifyContent:'space-between',alignItems:'flex-start'},
-  connectionBadge:{backgroundColor:'rgba(139,127,113,0.5)',paddingVertical:11,paddingHorizontal:16,borderRadius:30,zIndex:2},
+  connectionBadge:{backgroundColor:C.darkElevated,paddingVertical:11,paddingHorizontal:16,borderRadius:30,zIndex:2},
   printerShape:{width:'100%',height:126,borderRadius:85,backgroundColor:'#F4F4F4',borderWidth:1,borderColor:'#E4E4E4',alignItems:'center',justifyContent:'center',shadowColor:'#000',shadowOpacity:.15,shadowRadius:13,elevation:4},
   printerGlow:{width:'72%',height:43,backgroundColor:'#E8E8E8',borderRadius:60,flexDirection:'row',justifyContent:'space-between',alignItems:'center',paddingHorizontal:28},
   printerLED:{width:11,height:11,borderRadius:6,backgroundColor:'#FFFFFF',borderWidth:1,borderColor:'#DFDFDF'},

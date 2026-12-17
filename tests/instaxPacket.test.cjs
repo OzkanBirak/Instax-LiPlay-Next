@@ -157,3 +157,44 @@ test('synthetic WAV metadata is bounded and does not mutate originals',()=>{
  const other=v.slice();other[20]=7;assert.equal(inspectWave(other).pcmDurationSeconds,null);
  const overflow=v.slice();new DataView(overflow.buffer).setUint32(40,0xffffffff,true);assert.throws(()=>inspectWave(overflow));
 });
+
+const {readLiPlayStatus,decodeBinaryChunk,packetHex}=load('liplayStatusSession');
+const hm1=JSON.parse(fs.readFileSync(path.join(root,'fixtures/hm1-status.json'),'utf8')).pairs;
+function captureLink(change=(response)=>response){
+ let receive,fail,requests=[],released=false;
+ return {requests,get released(){return released;},
+  subscribe(r,f){receive=r;fail=f;return ()=>{released=true;};},
+  async write(packet){
+   const i=requests.length;requests.push(packetHex(packet));
+   const expected=hm1[i];assert.equal(packetHex(packet),expected.request);
+   const chunk=change(Uint8Array.from(Buffer.from(expected.response,'hex')),i,fail);
+   if(chunk)for(let j=0;j<chunk.length;j+=3)receive(chunk.slice(j,j+3));
+   return true;
+  }};
+}
+test('captured HM1 status sequence uses only explicit nonserial queries and supports fragmented binary replies',async()=>{
+ const link=captureLink();
+ const s=await readLiPlayStatus(link);
+ assert.deepEqual(s,{manufacturer:'FUJIFILM',model:'HM1',firmware:'3.09',imageWidth:600,imageHeight:800,reportedImageLimit:153600,batteryStateCode:2,batteryLevelCode:8,printerFlags:0x25,filmRemainingCandidate:5});
+ assert.equal(link.requests.length,11);assert.ok(link.released);
+ for(const p of hm1){assert.ok(validatePacket(Uint8Array.from(Buffer.from(p.request,'hex'))));assert.ok(validatePacket(Uint8Array.from(Buffer.from(p.response,'hex'))));}
+});
+test('native binary data preserves byte boundaries, including Android wrapped base64',()=>{
+ const original=Buffer.from(hm1[6].response,'hex'),base64=original.toString('base64');
+ assert.deepEqual(Buffer.from(decodeBinaryChunk(base64.slice(0,8)+'\r\n'+base64.slice(8)+'\n')),original);
+ for(const text of ['','abcd?','===A','abc','a==='])assert.throws(()=>decodeBinaryChunk(text));
+});
+test('status diagnostic fails on bad checksum, unexpected selector, incompatible device, disconnect and timeout with no retry',async()=>{
+ const cases=[
+  [captureLink((b,i)=>{if(i===0)b[b.length-1]^=1;return b;}),/checksum/,1],
+  [captureLink((b,i)=>i===1?createInstaxPacket(1,b.slice(6,-1).map((v,j)=>j===1?1:v),'response'):b),/selector/,2],
+  [captureLink((b,i)=>i===2?createInstaxPacket(1,bytes(0,1,3,65,66,67),'response'):b),/model/,3],
+  [captureLink((b,i,fail)=>{fail(Error('Camera disconnected.'));return null;}),/disconnected/,1],
+  [captureLink(()=>null),/timed out/,1]
+ ];
+ for(const [link,error,count] of cases){await assert.rejects(readLiPlayStatus(link,25),error);assert.equal(link.requests.length,count);assert.ok(link.released);}
+});
+test('status deadline bounds a native write stalled after its response',async()=>{
+ let receive;const link={subscribe(r){receive=r;return ()=>{};},write(){receive(Uint8Array.from(Buffer.from(hm1[0].response,'hex')));return new Promise(()=>{});}};
+ await assert.rejects(readLiPlayStatus(link,25),/timed out/);
+});

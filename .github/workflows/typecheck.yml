@@ -38,3 +38,9 @@ jobs:
 
       - name: Test timestamp provenance and save names
         run: npm run test:timing
+
+      - name: Test Gallery media integrity and status merging
+        run: npm run test:gallery
+
+      - name: Replay HM1 status fixture in Linux diagnostic
+        run: python3 tools/liplay_status.py --self-test
