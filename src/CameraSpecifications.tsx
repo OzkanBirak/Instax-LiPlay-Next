@@ -248,7 +248,7 @@ export default function CameraSpecifications() {
       <BleResearchPanel/>
       <View style={styles.row}><Text style={styles.key}>Android transport evidence</Text><Text style={styles.value}>Bluetooth Classic / RFCOMM (HM1 capture observed)</Text></View>
       <View style={styles.row}><Text style={styles.key}>InstaxBLE reference</Text><Text style={styles.value}>BLE / GATT; packet codec and status parsing are offline reference implementations.</Text></View>
-      <View style={styles.row}><Text style={styles.key}>LiPlay protocol status</Text><Text style={styles.value}>HM1 3.09 Android status and remote shooting physically tested; experimental direct print trial. Frame transfer and battery interpretation remain unverified.</Text></View>
+      <View style={styles.row}><Text style={styles.key}>LiPlay protocol status</Text><Text style={styles.value}>HM1 3.09 Android status, remote shooting and experimental direct printing physically demonstrated. Frame transfer and battery interpretation remain unverified.</Text></View>
       <Text accessibilityRole="link" onPress={()=>void Linking.openURL('https://github.com/javl/InstaxBLE/tree/804dca8cfaba5db48bc5f961aab106006e600303').catch(()=>{})} style={styles.link}>Source: InstaxBLE (MIT)</Text>
       <Text style={styles.note}>Source: https://www.instax.com/mini_liplay/en/spec/ (supplied PDF, 12 December 2026). Specifications may change. Print dot count does not establish the Bluetooth payload format.</Text>
     </View>}

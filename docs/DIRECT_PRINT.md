@@ -2,7 +2,7 @@
 
 ## Evidence — 17 December 2026
 
-The owner supplied a privacy-reviewed SPP excerpt with 171 RFCOMM application-data rows. Both directions fully reassemble into 117 packets (one status reply at the beginning of the interval, followed by 58 request/response pairs); declared lengths, checksum sums and packet boundaries were validated. The owner confirmed that the official app printed one correctly oriented, fully visible photograph and reduced the actual camera film count from five to four. This is evidence for HM1 firmware 3.09 on the Galaxy A55, not other firmware, BLE, desktop, or Next physical print acceptance.
+The owner supplied a privacy-reviewed SPP excerpt with 171 RFCOMM application-data rows. Both directions fully reassemble into 117 packets (one status reply at the beginning of the interval, followed by 58 request/response pairs); declared lengths, checksum sums and packet boundaries were validated. The owner confirmed that the official app printed one correctly oriented, fully visible photograph and reduced the actual camera film count from five to four. This is evidence for HM1 firmware 3.09 on the Galaxy A55, not other firmware, BLE or desktop. The subsequent Next owner test is described below.
 
 The transferred JPEG was independently decoded: 600 x 800 RGB, baseline-compatible JPEG, 57,137 actual bytes, JFIF and ICC metadata. Six 9,880-byte data chunks, each with a four-byte big-endian zero-based index, were used. Each full application packet is 9,891 bytes including header, length, opcode and checksum; the last data block has 2,143 zero pad bytes beyond the declared image length. RFCOMM fragmented the large application packets transparently; this is not the community BLE 1,808-byte chunk size. No captured photograph, raw log, device identity or private image hash is committed.
 
@@ -38,4 +38,8 @@ The start request to print request took ~2.0 s. After the single print request, 
 5. Verify one print, upright and fully visible, then choose Photo ejected correctly — save printed copy. Verify the Printed Gallery category. If starting with four sheets, the camera should report three. Reconnect in Devices and read status again.
 6. Report any exact error, progress phase and observed count. Do not repeat an uncertain attempt. If needed capture a short, privacy-reviewed HCI trace of the one Next attempt; no second print required.
 
-Automated validation covers checksums, exact captured control frames, synthetic chunk padding, sequence, ready/no-film/firmware guards, cancellation, corrupt or refused acknowledgements, timeout, disconnect and uncertain commit. Physical Next print quality, additional flag states, camera models/firmware, and long-term device behavior remain untested.
+Automated validation covers checksums, exact captured control frames, synthetic chunk padding, sequence, ready/no-film/firmware guards, cancellation, corrupt or refused acknowledgements, timeout, disconnect and uncertain commit. Quantitative physical print quality, additional flag states, camera models/firmware, and long-term device behavior remain untested.
+
+## Owner-reported Next physical print success (17 December 2026)
+
+After the Android trial was implemented in `9e69355`, the owner reported that the camera successfully printed an image from Instax LiPlay Next. This confirms initial end-to-end physical printing on the owner's HM1 3.09 / Galaxy A55. The exact resulting sheet count, Gallery save, pre-commit cancellation, timing, orientation and color quality for this Next print were not separately supplied; no additional claims are made. The scoped protocol and no-retry safeguards remain unchanged. The next independent test is retrieval of a previously printed image, without initiating another print.

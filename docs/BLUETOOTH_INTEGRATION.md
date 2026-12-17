@@ -19,7 +19,7 @@
 | Nobara desktop | Electron one-shot Classic status via paired BlueZ device; regular-browser GATT property probe | Physical validation, persistent transport and operation-specific sessions |
 | Native iOS | Generic fallback for some modules | Separate build, Bluetooth/accessory restrictions and native photo library integration |
 
-These are intentionally separate capabilities. Even an open SPP socket or discovered BLE service does not prove that commands work; only the narrow capture-backed status and Android preview/shutter/post-view and explicit zero-timer flash paths are enabled; a local phone-side self-timer schedules the existing shutter without an additional camera command. The separate Android HM1 3.09 direct-print trial uses captured Classic SPP commands; physical Next print acceptance is pending. Raw, nonzero hardware timer writes, generic print and archive media operations remain blocked. The protocol state lives in `src/protocol/capabilities.ts`. Never simply change flags to `verified`.
+These are intentionally separate capabilities. Even an open SPP socket or discovered BLE service does not prove that commands work; only the narrow capture-backed status and Android preview/shutter/post-view and explicit zero-timer flash paths are enabled; a local phone-side self-timer schedules the existing shutter without an additional camera command. The separate Android HM1 3.09 direct-print trial uses captured Classic SPP commands; the owner confirmed an initial successful physical Next print. Raw, nonzero hardware timer writes, generic print and archive media operations remain blocked. The protocol state lives in `src/protocol/capabilities.ts`. Never simply change flags to `verified`.
 
 ## 2. Prepare your devices
 
@@ -129,7 +129,7 @@ The exact folder varies by One UI. If no raw log is included, extract the report
 | --- | --- | --- |
 | 01 | Pair once and verify registration | SDP/service UUID, channel or ATT service/characteristics, direction, transport, pairing outcome (not keys/code) |
 | 02 | Reconnect, view status | Exact handshake, status requests/replies and battery/film compared to camera UI |
-| 03 | Direct print one known chart | Official-app capture and physical print confirmed; Next trial ready for acceptance, never repeat ambiguous commit |
+| 03 | Direct print one known chart | Official-app capture and initial physical Next print confirmed; never repeat ambiguous commit |
 | 04A | Start remote live view, stop | Preflight, frame type, response timing, frame assembly and stop |
 | 04B | Flash then timer independently; shutter once | Settings semantics, post-view length and sequence, no accidental print |
 | 05 | Change each physical shortcut separately | Slot selection and frame/image/mask data; actual physical button effect |

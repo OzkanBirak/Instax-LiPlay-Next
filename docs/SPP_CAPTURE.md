@@ -92,7 +92,7 @@ Start with no-film tests. On Galaxy Settings > Developer options > Bluetooth HCI
 | 02-remote-preview | Official app capture analyzed; physical Android Next preview demonstrated with smooth motion; confirm portrait direction, stop/reconnect and film count |
 | 03-remote-shutter | Official-app digital shutter, post-view and flash/timer traces analyzed; the owner reported successful Next shutter, portrait Gallery, flash and phone-side timer acceptance. See [Remote Shooting](REMOTE_SHOOTING.md). |
 | 04-shortcuts | Assign one different synthetic frame to each of buttons 1, 2, 3 in separate captures; record physical button outcome and repeat readback if official app offers it |
-| 06-direct-print | Official-app capture analyzed and owner confirmed one successful physical print (5 to 4 sheets). See [Direct Printing](DIRECT_PRINT.md) for the experimental Next test. One print only; never retry uncertain commit |
+| 06-direct-print | Official-app capture analyzed and owner confirmed one successful physical print (5 to 4 sheets), then one successful physical Next print. See [Direct Printing](DIRECT_PRINT.md) for evidence and scope. One print only; never retry uncertain commit |
 | 07-printed-photo | Transfer one known previously printed synthetic photo via official app; include enumeration, selection/receive/termination, exported file dimensions/hash |
 | 08-sound | Record harmless test phrase on one synthetic photo; capture audio retrieval/download and photo association; export original container and hash, do not exhaust download attempts |
 | 09-Linux | Local BlueZ SDP and one Next status read, `sudo btmon -w 08-linux.btsnoop` on the adapter actually communicating |
