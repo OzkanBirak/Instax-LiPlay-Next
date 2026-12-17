@@ -2,11 +2,13 @@ import {strFromU8} from 'fflate';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {hash,readExifCapture,type Archive} from '../soundArchive';
 import {copyCompletedHm1Postview,type CompletedHm1Postview} from '../protocol/hm1Preview';
+import {DEFAULT_PREVIEW_ROTATION,rotatePreview,type PreviewRotation} from '../previewOrientation';
+import {renderPostview} from './postviewPresentation';
 import {requireVerified} from '../protocol/capabilities';
 import {originalBytes,persistFile,fileUri} from './files';
-import {assertMediaSize,assertPhotoHeader,mediaFormat,isGalleryRecord,mergeRecord,type GalleryKind,type GallerySource,type GalleryRecord,type GalleryItem,type GalleryCapture,type MediaFile,type MediaInput} from './model';
+import {assertMediaSize,assertPhotoHeader,mediaFormat,isGalleryRecord,isPostviewRotation,mergeRecord,type GalleryKind,type GallerySource,type GalleryRecord,type GalleryItem,type GalleryCapture,type MediaFile,type MediaInput} from './model';
 const INDEX = 'instax-gallery-index-v1';
-type ImportOptions = {source:GallerySource;kinds:GalleryKind[];sourceDate?:number;capture?:GalleryCapture;archiveManifest?:string;width?:number;height?:number};
+type ImportOptions = {source:GallerySource;kinds:GalleryKind[];sourceDate?:number;capture?:GalleryCapture;archiveManifest?:string;width?:number;height?:number;postviewRotation?:PreviewRotation};
 type ByteInput = { name:string; mime?:string|null; bytes:Uint8Array };
 let tail:Promise<unknown> = Promise.resolve();
 function serialize<T>(operation:()=>Promise<T>):Promise<T> {
@@ -25,17 +27,32 @@ function describe(input:ByteInput,role:'photo'|'audio'):MediaFile {
 }
 async function hydrate(r:GalleryRecord):Promise<GalleryItem> {
   const uri=await fileUri(r.photo);
+  let displayUri:string|undefined,orientationUnavailable=r.sources.includes('remote-postview')&&r.postviewRotation===undefined;
+  if(r.displayPhoto){try{displayUri=await fileUri(r.displayPhoto);}catch{orientationUnavailable=true;}}
   let audioUri:string|undefined,audioUnavailable=false;
   if(r.audio){try{audioUri=await fileUri(r.audio);}catch{audioUnavailable=true;}}
-  return {...r,uri,audioUri,audioUnavailable};
+  return {...r,uri,displayUri,orientationUnavailable,audioUri,audioUnavailable};
+}
+/** Always rotate the original, never rotate or recompress an earlier derivative. */
+async function orientPostview(r:GalleryRecord,rotation:PreviewRotation):Promise<GalleryRecord>{
+  if(!r.sources.includes('remote-postview')||r.photo.extension!=='jpg'||!isPostviewRotation(rotation))throw Error('Unsupported camera post-view orientation.');
+  if(rotation===0)return r.postviewRotation===0&&!r.displayPhoto?r:{...r,postviewRotation:0,displayPhoto:undefined};
+  if(r.postviewRotation===rotation&&r.displayPhoto){
+    try{await fileUri(r.displayPhoto);return r;}catch{/* Rebuild missing presentation from original. */}
+  }
+  const bytes=await renderPostview(await fileUri(r.photo),rotation);
+  const displayPhoto=describe({bytes,name:r.photo.name.replace(/\.jpe?g$/i,'')+'-oriented.png',mime:'image/png'},'photo');
+  await persistFile(displayPhoto,bytes);
+  return {...r,postviewRotation:rotation,displayPhoto};
 }
 async function save(photo:ByteInput,options:ImportOptions,audio?:ByteInput):Promise<GalleryItem> {
   return serialize(async()=>{
     const p=describe(photo,'photo'), a=audio?describe(audio,'audio'):undefined;
     const rows=await index();
-    const r=mergeRecord(rows.find(x=>x.id===p.hash),{id:p.hash,photo:p,audio:a,kinds:options.kinds,sources:[options.source],
+    let r=mergeRecord(rows.find(x=>x.id===p.hash),{id:p.hash,photo:p,audio:a,kinds:options.kinds,sources:[options.source],
       addedAt:Date.now(),sourceDate:options.sourceDate,capture:options.capture||readExifCapture(photo.bytes)||undefined,archiveManifest:options.archiveManifest,width:options.width,height:options.height});
     await persistFile(p,photo.bytes);if(audio&&a)await persistFile(a,audio.bytes);
+    if(options.source==='remote-postview'&&options.postviewRotation!==undefined)r=await orientPostview(r,options.postviewRotation);
     const item=await hydrate(r);
     await AsyncStorage.setItem(INDEX,JSON.stringify([r,...rows.filter(x=>x.id!==r.id)]));
     return item;
@@ -45,10 +62,22 @@ export async function importGalleryPhoto(input:MediaInput,options:Omit<ImportOpt
   return save({...input,bytes:await originalBytes(input)},options);
 }
 // Separate capture-backed trial: never accepts arbitrary bytes or implies archive support.
-export async function saveHm1Postview(photo:CompletedHm1Postview):Promise<GalleryItem>{
+export async function saveHm1Postview(photo:CompletedHm1Postview,rotation:PreviewRotation=DEFAULT_PREVIEW_ROTATION):Promise<GalleryItem>{
   const bytes=copyCompletedHm1Postview(photo);
+  if(!isPostviewRotation(rotation))throw Error('Invalid post-view rotation.');
   const name='HM1-postview-'+new Date(photo.shutterTimeMs).toISOString().replace(/[:.]/g,'-')+'.jpg';
-  return save({name,mime:'image/jpeg',bytes},{source:'remote-postview',kinds:['transferred'],width:photo.width,height:photo.height,sourceDate:photo.shutterTimeMs});
+  return save({name,mime:'image/jpeg',bytes},{source:'remote-postview',kinds:['transferred'],width:photo.width,height:photo.height,sourceDate:photo.shutterTimeMs,postviewRotation:rotation});
+}
+export async function rotateGalleryPostview(id:string):Promise<GalleryItem>{
+  return serialize(async()=>{
+    const rows=await index(),old=rows.find(r=>r.id===id);
+    if(!old||!old.sources.includes('remote-postview'))throw Error('Camera post-view not found.');
+    const r=await orientPostview(old,rotatePreview(old.postviewRotation??0));
+    const item=await hydrate(r);
+    if(item.orientationUnavailable)throw Error('Could not read rotated view. Original preserved.');
+    await AsyncStorage.setItem(INDEX,JSON.stringify(rows.map(row=>row.id===id?r:row)));
+    return item;
+  });
 }
 export async function attachGalleryAudio(id:string,input:MediaInput):Promise<GalleryItem> {
   const bytes=await originalBytes(input), audio=describe({...input,bytes},'audio');
@@ -76,9 +105,22 @@ export async function receiveCompletedCameraMedia(photo:ByteInput, options:{prin
   if(audio)requireVerified('audioRead');
   return save(photo,{source:'camera-session',kinds:options.printed?['printed','transferred']:['transferred'],capture:options.capture},audio);
 }
-export async function listGallery():Promise<{items:GalleryItem[];unavailable:number}> {
-  await tail;
-  const rows=await index();const results=await Promise.allSettled(rows.map(hydrate));
-  const items=results.flatMap(r=>r.status==='fulfilled'?[r.value]:[]).sort((a,b)=>b.addedAt-a.addedAt);
-  return {items,unavailable:results.length-items.length+items.filter(x=>x.audioUnavailable).length};
+export async function listGallery():Promise<{items:GalleryItem[];unavailable:number;orientationUnavailable:number}> {
+  return serialize(async()=>{
+    const rows=await index();
+    // Pre-rotation camera saves have no orientation metadata. Migrate these
+    // only, using the owner-confirmed HM1 default. Other originals never change.
+    let changed=false;
+    for(let i=0;i<rows.length;i++){
+      const r=rows[i];if(!r.sources.includes('remote-postview'))continue;
+      try{
+        const oriented=await orientPostview(r,r.postviewRotation??DEFAULT_PREVIEW_ROTATION);
+        if(oriented!==r){rows[i]=oriented;changed=true;}
+      }catch{/* Keep the original accessible; viewer offers a manual retry. */}
+    }
+    if(changed)await AsyncStorage.setItem(INDEX,JSON.stringify(rows));
+    const results=await Promise.allSettled(rows.map(hydrate));
+    const items=results.flatMap(r=>r.status==='fulfilled'?[r.value]:[]).sort((a,b)=>b.addedAt-a.addedAt);
+    return {items,unavailable:results.length-items.length+items.filter(x=>x.audioUnavailable).length,orientationUnavailable:items.filter(x=>x.orientationUnavailable).length};
+  });
 }

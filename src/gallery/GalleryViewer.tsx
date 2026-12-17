@@ -84,15 +84,20 @@ function ZoomPhoto({photo,onPrevious,onNext}:{photo:GalleryPhoto;onPrevious:()=>
     <View style={s.zoomTools}><IconButton icon="remove" label="Zoom out" disabled={zoom<=1} onPress={()=>apply(Math.max(1,current.current.scale-.5),0,0,true)}/><IconButton icon="add" label="Zoom in" disabled={zoom>=4} onPress={()=>apply(Math.min(4,current.current.scale+.5),0,0,true)}/></View>
   </View>;
 }
-export default function GalleryViewer({photo,index,total,onClose,onPrevious,onNext,onImport,onAttach,onEdit,busy,message,onConfirmAudio,onCancelAudio,onExportPhoto,onExportSound}:{photo:GalleryPhoto;index:number;total:number;onClose:()=>void;onPrevious:()=>void;onNext:()=>void;onImport?:()=>void;onAttach?:()=>void;onEdit:()=>void;busy:boolean;message:string;onConfirmAudio?:()=>void;onCancelAudio?:()=>void;onExportPhoto?:()=>void;onExportSound?:()=>void}){
+export default function GalleryViewer({photo,index,total,onClose,onPrevious,onNext,onImport,onAttach,onEdit,busy,message,onConfirmAudio,onCancelAudio,onExportPhoto,onExportSound,onRotate,onExportOriented}:{photo:GalleryPhoto;index:number;total:number;onClose:()=>void;onPrevious:()=>void;onNext:()=>void;onImport?:()=>void;onAttach?:()=>void;onEdit:()=>void;busy:boolean;message:string;onConfirmAudio?:()=>void;onCancelAudio?:()=>void;onExportPhoto?:()=>void;onExportSound?:()=>void;onRotate?:()=>void;onExportOriented?:()=>void}){
   return <Modal visible animationType="fade" onRequestClose={onClose} presentationStyle="fullScreen" statusBarTranslucent={false}>
     <StatusBar barStyle="light-content"/><SafeAreaView style={s.viewer} edges={['top','bottom','left','right']}>
       <View style={s.viewerHeader}><IconButton icon="close" label="Close photo viewer" onPress={onClose}/><View style={{flex:1,minWidth:0}}><Text numberOfLines={1} style={s.label}>{photo.name}</Text><Text style={s.secondary}>{index+1} of {total}</Text></View>
         {onExportPhoto&&<IconButton icon="download-outline" label="Export original photo" onPress={onExportPhoto} disabled={busy}/>}
         {photo.kinds.length>0&&<View style={{flexDirection:'row',gap:6}}>{photo.kinds.map(k=><Ionicons accessibilityLabel={KIND_LABEL[k]} key={k} name={KIND_ICON[k]} size={18} color="#DDE9AF"/>)}</View>}
       </View>
-      <ZoomPhoto key={photo.id} photo={photo} onPrevious={onPrevious} onNext={onNext}/>
+      <ZoomPhoto key={photo.id+photo.uri} photo={photo} onPrevious={onPrevious} onNext={onNext}/>
       <ScrollView style={s.viewerFooterScroll} contentContainerStyle={s.viewerFooter} keyboardShouldPersistTaps="handled">
+        {onRotate&&<View style={{flexDirection:'row',gap:8,flexWrap:'wrap',justifyContent:'center'}}>
+          <Pressable disabled={busy} accessibilityRole="button" onPress={onRotate} style={s.viewerAction}><Ionicons name="refresh-outline" size={18} color="#202B06"/><Text style={s.actionText}>Rotate photo</Text></Pressable>
+          {onExportOriented&&<Pressable disabled={busy} accessibilityRole="button" onPress={onExportOriented} style={s.viewerAction}><Ionicons name="download-outline" size={18} color="#202B06"/><Text style={s.actionText}>Export oriented PNG</Text></Pressable>}
+        </View>}
+        {photo.local?.orientationUnavailable&&<Text style={s.secondary}>Orientation unavailable. The original is still saved.</Text>}
         {photo.local?.capture&&<Text style={s.secondary}>Capture: {photo.local.capture.local.replace('T',' ')}{photo.local.capture.offset?' UTC'+photo.local.capture.offset:''}</Text>}
         {photo.local?.audioUnavailable&&<Text style={s.secondary}>Original recording is unavailable. Attach the same recording to restore it.</Text>}
         {photo.local?.audioUri&&<AudioControls key={photo.local.audioUri} uri={photo.local.audioUri} onExport={onExportSound}/>}

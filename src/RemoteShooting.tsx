@@ -11,7 +11,7 @@ import {remoteRequest,type Flash,type Timer} from './protocol/remoteShootingCode
 import {previewDataUri,copyCompletedHm1Postview,type CompletedHm1Postview,type PreviewOptions,type PreviewResult} from './protocol/hm1Preview';
 import {DEFAULT_PREVIEW_ROTATION,rotatePreview,previewAspectRatio,previewImageGeometry,type PreviewRotation} from './previewOrientation';
 
-type Props={layout:EditorLayout;scrollMemory:ScrollMemory;device?:DeviceProfile;deviceBusy:boolean;onPreview:(device:DeviceProfile,options:PreviewOptions)=>Promise<PreviewResult>;onSavePostview:(photo:CompletedHm1Postview)=>Promise<unknown>;onGallery:()=>void;onBack:()=>void;onDevices:()=>void;onEdit:(uri:string,shutterTime:string)=>void};
+type Props={layout:EditorLayout;scrollMemory:ScrollMemory;device?:DeviceProfile;deviceBusy:boolean;onPreview:(device:DeviceProfile,options:PreviewOptions)=>Promise<PreviewResult>;onSavePostview:(photo:CompletedHm1Postview,rotation:PreviewRotation)=>Promise<unknown>;onGallery:()=>void;onBack:()=>void;onDevices:()=>void;onEdit:(uri:string,shutterTime:string)=>void};
 const hex=(bytes:Uint8Array)=>Array.from(bytes,b=>b.toString(16).padStart(2,'0').toUpperCase()).join(' ');
 export default function RemoteShooting({layout,scrollMemory,device,deviceBusy,onPreview,onSavePostview,onGallery,onBack,onDevices,onEdit}:Props){
  const [flash,setFlash]=useState<Flash>('auto'),[timer,setTimer]=useState<Timer>(0);
@@ -66,7 +66,7 @@ export default function RemoteShooting({layout,scrollMemory,device,deviceBusy,on
  };
  const saveReview=async()=>{if(!review||saved||saveLock.current||previewActive)return;
    saveLock.current=true;setSaving(true);
-   try{await onSavePostview(review.photo);if(mounted.current){setSaved(true);setMessage('Camera post-view saved to Gallery. No print requested.');}}
+   try{await onSavePostview(review.photo,rotation);if(mounted.current){setSaved(true);setMessage('Camera post-view saved to Gallery. No print requested.');}}
    catch(e){if(mounted.current)setMessage('Could not save the post-view. Try saving again: '+String(e));}
    finally{saveLock.current=false;if(mounted.current)setSaving(false);}
  };
@@ -104,9 +104,9 @@ export default function RemoteShooting({layout,scrollMemory,device,deviceBusy,on
   {Platform.OS==='android'&&!demo&&<>{previewActive?
     <Pressable accessibilityRole="button" disabled={previewState==='stopping'||previewState==='capturing'} onPress={stopPreview} style={s.secondary}><Text style={s.label}>{previewState==='stopping'?'Stopping camera…':previewState==='capturing'?'Receiving photograph…':'Stop live preview'}</Text></Pressable>:
     !review&&<Pressable accessibilityRole="button" disabled={!device?.connected||deviceBusy} onPress={()=>void startPreview()} style={[s.primary,(!device?.connected||deviceBusy)&&{opacity:.45}]}><Text style={s.primaryText}>Start live preview</Text></Pressable>}
-    <Pressable accessibilityRole="button" accessibilityLabel="Rotate preview" onPress={()=>setRotation(rotatePreview)} style={s.secondary}><View style={{flexDirection:'row',alignItems:'center',gap:8}}><Ionicons name="refresh-outline" size={20} color={C.neon}/><Text style={s.label}>Rotate preview · {rotation}°</Text></View></Pressable>
+    <Pressable accessibilityRole="button" accessibilityLabel="Rotate preview" disabled={saving||saved} onPress={()=>setRotation(rotatePreview)} style={s.secondary}><View style={{flexDirection:'row',alignItems:'center',gap:8}}><Ionicons name="refresh-outline" size={20} color={C.neon}/><Text style={s.label}>Rotate preview · {rotation}°</Text></View></Pressable>
     {!review&&<Pressable accessibilityRole="button" accessibilityLabel="Take photo" disabled={!readyToCapture} onPress={takePhoto} style={[s.primary,!readyToCapture&&{opacity:.45}]}><Text style={s.primaryText}>{previewState==='capturing'?'Taking photo…':'Take photo'}</Text></Pressable>}
-    {review&&<View style={s.info}><Text style={s.label}>Captured photograph</Text><Text style={s.small}>800 × 600 camera post-view. Saving preserves the received JPEG in its original orientation. No film print requested.</Text>
+    {review&&<View style={s.info}><Text style={s.label}>Captured photograph</Text><Text style={s.small}>Camera post-view: {rotation%180===0?'800 × 600':'600 × 800'}. Gallery keeps this orientation and preserves the original JPEG separately. No film print requested.</Text>
      {!saved&&<Pressable accessibilityRole="button" disabled={saving||previewActive} onPress={()=>void saveReview()} style={[s.primary,(saving||previewActive)&&{opacity:.45}]}><Text style={s.primaryText}>{saving?'Saving…':'Save post-view to Gallery'}</Text></Pressable>}
      {saved&&<Pressable accessibilityRole="button" onPress={onGallery} style={s.primary}><Text style={s.primaryText}>Open Gallery</Text></Pressable>}
      <Pressable accessibilityRole="button" disabled={saving||previewActive} onPress={()=>{setReview(null);setSaved(false);setMessage('Review cleared. Reconnect before taking another photo.');}} style={s.secondary}><Text style={s.label}>{saved?'Close review':'Discard unsaved review'}</Text></Pressable>

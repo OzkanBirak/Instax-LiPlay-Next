@@ -1,3 +1,4 @@
+import type {PreviewRotation} from '../previewOrientation';
 // Gallery entries are content-addressed. Categories are independent, not mutually exclusive.
 export const GALLERY_KINDS = ['printed', 'sound', 'transferred', 'edited'] as const;
 export type GalleryKind = typeof GALLERY_KINDS[number];
@@ -6,12 +7,15 @@ export type MediaFile = { hash: string; name: string; mime: string; extension: s
 export type GalleryCapture = { local: string; offset: string | null; source: 'exif' | 'user-confirmed' };
 export type GalleryRecord = {
   id: string; photo: MediaFile; audio?: MediaFile; kinds: GalleryKind[]; sources: GallerySource[];
+  postviewRotation?: PreviewRotation; displayPhoto?: MediaFile;
   addedAt: number; sourceDate?: number; capture?: GalleryCapture; archiveManifest?: string; width?: number; height?: number;
 };
-export type GalleryItem = GalleryRecord & { uri: string; audioUri?: string; audioUnavailable?: boolean };
+export type GalleryItem = GalleryRecord & { uri: string; displayUri?: string; orientationUnavailable?: boolean; audioUri?: string; audioUnavailable?: boolean };
 export type DevicePhoto = { id: string; uri: string; name: string; width: number; height: number; date?: number };
 export type GalleryPhoto = { id: string; uri: string; name: string; kinds: GalleryKind[]; date?: number; local?: GalleryItem; device?: DevicePhoto };
 export type MediaInput = { uri: string; name: string; mime?: string | null; size?: number | null };
+export function isPostviewRotation(value:unknown):value is PreviewRotation{return value===0||value===90||value===180||value===270;}
+export function postviewDimensions(rotation:PreviewRotation){return rotation%180===0?{width:800,height:600}:{width:600,height:800};}
 export const MAX_MEDIA_BYTES = 64 * 1024 * 1024;
 const images: Record<string, string> = {jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',heic:'image/heic',heif:'image/heif',gif:'image/gif',bmp:'image/bmp',avif:'image/avif',tif:'image/tiff',tiff:'image/tiff'};
 const sounds: Record<string, string> = {wav:'audio/wav',m4a:'audio/mp4',mp3:'audio/mpeg',aac:'audio/aac',ogg:'audio/ogg',opus:'audio/opus',flac:'audio/flac',amr:'audio/amr','3gp':'audio/3gpp',mp4:'audio/mp4'};
@@ -65,12 +69,15 @@ export function isGalleryRecord(value: unknown): value is GalleryRecord {
     (!r.audio || file(r.audio,'audio')) && Array.isArray(r.kinds) && r.kinds.every(k => GALLERY_KINDS.includes(k)) &&
     r.kinds.includes('sound') === !!r.audio && Array.isArray(r.sources) &&
     r.sources.every(s => ['camera-export','device-import','studio-export','sound-archive','camera-session','remote-postview'].includes(s)) &&
+    (r.postviewRotation===undefined? r.displayPhoto===undefined :
+      isPostviewRotation(r.postviewRotation)&&r.sources.includes('remote-postview')&&r.photo.extension==='jpg'&&
+      (r.postviewRotation===0?r.displayPhoto===undefined:!!r.displayPhoto&&r.displayPhoto.extension==='png'&&file(r.displayPhoto,'photo'))) &&
     Number.isFinite(r.addedAt) && (r.archiveManifest===undefined||(typeof r.archiveManifest==='string'&&r.archiveManifest.length<=65536)) && (!r.capture || (typeof r.capture.local === 'string' &&
       (r.capture.offset === null || typeof r.capture.offset === 'string') &&
       ['exif','user-confirmed'].includes(r.capture.source)));
 }
 export function localPhoto(item: GalleryItem): GalleryPhoto {
-  return {id:item.id, uri:item.uri, name:item.photo.name, kinds:visibleKinds(item), date:item.sourceDate || item.addedAt, local:item};
+  return {id:item.id, uri:item.displayUri||item.uri, name:item.photo.name, kinds:visibleKinds(item), date:item.sourceDate || item.addedAt, local:item};
 }
 export function devicePhoto(item: DevicePhoto): GalleryPhoto {
   return {id:'device:'+item.id, uri:item.uri, name:item.name, kinds:[], date:item.date, device:item};

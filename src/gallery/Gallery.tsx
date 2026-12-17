@@ -6,7 +6,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import {readArchiveMedia} from '../archiveStorage';
 import {restoreArchive,MAX_ZIP_BYTES} from '../soundArchive';
 import {gridColumns} from '../adaptiveLayout';
-import {attachGalleryAudio,importGalleryArchive,importGalleryPhoto,listGallery} from './store';
+import {attachGalleryAudio,importGalleryArchive,importGalleryPhoto,listGallery,rotateGalleryPostview} from './store';
 import {devicePermission,devicePage,deviceOriginal,manageDeviceSelection,subscribeDevicePhotos,type DevicePermission} from './device';
 import {GALLERY_KINDS,devicePhoto,localPhoto,type GalleryKind,type GalleryPhoto,type GalleryItem,type DevicePhoto,type MediaInput} from './model';
 import {exportOriginal} from './export';
@@ -58,7 +58,7 @@ export default function Gallery({onBack,onEdit}:Props){
   useEffect(()=>{mounted.current=true;void AccessibilityInfo.isReduceMotionEnabled().then(v=>{if(mounted.current)setReduced(v);});const sub=AccessibilityInfo.addEventListener('reduceMotionChanged',setReduced);return()=>{mounted.current=false;generation.current++;sub.remove();};},[]);
   const loadLocal=useCallback(async()=>{
     setLocalLoading(true);setLocalError('');
-    try{const result=await listGallery();if(mounted.current){setLocal(result.items);if(result.unavailable)setLocalError(result.unavailable+' saved media item(s) are missing or incomplete. Other photos are still available.');}}
+    try{const result=await listGallery();if(mounted.current){setLocal(result.items);if(result.unavailable||result.orientationUnavailable)setLocalError([result.unavailable?result.unavailable+' saved media item(s) are missing or incomplete. Other photos are still available.':'',result.orientationUnavailable?'Some camera views could not be rotated. Originals remain available. Retry or rotate them in the viewer.':''].filter(Boolean).join(' '));}}
     catch(e){if(mounted.current)setLocalError(String(e));}finally{if(mounted.current)setLocalLoading(false);}
   },[]);
   useEffect(()=>{void loadLocal();},[loadLocal]);
@@ -148,6 +148,12 @@ export default function Gallery({onBack,onEdit}:Props){
   function exportMedia(photo:GalleryPhoto,role:'photo'|'audio'){
     void run(async()=>{const item=photo.local,file=role==='photo'?item?.photo:item?.audio,uri=role==='photo'?item?.uri:item?.audioUri;if(!file||!uri)throw Error('Original media is unavailable.');await exportOriginal(uri,file);setViewerStatus(Platform.OS==='web'?'Original download requested.':'Original ready to share.');},true);
   }
+  function rotatePostview(photo:GalleryPhoto){
+    void run(async()=>{if(!photo.local)return;await rotateGalleryPostview(photo.local.id);await loadLocal();setViewerStatus('Orientation saved. Original JPEG unchanged.');feedback();},true);
+  }
+  function exportOriented(photo:GalleryPhoto){
+    void run(async()=>{const r=photo.local;if(!r?.displayPhoto||!r.displayUri)throw Error('Oriented view unavailable.');await exportOriginal(r.displayUri,r.displayPhoto);setViewerStatus('Oriented PNG export requested.');},true);
+  }
   function editPhoto(photo:GalleryPhoto){
     void run(async()=>{const uri=photo.device?(await deviceOriginal(photo.device)).uri:photo.uri;onEdit(uri,photo);},true);
   }
@@ -198,6 +204,7 @@ export default function Gallery({onBack,onEdit}:Props){
     </Modal>
     {selected&&<GalleryViewer photo={selected} index={viewerIndex} total={viewerPhotos.length} onClose={closeViewer} onPrevious={()=>nextPhoto(-1)} onNext={()=>nextPhoto(1)}
       busy={busy||!!pendingAudio} message={viewerStatus} onEdit={()=>editPhoto(selected)} onImport={selected.device?()=>importDevicePhoto(selected):undefined} onAttach={selected.local&&(!selected.local.audio||selected.local.audioUnavailable)?pickSound:undefined}
+      onRotate={selected.local?.sources.includes('remote-postview')?()=>rotatePostview(selected):undefined} onExportOriented={selected.local?.displayUri?()=>exportOriented(selected):undefined}
       onExportPhoto={selected.local?()=>exportMedia(selected,'photo'):undefined} onExportSound={selected.local?.audio?()=>exportMedia(selected,'audio'):undefined} onConfirmAudio={pendingAudio?confirmSound:undefined} onCancelAudio={pendingAudio?()=>{setPendingAudio(null);setViewerStatus('');}:undefined}/>}
   </View>;
 }
