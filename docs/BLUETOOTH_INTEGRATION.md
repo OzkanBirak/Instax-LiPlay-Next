@@ -11,7 +11,7 @@
 | Camera identification/pairing | Android bonded-device list, binary Classic RFCOMM socket; local profiles | Pairing/reconnect, service UUID/channel, secure socket and actual session handshake |
 | Battery, film count, charging, firmware | Capture-backed Android and Linux status diagnostic | Next status was read successfully on Galaxy A55 + HM1 3.09; five-sheet count matched one sample. Calibrate battery codes and film count across levels |
 | Print from phone | Print Studio, 600 x 800 PNG export, web baseline JPEG export | Negotiated dimensions, JPEG limit, chunk/ACK sequence, cancellation, explicit one-time commit |
-| Remote shooting | Android HM1 3.09 physically demonstrated live preview/digital shutter/post-view and flash; experimental phone-side self-timer, offline demo and codecs | Phone timer physical acceptance; nonzero hardware timer writes and desktop preview remain blocked |
+| Remote shooting | Android HM1 3.09 physically demonstrated live preview/digital shutter/post-view, flash and owner-tested phone-side self-timer; offline demo and codecs | Nonzero hardware timer writes and desktop preview remain blocked |
 | Shortcut buttons 1/2/3 | Local frame/filter assignments | Slot-specific frame/mask writes, acknowledgment, readback or physical button validation |
 | Transfer printed photos | Gallery import of official exports (original bytes), filtered statuses, edit and export | Media enumeration, stable identity, complete image receive; distinguish printed preview from SD original |
 | Sound Print | Sound Archive ZIP, manually paired original photo/audio, local playback and export; browser Drive QR | DBIndex/media matching, WAV/audio transfer, native QR/upload lifecycle if supported |

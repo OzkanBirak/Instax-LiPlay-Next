@@ -90,12 +90,12 @@ Start with no-film tests. On Galaxy Settings > Developer options > Bluetooth HCI
 |---|---|
 | 01-status | Connect Next and read once; camera battery/film display before/after, charging state; with official app separate captures unplugged and charging, and if possible different battery/film levels |
 | 02-remote-preview | Official app capture analyzed; physical Android Next preview demonstrated with smooth motion; confirm portrait direction, stop/reconnect and film count |
-| 03-remote-shutter | Official-app digital shutter and complete post-view analyzed; [test Next shutter and Gallery save](REMOTE_SHOOTING.md#android-experimental-digital-shutter-test). Capture flash/timer changes separately. |
+| 03-remote-shutter | Official-app digital shutter, post-view and flash/timer traces analyzed; the owner reported successful Next shutter, portrait Gallery, flash and phone-side timer acceptance. See [Remote Shooting](REMOTE_SHOOTING.md). |
 | 04-shortcuts | Assign one different synthetic frame to each of buttons 1, 2, 3 in separate captures; record physical button outcome and repeat readback if official app offers it |
-| 05-print | With explicit consent and film loaded, print one synthetic test JPEG; capture negotiation, upload chunks/index/ACK, final commit/result and film before/after. One print only; never retry uncertain commit |
-| 06-printed-photo | Transfer one known previously printed synthetic photo via official app; include enumeration, selection/receive/termination, exported file dimensions/hash |
-| 07-sound | Record harmless test phrase on one synthetic photo; capture audio retrieval/download and photo association; export original container and hash, do not exhaust download attempts |
-| 08-Linux | Local BlueZ SDP and one Next status read, `sudo btmon -w 08-linux.btsnoop` on the adapter actually communicating |
+| 06-direct-print | With explicit consent and film loaded, print one synthetic test image; capture negotiation, upload chunks/index/ACK, final commit/result and film before/after. One print only; never retry uncertain commit |
+| 07-printed-photo | Transfer one known previously printed synthetic photo via official app; include enumeration, selection/receive/termination, exported file dimensions/hash |
+| 08-sound | Record harmless test phrase on one synthetic photo; capture audio retrieval/download and photo association; export original container and hash, do not exhaust download attempts |
+| 09-Linux | Local BlueZ SDP and one Next status read, `sudo btmon -w 08-linux.btsnoop` on the adapter actually communicating |
 
 On Nobara use Wireshark or export payloads (keep only camera traffic, inspect addresses in Wireshark before exporting):
 
