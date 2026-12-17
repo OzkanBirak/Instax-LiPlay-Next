@@ -2,26 +2,28 @@
 
 **Scope:** instax mini LiPlay, not LiPlay+ or Mini Evo. Reviewed 16 December 2026 against main `cecd48f` and PR #2 (`feature/gallery-expressive-v2`, originally `d3dbdf6`). A physical camera is required for protocol validation. This procedure does not require rooting, firmware modification, bypassing pairing, or guessing commands.
 
+**17 December 2026 update:** See [SPP capture analysis and read-only test](SPP_CAPTURE.md) for the newly implemented status flow and exact next capture steps. The original review appendix below is historical.
+
 ## 1. What is available today?
 
 | Function | LiPlay Next now | What must be verified/implemented |
 | --- | --- | --- |
-| Camera identification/pairing | Android bonded-device list, experimental Classic RFCOMM socket; local profiles | Pairing/reconnect, service UUID/channel, secure socket and actual session handshake |
-| Battery, film count, charging, firmware | Offline status decoder and model research | Read-only status queries, semantics and real values |
+| Camera identification/pairing | Android bonded-device list, binary Classic RFCOMM socket; local profiles | Pairing/reconnect, service UUID/channel, secure socket and actual session handshake |
+| Battery, film count, charging, firmware | Capture-backed Android and Linux status diagnostic | Confirm Next session on hardware, battery codes and film count semantics |
 | Print from phone | Print Studio, 600 x 800 PNG export, web baseline JPEG export | Negotiated dimensions, JPEG limit, chunk/ACK sequence, cancellation, explicit one-time commit |
 | Remote shooting | Offline demo, flash/timer UI, offline codecs and controller | Session preflight, live frames, settings, shutter, post-view, cleanup; no automatic shutter retry |
 | Shortcut buttons 1/2/3 | Local frame/filter assignments | Slot-specific frame/mask writes, acknowledgment, readback or physical button validation |
 | Transfer printed photos | Gallery import of official exports (original bytes), filtered statuses, edit and export | Media enumeration, stable identity, complete image receive; distinguish printed preview from SD original |
 | Sound Print | Sound Archive ZIP, manually paired original photo/audio, local playback and export; browser Drive QR | DBIndex/media matching, WAV/audio transfer, native QR/upload lifecycle if supported |
 | Firmware update | Information only | Keep using official update method; not an app integration target |
-| Nobara desktop | Electron/web editor and Gallery; regular-browser GATT property probe | BlueZ RFCOMM/GATT adapter or verified browser serial transport |
+| Nobara desktop | Electron one-shot Classic status via paired BlueZ device; regular-browser GATT property probe | Physical validation, persistent transport and operation-specific sessions |
 | Native iOS | Generic fallback for some modules | Separate build, Bluetooth/accessory restrictions and native photo library integration |
 
-These are intentionally separate capabilities. Even an open SPP socket or discovered BLE service does not prove that commands work; no camera application writes are enabled. The protocol state lives in `src/protocol/capabilities.ts`. Never simply change flags to `verified`.
+These are intentionally separate capabilities. Even an open SPP socket or discovered BLE service does not prove that commands work; only the narrow capture-backed status query path is enabled; raw/mutation writes remain blocked. The protocol state lives in `src/protocol/capabilities.ts`. Never simply change flags to `verified`.
 
 ## 2. Prepare your devices
 
-Charge the camera, retain existing photos and sound backups, load film only when deliberately testing a print. Use a synthetic color chart and a harmless spoken test phrase. Record the LiPlay model/revision, USB connector, exact firmware, official app version, Android/One UI, Nobara version, and Bluetooth adapter. Firmware 3.09 is a repository research reference, not a measurement of your camera. Do not update solely to match it.
+Charge the camera, retain existing photos and sound backups, load film only when deliberately testing a print. Use a synthetic color chart and a harmless spoken test phrase. Record the LiPlay model/revision, USB connector, exact firmware, official app version, Android/One UI, Nobara version, and Bluetooth adapter. The supplied SPP capture reports 3.09; confirm the actual camera screen and hardware model. Do not update solely to match it.
 
 On Nobara, install tools (verify package names if your release differs):
 
@@ -62,7 +64,7 @@ npx expo run:android --device
 This is a native build, not Expo Go. If a generated Android project is stale, regenerate it only after preserving any local native changes; follow Expo's prebuild guidance. If Metro cannot be reached by USB, run `adb reverse tcp:8081 tcp:8081`, then start the development server as appropriate. If installation conflicts with an older signed APK, investigate signature/package before uninstalling (uninstalling removes its private Gallery files). Do not remove the manufacturer's app.
 
 5. In Next, open Devices (Bluetooth icon) > Pairing Guide. Grant Nearby devices when scanning, then Scan Paired Devices. The list reads Android's existing bonded devices, not nearby radio advertisements. Choose your LiPlay and Connect. An RFCOMM socket can fail even when paired (wrong advertised endpoint, official app still connected, or handshake required). A connection is only a socket, not a working camera session.
-6. Inspect Camera feature status. Do not attempt to enable blocked operations manually. Use Disconnect before returning to the official app. Switching off Bluetooth or disconnecting should clear connected status; verify on actual hardware.
+6. Tap **Read camera status**. Compare firmware, possible film count and raw battery codes with the camera display; record the result. The status card is cleared when disconnected. Inspect Camera feature status and do not enable blocked operations manually. Use Disconnect before returning to the official app. Switching off Bluetooth or disconnecting should clear connected status; verify on actual hardware.
 
 ## 4. Nobara Bluetooth discovery and UI
 
@@ -71,7 +73,7 @@ Start the app in an ordinary browser:
 ```bash
 npm run web
 # Open http://localhost:19006
-# Alternatively: npm run desktop  (Electron shell, UI only)
+# Alternatively: npm run desktop  (Linux read-only status panel; see SPP_CAPTURE.md)
 ```
 
 With phone Bluetooth off and no competing session, turn on the camera and enter pairing mode if necessary. In terminal A:
@@ -143,10 +145,10 @@ Wireshark: open the private snoop. Display filters `btsdp`, `btrfcomm`, `btl2cap
 
 ## 6. Add the features in the source (integration order)
 
-1. **Transport:** In `src/deviceTransport.android.ts`, implement a dedicated binary RFCOMM socket adapter for the captured service, with authenticated OS pairing, exclusive session ownership, raw byte chunks (not line-delimited text or UTF-8 conversions), cancellation/deadlines, disconnect notifications and bounded buffered input. The existing react-native-bluetooth-classic wrapper uses default delimited-string reads; inspect its native implementation before choosing a binary mode or separate Expo module. Do not expose an arbitrary public raw writer.
-2. **Desktop:** In a reviewed Linux main-process service implement BlueZ D-Bus GATT discovery/notifications/write methods for the *verified* BLE service or authenticated Classic RFCOMM (BlueZ/native socket); start with read-only diagnostics. Keep Electron nodeIntegration false, contextIsolation and sandbox true. Use a small validated preload IPC API for scan/select/open/close/request of verified operations. Do not pass raw shell commands, arbitrary UUID writes, or unrestricted Node access to renderer. Require explicit chooser and cleanup. A phone/Galaxy relay is optional architecture, not necessary for ADB trace collection.
+1. **Transport:** The read-only milestone in `src/deviceTransport.android.ts` uses a dedicated binary RFCOMM socket adapter for the captured service, with authenticated OS pairing, exclusive session ownership, raw byte chunks (not line-delimited text or UTF-8 conversions), cancellation/deadlines, disconnect notifications and bounded buffered input. The dependency is pinned to audited binary-capable 1.60.0-rc.30; do not downgrade to the older delimited-only rc6. Do not expose an arbitrary public raw writer.
+2. **Desktop:** The new status-only Linux IPC uses a paired, SDP-confirmed SPP socket. For remaining functions, implement BlueZ D-Bus GATT discovery/notifications/write methods for the *verified* BLE service or authenticated Classic RFCOMM (BlueZ/native socket); start with read-only diagnostics. Keep Electron nodeIntegration false, contextIsolation and sandbox true. Use a small validated preload IPC API for scan/select/open/close/request of verified operations. Do not pass raw shell commands, arbitrary UUID writes, or unrestricted Node access to renderer. Require explicit chooser and cleanup. A phone/Galaxy relay is optional architecture, not necessary for ADB trace collection.
 3. **Shared session:** Reuse `src/protocol/instaxPacket.ts` stream parser, enforce captured frame length and checksum, match response to one in-flight request, bound timeout and media, handle errors/disconnect without replay. Validate model/firmware/transport individually; do not assume Mini Link constants. Add actual privacy-reviewed fixtures under `src/protocol/fixtures/` and tests in `tests/instaxPacket.test.cjs`; verify known positive and malformed/fragmented/failure cases. Scope capabilities by measured hardware instead of globally unlocking every device.
-4. **Read-only status first:** wire `instaxStatus.ts` to an evidence-gated request and compare actual readings to camera. A disconnected or unverified UI must not show fabricated values. Leave writes blocked until status and framing work reliably.
+4. **Read-only status first:** test `liplayStatusSession.ts` with the capture-backed allowlist and compare actual readings to camera. A disconnected or unverified UI must not show fabricated values. Leave mutation writes blocked until status and framing work reliably.
 5. **Print:** connect `printTransfer.ts` and `printJpeg.ts` after confirmed dimensions, encoding, size/chunk/ACK, cancellation and commit. Keep 600 x 800 composition separate from negotiated wire dimensions. Show actual transfer phases and an explicit commit confirmation; never auto-retry a lost response or spend film in a test by default. Verify one successful print and cancel/error behavior.
 6. **Remote:** adapt `remoteSession.ts` / `remoteShootingCodec.ts` to the verified binary session; feed actual verified preview/capture into `RemoteShooting.tsx`, distinguish post-view from full original, disable shutter while busy, support disconnect/stop and user cancellation.
 7. **Frames and shortcuts:** validate each frame and alpha mask format, target slot and acknowledgment before enabling hardware upload; read back or verify physical shortcut effect. Local assignments must remain usable offline.

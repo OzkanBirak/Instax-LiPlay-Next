@@ -1,0 +1,49 @@
+{
+  "description": "Selected exact request/response pairs from user-supplied SPP capture, excluding personal serial and unknown 8010. Reordered for the explicit diagnostic; not a complete session replay.",
+  "pairs": [
+    {
+      "request": "41620007000055",
+      "response": "614200100000001f000000000000002d"
+    },
+    {
+      "request": "4162000800010053",
+      "response": "61420012000100000846554a4946494c4deb"
+    },
+    {
+      "request": "4162000800010152",
+      "response": "6142000d0001000103484d3184"
+    },
+    {
+      "request": "4162000800010350",
+      "response": "6142000e00010003043030303185"
+    },
+    {
+      "request": "416200080001044f",
+      "response": "6142000e00010004043033303979"
+    },
+    {
+      "request": "416200080001054e",
+      "response": "6142000e0001000504332e30397a"
+    },
+    {
+      "request": "4162000800020052",
+      "response": "6142001300020000025803200100000258006f"
+    },
+    {
+      "request": "4162000800020250",
+      "response": "61420011000200022500000c0000000016"
+    },
+    {
+      "request": "416200080002034f",
+      "response": "6142001100020003000000410000000afb"
+    },
+    {
+      "request": "4162000800020151",
+      "response": "6142000d000200010208000042"
+    },
+    {
+      "request": "416200080002044e",
+      "response": "6142001100020004040000000000000041"
+    }
+  ]
+}

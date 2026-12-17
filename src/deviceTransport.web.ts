@@ -9,3 +9,6 @@ import { rejectUnverifiedWrite } from './protocol/capabilities';
 export async function writeBytes(_profile:DeviceProfile, bytes:Uint8Array):Promise<never> {
   return rejectUnverifiedWrite(bytes);
 }
+
+import type {LiPlayStatus} from './protocol/liplayStatusSession';
+export async function readCameraStatus(_profile:DeviceProfile):Promise<LiPlayStatus>{throw Error('Use the Android native build or the Nobara read-only diagnostic.');}

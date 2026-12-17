@@ -7,8 +7,10 @@ import * as ImagePicker from 'expo-image-picker';
 import * as Sharing from 'expo-sharing';
 import { captureRef } from 'react-native-view-shot';
 import { C, DEFAULT_PRESETS, HEIGHT, WIDTH, uid, type BorderName, type DeviceProfile, type FilterName, type FramePreset, type Sticker } from './theme';
-import { connectDevice, disconnectDevice, discoverPaired, subscribeDisconnected } from './deviceTransport';
+import { connectDevice, disconnectDevice, discoverPaired, subscribeDisconnected, readCameraStatus } from './deviceTransport';
 import BleResearchPanel from './BleResearchPanel';
+import DesktopStatusPanel,{hasDesktopStatus} from './DesktopStatusPanel';
+import type {LiPlayStatus} from './protocol/liplayStatusSession';
 import {LIPLAY_CAPABILITIES, type Capability} from './protocol/capabilities';
 
 import { analyzePixels, recommendLook, renderLooks, MAIN_LOOKS, OTHER_LOOKS, LOOKS, type Analysis, type LookId, type LookApplication } from './imageEngine';
@@ -249,7 +251,11 @@ function Workspace() {
   const [activeId,setActiveId]=useState<string|null>(null);
   const [deviceBusy,setDeviceBusy]=useState(false);
   const deviceBusyRef=useRef(false);
+  const [cameraStatus,setCameraStatus]=useState<{id:string;data:LiPlayStatus}|null>(null);
+  const disconnectedEpoch=useRef(0);
   useEffect(()=>subscribeDisconnected(address=>{
+    disconnectedEpoch.current++;
+    setCameraStatus(old=>!address||old?.id===address?null:old);
     setDevices(list=>list.map(d=>!address||d.address===address?{...d,connected:false}:d));
     setActiveId(id=>!address||id===address?null:id);
   }),[]);
@@ -325,7 +331,7 @@ function Workspace() {
   },[loadPhoto]);
   const syncDevices=useCallback(async()=>{
     if(Platform.OS!=='android'||deviceBusyRef.current)return;
-    deviceBusyRef.current=true;setDeviceBusy(true);
+    deviceBusyRef.current=true;setDeviceBusy(true);setCameraStatus(null);
     try{
       const found=await discoverPaired();
       const connected=found.find(d=>d.connected);
@@ -337,18 +343,31 @@ function Workspace() {
   },[]);
   const toggleConnect=useCallback(async(d:DeviceProfile)=>{
     if(Platform.OS!=='android'||deviceBusyRef.current)return;
-    deviceBusyRef.current=true;setDeviceBusy(true);
+    deviceBusyRef.current=true;setDeviceBusy(true);setCameraStatus(null);
     try {
       if(d.connected){await disconnectDevice(d);setDevices(list=>list.map(x=>x.id===d.id?{...x,connected:false}:x));setActiveId(id=>id===d.id?null:id);show('Connection closed.');}
       else {
         // One experimental socket at a time; never replace an existing session silently.
         if(activeId&&activeId!==d.id)throw Error('Disconnect the active camera first.');
         await connectDevice(d);setDevices(list=>list.map(x=>({...x,connected:x.id===d.id})));setActiveId(d.id);
-        show('RFCOMM socket connected. Camera handshake and commands are not verified.');
+        show('Binary RFCOMM socket connected. Read camera status to test the capture-backed queries.');
       }
     }catch(e){show('Connection: '+String(e));}
     finally{deviceBusyRef.current=false;setDeviceBusy(false);}
   },[activeId]);
+  const refreshCameraStatus=async()=>{
+    if(Platform.OS!=='android'||deviceBusyRef.current||!activeDevice?.connected)return;
+    const device=activeDevice,epoch=disconnectedEpoch.current;
+    deviceBusyRef.current=true;setDeviceBusy(true);setCameraStatus(null);
+    try{
+      const data=await readCameraStatus(device);
+      if(epoch!==disconnectedEpoch.current)throw Error('Camera disconnected during status read.');
+      setCameraStatus({id:device.id,data});show('Camera replied to the read-only status queries.');
+    }catch(e){
+      setDevices(list=>list.map(d=>d.id===device.id?{...d,connected:false}:d));setActiveId(id=>id===device.id?null:id);
+      show('Camera status: '+String(e));
+    }finally{deviceBusyRef.current=false;setDeviceBusy(false);}
+  };
   const applyPreset=(p:FramePreset)=>{const layers:Sticker[]=[];for(const layer of p.stickers||[]){const asset=library.find(x=>x.id===layer.assetId);if(!asset){show('A sticker used by this frame is missing. Restore the sticker library first.');return;}layers.push({...layer,uri:asset.uri,name:asset.name});}setStickers(layers);setSelectedSticker(null);setBorder(p.border);setBorderColor(p.color);setCaption(p.caption);setFilter(p.filter);setScreen('editor');show(p.name+' applied.');};
   const saveFrame=()=>{
     const preset:FramePreset={id:uid(),name:frameName.trim()||'New frame',border,color:borderColor,caption,filter,stickers:stickers.map(st=>({...st,uri:''}))};
@@ -508,7 +527,7 @@ function Workspace() {
               .map((step,i)=><Text key={i} style={{fontSize:15,lineHeight:23,color:C.white}}>{i+1}. {step}</Text>)}
           </View>
           {Platform.OS==='android'?<Pill dark outline icon="settings-outline" onPress={()=>void Linking.sendIntent('android.settings.BLUETOOTH_SETTINGS').catch(()=>show('Open Settings > Connections > Bluetooth on your Galaxy.'))}>Open Bluetooth settings</Pill>:
-            <Text style={{fontSize:14,lineHeight:22,color:'#D1D1D1'}}>Linux and Windows do not have a native RFCOMM bridge in this build. A supported regular browser can discover the BLE service without writing commands.</Text>}
+            <Text style={{fontSize:14,lineHeight:22,color:'#D1D1D1'}}>Linux Electron offers a read-only RFCOMM status diagnostic after normal BlueZ pairing and SDP inspection. Windows and regular browsers have no Classic bridge; supported browsers can probe BLE properties.</Text>}
           <Pill onPress={()=>selectNav('devices')} icon="arrow-forward">View Devices</Pill>
           <Text style={{color:'#D1D1D1',fontSize:13,lineHeight:20}}>A paired device or open socket does not verify camera commands. Do not remove an existing pairing unless you intend to switch hosts.</Text>
         </View>
@@ -519,16 +538,30 @@ function Workspace() {
         <SectionHeading title="Saved Devices" caption="You can save multiple device profiles. Only one phone can connect to the camera at a time."/>
         {Platform.OS==='android'&&!devices.length&&<View style={styles.emptyState}><Ionicons name="bluetooth-outline" size={40} color={C.muted}/><Text style={styles.emptyText}>No saved LiPlay camera found.</Text></View>}
         {devices.map(d=><View key={d.id} style={styles.deviceRow}><View style={{flex:1,minWidth:0}}><Text style={{fontSize:17,fontWeight:'700'}}>{d.name}</Text><Text style={{color:C.muted,fontSize:12,marginTop:3}}>{d.address}</Text><Text style={{color:d.connected?'#17663B':C.muted,marginTop:6,fontSize:12}}>{d.connected?'● RFCOMM socket open':'○ Saved profile'}</Text></View><Pill disabled={deviceBusy||Platform.OS!=='android'||!!(activeId&&!d.connected)} onPress={()=>void toggleConnect(d)}>{d.connected?'Disconnect':'Connect'}</Pill></View>)}
-        {Platform.OS==='android'?<Pill disabled={deviceBusy} onPress={()=>void syncDevices()} icon="refresh-outline">{deviceBusy?'Checking Bluetooth...':'Scan Paired Devices'}</Pill>:<Text style={styles.notice}>Android-only RFCOMM connection. On this platform use local editing and the browser BLE research probe below.</Text>}
+        {Platform.OS==='android'?<Pill disabled={deviceBusy} onPress={()=>void syncDevices()} icon="refresh-outline">{deviceBusy?'Checking Bluetooth...':'Scan Paired Devices'}</Pill>:<Text style={styles.notice}>Android supports a persistent RFCOMM socket. Nobara Electron offers a read-only status test; regular browsers can probe BLE properties without sending camera commands.</Text>}
         <View style={{marginTop:12}}><Pill dark onPress={()=>selectNav('connect')} icon="help-outline">Pairing Guide</Pill></View>
         <View style={{marginTop:12}}><View style={{gap:8}}><Pill onPress={()=>selectNav('remote')} icon="camera-outline">Remote Shooting</Pill><Pill dark onPress={()=>selectNav('gallery')} icon="images-outline">Gallery</Pill></View></View>
-        <SectionHeading title="Camera feature status" caption="Research evidence is not live hardware verification."/>
+        {Platform.OS==='web'&&hasDesktopStatus()&&<DesktopStatusPanel/>}
+        {Platform.OS==='android'&&<View style={{backgroundColor:galleryPalette.surface,borderRadius:20,padding:16,gap:10,marginTop:16}}>
+          <Text style={{color:galleryPalette.text,fontSize:18,fontWeight:'700'}}>Camera status</Text>
+          <Text style={{color:galleryPalette.muted,lineHeight:20}}>Experimental read-only HM1 session. Connect first, then read identity and status. No print or shutter command is sent.</Text>
+          <Pill icon="refresh-outline" disabled={deviceBusy||!activeDevice?.connected} onPress={()=>void refreshCameraStatus()}>Read camera status</Pill>
+          {cameraStatus&&cameraStatus.id===activeId&&activeDevice?.connected&&<View accessibilityLiveRegion="polite" style={{gap:7}}>
+            <Text style={{color:galleryPalette.text,fontWeight:'700'}}>{cameraStatus.data.manufacturer} {cameraStatus.data.model} · firmware {cameraStatus.data.firmware}</Text>
+            <Text style={{color:galleryPalette.text}}>Reported image size: {cameraStatus.data.imageWidth} × {cameraStatus.data.imageHeight}</Text>
+            <Text style={{color:galleryPalette.text}}>Reported image limit: {cameraStatus.data.reportedImageLimit} bytes</Text>
+            <Text style={{color:galleryPalette.text}}>Possible film remaining: {cameraStatus.data.filmRemainingCandidate} (verify on camera)</Text>
+            <Text style={{color:galleryPalette.text}}>Battery codes: {cameraStatus.data.batteryStateCode} / {cameraStatus.data.batteryLevelCode} (not a percentage)</Text>
+            <Text style={{color:galleryPalette.muted}}>Printer flags: 0x{cameraStatus.data.printerFlags.toString(16).padStart(2,'0')}. One read, not continuous telemetry.</Text>
+          </View>}
+        </View>}
+        <SectionHeading title="Camera feature status" caption="Capture evidence is not live hardware verification."/>
         {([['Connection and framing',['transport','framing']],['Battery and film count',['statusRead']],['Direct print',['imageUpload','printCommit']],['Remote shooting',['liveView','remoteCapture']],['Physical shortcuts',['customFrameWrite','physicalShortcuts']],['Printed image transfer',['mediaDatabase','imageReceive']],['Sound and camera QR',['audioRead','nativeQr']]] as [string,Capability[]][]).map(([label,keys])=>{
           const states=keys.map(key=>LIPLAY_CAPABILITIES[key]);const verified=states.every(state=>state==='verified');
-          return <View key={label} style={[styles.settingRow,{flexWrap:'wrap',gap:8}]}><Text style={{fontSize:14,color:C.ink,fontWeight:'600',flexShrink:1}}>{label}</Text><Text style={{fontSize:12,color:C.muted}}>{verified?'Verified evidence':states.includes('unknown')?'Unknown / blocked':'Research only / blocked'}</Text></View>;
+          return <View key={label} style={[styles.settingRow,{flexWrap:'wrap',gap:8}]}><Text style={{fontSize:14,color:C.ink,fontWeight:'600',flexShrink:1}}>{label}</Text><Text style={{fontSize:12,color:C.muted}}>{verified?'Verified evidence':keys.includes('statusRead')?'Capture-backed read-only test':keys.includes('framing')?'SPP framing observed':states.includes('unknown')?'Unknown / blocked':'Research only / blocked'}</Text></View>;
         })}
         <BleResearchPanel/>
-        <Text style={styles.notice}>No camera commands are enabled. Use the official app to print or transfer, then import original files in Gallery.</Text>
+        <Text style={styles.notice}>Only the read-only status test is enabled on Android and Linux Electron. Use the official app to print or transfer, then import original files in Gallery.</Text>
       </RememberedScroll>}
       {screen==='gallery'&&<Gallery onBack={()=>selectNav('home')} onEdit={(uri,item)=>{
         setArchiveQr(null);setStickers([]);setSelectedSticker(null);setCaption('');setFilter('normal');setLookStack([]);setLookHistory([]);

@@ -43,6 +43,32 @@ async function main(){
    assert.deepEqual(errors,[]);
    await page.close();
   }
+  // An explicitly mocked narrow desktop bridge must present the Linux-only status panel,
+  // label ambiguous readings, clear results when the input changes, and remain responsive.
+  for(const [width,height,colorScheme] of [[320,480,'dark'],[1280,850,'light']]){
+   const page=await browser.newPage({viewport:{width,height},colorScheme});
+   await page.addInitScript(()=>{
+    localStorage.setItem('liplay-next-onboarding-v1','complete');
+    window.liplayDesktop={readStatus:async(address,channel)=>{
+     if(address!=='00:11:22:33:44:55'||channel!==3)throw Error('Unexpected mock input');
+     return {manufacturer:'FUJIFILM',model:'HM1',firmware:'3.09',imageWidth:600,imageHeight:800,reportedImageLimit:153600,batteryStateCode:2,batteryLevelCode:8,printerFlags:37,filmRemainingCandidate:5};
+    }};
+   });
+   await page.goto('http://127.0.0.1:4173/',{waitUntil:'domcontentloaded'});
+   await page.getByRole('button',{name:/^devices$/i}).first().click();
+   const read=page.getByRole('button',{name:'Read camera status'});
+   await read.waitFor();assert.ok(await read.isDisabled());
+   await page.getByLabel('Camera address',{exact:true}).fill('00:11:22:33:44:55');
+   await page.getByLabel('SDP server channel',{exact:true}).fill('3');
+   assert.ok(await read.isEnabled());await read.click();
+   await page.getByText('Battery codes: 2 / 8 (not a percentage)').waitFor();
+   await page.getByText('Possible film remaining: 5 (verify on camera)').waitFor();
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
+   await page.screenshot({path:'adaptive-desktop-status-'+width+'.png'});
+   await page.getByLabel('SDP server channel',{exact:true}).fill('0');
+   assert.ok(await read.isDisabled());assert.equal(await page.getByText(/Battery codes: 2/).count(),0);
+   await page.close();
+  }
   console.log('Connectivity, pairing, remote, frame, shortcut and settings navigation passed at four viewport sizes.');
  }finally{await browser.close();}
 }

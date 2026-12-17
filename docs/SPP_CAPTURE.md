@@ -1,0 +1,98 @@
+# LiPlay HM1 SPP capture and first Bluetooth integration
+17 December 2026 — PR #2, `feature/gallery-expressive-v2`.
+
+## Evidence and limitations
+
+The supplied `spp-payloads.tsv` was a 394-row export of SPP application payloads, approximately 78 seconds long. All 394 rows have a valid direction header, declared total size and checksum (byte sum modulo 256 = 255). 197 requests and 197 replies alternate, with matching opcodes. The companion packet listing shows the RFCOMM multiplexer and data channel negotiation; this is Bluetooth Classic, not an ATT/GATT print capture. Wireshark channel/DLCI labels are not automatically the server channel; verify the actual SDP SPP record.
+
+| Request opcode / selector | Observed information |
+|---|---|
+| 0000 | Session/support reply, raw support bytes; semantics not fully mapped |
+| 0001 / 00,01 | FUJIFILM, HM1 |
+| 0001 / 02 | Serial-like identifier, intentionally omitted from implementation/fixture |
+| 0001 / 03,04,05 | Version-like strings; readable firmware 3.09 |
+| 0002 / 00 | 600 × 800, candidate JPEG byte limit 153600 (150 KiB); not proof of a successful print |
+| 0002 / 01 | Battery bytes initially 02 08, later 01 04; 75 request/reply pairs. Not percent; charging semantics unknown |
+| 0002 / 02 | Printer flags initially 25h, later 15h; low nibble 5 is a possible film count, needs camera display comparison |
+| 0002 / 03,04 | Repeated history/camera-status-like replies, opaque fields kept out of user telemetry |
+| 8010 / 00 | One response, unknown meaning; not replayed |
+
+No image upload/download, print commit, remote live view/shutter, frame or shortcut write, audio or database transfer was captured. Other device traffic in the broader listing is not relevant. Do not publish raw btsnoop, serial numbers, addresses, bugreports, account tokens or personal media.
+
+## Implementation
+
+Android binary secure RFCOMM, native dependency explicitly pinned to 1.60.0-rc.30 (the non-dotted rc6 prerelease is older and lacks binary mode). On-device status is explicit and read-only; connect sends no app requests by itself. The session sends 11 allowlisted selectors, validates manufacturer/model, framing/checksum, reply opcode/selector/length and response status, and stops without automatic retry on failure. The diagnostic omits 0001/02 and 8010/00; it is not a byte-for-byte reproduction of the official handshake. No universal capability is marked verified; generic writes and all mutations remain blocked. The native library may internally fall back to a secure channel-1 socket if SDP connection fails; do not manually force unsupported channels. Actual Android compatibility requires a rebuilt APK and live test.
+
+Nobara uses a narrow Electron IPC to a Python Bluetooth Classic socket. It requires an already paired device named Instax/LiPlay, confirmed SPP service and matching SDP server channel. It sends the same query allowlist and closes the socket after a single read. No raw shell or command interface is exposed, no addresses or replies persisted by this diagnostic. This implementation must still be tried against the actual BlueZ adapter and camera. Normal web browsers and Windows/iOS do not gain Classic access from this change.
+
+The selected fixture excludes serial and unknown command; it is private-data-minimized, not the original trace. Run:
+
+```bash
+npm run test:protocol
+python3 tools/liplay_status.py --self-test
+```
+
+## Galaxy A55
+
+1. On Nobara update the existing PR checkout without overwriting local edits:
+   ```bash
+   git fetch origin
+   git switch feature/gallery-expressive-v2
+   git pull --ff-only origin feature/gallery-expressive-v2
+   npm install
+   npm ls react-native-bluetooth-classic
+   npm run typecheck
+   npx expo run:android --device
+   ```
+   Verify version 1.60.0-rc.30. Rebuild because native connection behavior changed; Expo Go is unsuitable. If Android prebuild is stale, preserve native changes and private Gallery data before regenerating.
+2. Turn on LiPlay and pair normally via camera MENU/OK > Bluetooth SETTINGS > PAIRING REGISTRATION, official app + Galaxy Nearby devices permission. Confirm camera code on both devices; close/disconnect the official app. Keep the camera awake.
+3. In Next open Devices > Scan Paired Devices > Connect. Tap Read camera status once. Compare firmware, battery indicator, film remaining, charging state with the camera display. The battery codes are raw and the possible film count is tentative. No film is used.
+4. If timeout/invalid response, stop, disconnect, reopen the camera connection, and send a sanitized Next-only SPP trace plus the exact error. Do not change flags or retry a mutation. Disconnect before switching to the official app.
+
+## Nobara
+
+Keep the phone disconnected (turn its Bluetooth off temporarily) and back up media before intentionally changing the camera's single registered host. If Linux pairing would replace your phone bond, finish the phone experiments first.
+
+```bash
+sudo dnf install bluez python3
+sudo systemctl enable --now bluetooth
+bluetoothctl
+```
+
+In bluetoothctl: `power on`, `agent on`, `default-agent`, `scan bredr`, then `scan off`, `pair CAMERA_ADDRESS` (confirm normally), `info CAMERA_ADDRESS`, `quit`. Check Paired: yes and Serial Port UUID 00001101-0000-1000-8000-00805f9b34fb. If `sdptool` is absent, use `dnf provides '*/sdptool'` to find its package. Do not run as root merely to avoid permissions.
+
+```bash
+sdptool browse CAMERA_ADDRESS
+# Find the Serial Port (0x1101) service record and its RFCOMM Channel.
+python3 tools/liplay_status.py --address CAMERA_ADDRESS --channel SDP_CHANNEL
+npm run desktop
+```
+
+In Electron open Devices > Nobara camera status, enter the same address and channel, tap Read camera status. This is not a persistent connection; the socket closes after the result. Do not use the Wireshark display channel blindly. If pairing or SDP fails, send the redacted service record and exact error, not keys or address. Browser `npm run web` remains local editor/Gallery and optional BLE discovery only.
+
+## What to capture next (official app, one operation per file)
+
+Start with no-film tests. On Galaxy Settings > Developer options > Bluetooth HCI snoop log (Full if offered), cycle Bluetooth, disconnect unrelated devices. Note operation start/end, software version, camera firmware and real display readings. Use a synthetic image and harmless audio. Collect one bugreport per test from Nobara using `adb bugreport TEST.zip`; extract only the relevant btsnoop file locally, as described in [BLUETOOTH_INTEGRATION.md](BLUETOOTH_INTEGRATION.md). Capture while the official app is performing the operation; Linux btmon on a separate computer cannot passively see that session.
+
+| Trace | Action and needed evidence |
+|---|---|
+| 01-status | Connect Next and read once; camera battery/film display before/after, charging state; with official app separate captures unplugged and charging, and if possible different battery/film levels |
+| 02-remote-preview | Open remote live view, wait a few seconds, close without shutter; start/receive/stop, chunks/ACK |
+| 03-remote-shutter | Set flash and timer separately, take one digital shot; complete post-view transfer and cleanup |
+| 04-shortcuts | Assign one different synthetic frame to each of buttons 1, 2, 3 in separate captures; record physical button outcome and repeat readback if official app offers it |
+| 05-print | With explicit consent and film loaded, print one synthetic test JPEG; capture negotiation, upload chunks/index/ACK, final commit/result and film before/after. One print only; never retry uncertain commit |
+| 06-printed-photo | Transfer one known previously printed synthetic photo via official app; include enumeration, selection/receive/termination, exported file dimensions/hash |
+| 07-sound | Record harmless test phrase on one synthetic photo; capture audio retrieval/download and photo association; export original container and hash, do not exhaust download attempts |
+| 08-Linux | Local BlueZ SDP and one Next status read, `sudo btmon -w 08-linux.btsnoop` on the adapter actually communicating |
+
+On Nobara use Wireshark or export payloads (keep only camera traffic, inspect addresses in Wireshark before exporting):
+
+```bash
+tshark -r BTSNOOP.log -Y 'btspp.data' -T fields \
+  -E header=y -E separator=/t \
+  -e frame.number -e frame.time_relative -e btspp.data -e _ws.col.info > TEST-spp.tsv
+```
+
+For BLE also inspect `btatt` and the service/characteristic UUIDs; for pairing inspect `btsdp` and RFCOMM negotiation. The export must include both directions and complete chunks. Review privately; remove the serial response, keys and unrelated data, and use only synthetic photos/audio if packet payloads contain media. The filtered excerpt and a short action manifest are usually sufficient. Retain original captures privately for re-extraction. Disable HCI snoop afterward and revoke USB debug authorization as desired.
+
+Only after separately confirming each operation can its app integration advance beyond the current evidence gates.

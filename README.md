@@ -2,13 +2,13 @@
 
 An independent React Native + Expo app for Android, with React Native Web and Electron desktop interfaces for Windows and Linux.
 
-> **Prototype status:** Android includes Bluetooth pairing and RFCOMM connection scaffolding, but the LiPlay printing and physical-shortcut protocols have not been verified. Hardware printing is intentionally disabled.
+> **Prototype status:** Android includes binary RFCOMM and a capture-backed experimental read-only status test; Linux Electron also offers a one-shot status read, but the LiPlay printing and physical-shortcut protocols have not been verified. Hardware printing is intentionally disabled.
 
 ## About the project
 
 Instax LiPlay Next is an independent, community-driven companion app for the FUJIFILM instax mini LiPlay. It explores camera connectivity and creative instant-film editing while keeping experimental or unverified hardware commands disabled.
 
-The application currently includes a 600 × 800 print-composition workspace, twelve independently developed experimental Looks, photo and sticker import, custom frames, locally saved camera profiles, three local shortcut assignments, and a feedback and bug reporting panel. Android Bluetooth Classic connectivity is an unverified connection scaffold, while Windows and Linux offer an Electron/web UI without a native desktop Bluetooth bridge. Camera print commands, actual hardware shortcut updates, USB/MTP transfer, and physical film color calibration remain unavailable or unverified.
+The application currently includes a 600 × 800 print-composition workspace, twelve independently developed experimental Looks, photo and sticker import, custom frames, locally saved camera profiles, three local shortcut assignments, and a feedback and bug reporting panel. Android Bluetooth Classic and Linux Electron have capture-backed read-only HM1 status diagnostics pending physical validation; regular web and Windows remain UI-only for Classic Bluetooth. Camera print commands, actual hardware shortcut updates, USB/MTP transfer, and physical film color calibration remain unavailable or unverified.
 
 Users can find this same overview in **Settings > About Instax LiPlay Next**. The separate **Camera Specifications** and **Acknowledgements & Sources** panels provide device research, third-party credits and licenses. This project is not affiliated with or endorsed by Fujifilm, Google, or Snapseed.
 
@@ -27,7 +27,7 @@ npm run web
 npm run desktop
 ```
 
-The desktop command starts the Expo web server and opens an Electron window. A native Windows/Linux RFCOMM bridge is not implemented.
+The desktop command starts the Expo web server and opens an Electron window. Linux Electron includes a restricted one-shot RFCOMM status diagnostic; Windows has no Classic bridge.
 
 ## Handwriting & Date Stamp
 
@@ -54,6 +54,10 @@ The tips cover exposure compensation, lighting, flash, focus, composition, print
 ## Mini Films
 
 Settings > Mini Films lists all 23 Mini products in the supplied Fujifilm US catalogue (18 film designs including White 2-Pack, and five multipacks). Rounded Material 3 Expressive-inspired cards open a responsive details modal with official packaging, independently summarized descriptions, exposure counts, film dimensions, and a Purchase button that opens an encoded Amazon.com search for that exact Mini film. SQUARE and WIDE are excluded. No affiliate ID or automatic checkout is used. The supplied HTML (12 December 2026) and PDF (13 December 2026, pages 1-3) agree on all 23 products. The PDF contains 600 x 400 packaging artwork with example prints, not standalone test photos. Product-specific packaging and example crops enlarge the relevant artwork without altering its aspect ratio. A retry button handles failed image loads. Official image URLs require internet by default. An optional local artwork manifest (`src/miniFilmLocalArtwork.ts`) can reference user-provided 600 x 400 images under `assets/mini-films/` for offline use; the personal artwork pack must be installed locally and the app rebuilt. No manufacturer image files are redistributed by the repository. See [catalogue artwork documentation](docs/MINI_FILM_ARTWORK.md).
+
+## Bluetooth Classic read-only status (experimental)
+
+After normal pairing, open Devices > Connect > Read camera status in a rebuilt Android native app. On Nobara/Linux, use the Electron status panel with a paired camera address and SDP-confirmed channel, or `python3 tools/liplay_status.py --help`. The supplied Galaxy capture establishes framing and query/reply pairs for FUJIFILM HM1 firmware 3.09. The diagnostic reports identity, image dimensions/limit and raw battery/film codes; it deliberately does not display a battery percentage or guarantee film count. Live compatibility still requires an actual camera test. Printing, remote shutter, frames/shortcuts and direct media/audio remain disabled pending their own traces. See [capture report and next tests](docs/SPP_CAPTURE.md).
 
 ## BLE printing research (experimental)
 
@@ -99,7 +103,7 @@ See [Snapseed research](docs/SNAPSEED_RESEARCH.md) for evidence and open questio
 
 ## Bluetooth protocol research
 
-Static inspection of the original `com.fujifilm.instaxminiLiPlay` 5.9.0 (70) APK revealed `com/fujifilm/bluetooth/BtcConnectionService`, `BluetoothSocket`, `createRfcommSocketToServiceRecord`, `createInsecureRfcommSocketToServiceRecord`, and standard SPP UUID `00001101-0000-1000-8000-00805F9B34FB`. Three DEX files also referenced `InstaxBo19Service` and three custom-frame usage counters. These findings suggest RFCOMM use; **they do not establish the camera command format**.
+Static inspection of the original `com.fujifilm.instaxminiLiPlay` 5.9.0 (70) APK revealed `com/fujifilm/bluetooth/BtcConnectionService`, `BluetoothSocket`, `createRfcommSocketToServiceRecord`, `createInsecureRfcommSocketToServiceRecord`, and standard SPP UUID `00001101-0000-1000-8000-00805F9B34FB`. Three DEX files also referenced `InstaxBo19Service` and three custom-frame usage counters. The subsequent HM1 SPP capture demonstrates the frame format for the captured read-only exchanges; it does not establish mutation or media commands.
 
 The [official Fujifilm Mini LiPlay FAQ](https://www.instax.com/mini_liplay/en/support/faq/) states that only **one phone** can connect to a camera at a time. Saving multiple camera profiles does not allow simultaneous multi-phone connections.
 
@@ -128,7 +132,7 @@ Open **Settings → Feedback & Bug Reports** to prepare a report, then review an
 
 ## Community protocol research
 
-An offline TypeScript packet codec, stream parser, opcode catalogue and status decoder reference [InstaxBLE](https://github.com/javl/InstaxBLE/tree/804dca8cfaba5db48bc5f961aab106006e600303) (MIT; see [third-party notices](THIRD_PARTY_NOTICES.md)). LiPlay hardware writes remain blocked. Run `npm run test:protocol` for synthetic protocol tests. **Settings → About → Camera Specifications** includes separately labelled community Sunplus SPCA hardware research and protocol references; exact SoC and physical-device protocol remain unverified.
+An offline TypeScript packet codec, stream parser, opcode catalogue and status decoder reference [InstaxBLE](https://github.com/javl/InstaxBLE/tree/804dca8cfaba5db48bc5f961aab106006e600303) (MIT; see [third-party notices](THIRD_PARTY_NOTICES.md)). LiPlay mutation commands remain blocked; the read-only HM1 diagnostic uses a restricted allowlist of captured queries. Run `npm run test:protocol` for synthetic and capture-derived tests. **Settings → About → Camera Specifications** includes separately labelled community Sunplus SPCA hardware research and protocol references; exact SoC and physical-device protocol remain unverified.
 
 ## Acknowledgements & Sources
 

@@ -246,7 +246,7 @@ export default function CameraSpecifications() {
       <View style={styles.row}><Text style={styles.key}>BLE endpoint / model</Text><Text style={styles.value}>IOS-labelled endpoint / HM1 (community reference)</Text></View>
       <View style={styles.row}><Text style={styles.key}>Reported BLE transfer</Text><Text style={styles.value}>1808-byte image chunks; 1819-byte frames; 182-byte ATT writes. Negotiate and validate on hardware.</Text></View>
       <BleResearchPanel/>
-      <View style={styles.row}><Text style={styles.key}>Android transport evidence</Text><Text style={styles.value}>Bluetooth Classic / RFCOMM (static APK evidence)</Text></View>
+      <View style={styles.row}><Text style={styles.key}>Android transport evidence</Text><Text style={styles.value}>Bluetooth Classic / RFCOMM (HM1 capture observed)</Text></View>
       <View style={styles.row}><Text style={styles.key}>InstaxBLE reference</Text><Text style={styles.value}>BLE / GATT; packet codec and status parsing are offline reference implementations.</Text></View>
       <View style={styles.row}><Text style={styles.key}>LiPlay protocol status</Text><Text style={styles.value}>Not hardware-verified. Live battery, film count, printing and frame transfer remain disabled.</Text></View>
       <Text accessibilityRole="link" onPress={()=>void Linking.openURL('https://github.com/javl/InstaxBLE/tree/804dca8cfaba5db48bc5f961aab106006e600303').catch(()=>{})} style={styles.link}>Source: InstaxBLE (MIT)</Text>
