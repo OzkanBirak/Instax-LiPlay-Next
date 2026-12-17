@@ -7,7 +7,7 @@ import * as ImagePicker from 'expo-image-picker';
 import * as Sharing from 'expo-sharing';
 import { captureRef } from 'react-native-view-shot';
 import { C, DEFAULT_PRESETS, HEIGHT, WIDTH, uid, type BorderName, type DeviceProfile, type FilterName, type FramePreset, type PrintLayout, type Sticker } from './theme';
-import { connectDevice, disconnectDevice, discoverPaired, subscribeDisconnected, readCameraStatus, runCameraPreview, runCameraPrint } from './deviceTransport';
+import { connectDevice, disconnectDevice, discoverPaired, subscribeDisconnected, readCameraStatus, runCameraPreview, runCameraPrint, receiveCameraPrintedPhoto } from './deviceTransport';
 import BleResearchPanel from './BleResearchPanel';
 import DesktopStatusPanel,{hasDesktopStatus} from './DesktopStatusPanel';
 import type {LiPlayStatus} from './protocol/liplayStatusSession';
@@ -20,7 +20,7 @@ import MiniFilms from './MiniFilms';
 import SoundArchive from './SoundArchive';
 import Gallery from './gallery/Gallery';
 import {useGalleryPalette} from './gallery/palette';
-import {importGalleryPhoto,saveHm1Postview,saveHm1PrintedCopy} from './gallery/store';
+import {importGalleryPhoto,saveHm1Postview,saveHm1PrintedCopy,saveHm1PrintedTransfer} from './gallery/store';
 import ArchiveQr from './ArchiveQr';
 import { qrRuns, verifyPrintQr, type QrLayout } from './soundArchive';
 import { finalizeNativeAnnotations, readArchiveMedia } from './archiveStorage';
@@ -29,6 +29,8 @@ import {preparePrintJpeg} from './printJpeg';
 import {printGeometry,coverRect,DEFAULT_PRINT_LAYOUT,DEFAULT_PRINT_BORDER,LEGACY_FRAME_LAYOUT,type PrintRect} from './printComposition';
 import {prepareNativePrint} from './printImage';
 import PrintReview from './PrintReview';
+import PrintedPhotoReview from './PrintedPhotoReview';
+import type {ReceiveOptions,ReceivedHm1Photo} from './protocol/hm1PrintedPhoto';
 import type {PrintOptions,PrintResult} from './protocol/hm1Print';
 import {automaticStamp,editedPhotoName,type PhotoTiming,type AutomaticStamp,type StampSource} from './photoTiming';
 import {saveEditedPhoto,readLibraryPhotoDate} from './photoSave';
@@ -135,6 +137,7 @@ function Workspace() {
   const [metadataPending,setMetadataPending]=useState(false);
   const [saving,setSaving]=useState(false);
   const [printReview,setPrintReview]=useState<{jpeg:Uint8Array;device:DeviceProfile;layout:PrintLayout}|null>(null);
+  const [printedPhotoReview,setPrintedPhotoReview]=useState<DeviceProfile|null>(null);
   const savingRef=useRef(false);
   // Keep metadata associated with the selected original, never the filtered copy.
   const loadPhoto=useCallback((uri:string,timing:PhotoTiming)=>{
@@ -403,6 +406,15 @@ function Workspace() {
       setActiveId(id=>id===device.id?null:id);deviceBusyRef.current=false;setDeviceBusy(false);
     }
   };
+  const startPrintedPhotoReceive=async(device:DeviceProfile,options:ReceiveOptions):Promise<ReceivedHm1Photo>=>{
+    if(Platform.OS!=='android'||deviceBusyRef.current||activeId!==device.id||!activeDevice?.connected)throw Error('Connect the selected camera before receiving a photo.');
+    deviceBusyRef.current=true;setDeviceBusy(true);setCameraStatus(null);
+    try{return await receiveCameraPrintedPhoto(device,options);}
+    finally{
+      setDevices(list=>list.map(d=>d.id===device.id?{...d,connected:false}:d));
+      setActiveId(id=>id===device.id?null:id);deviceBusyRef.current=false;setDeviceBusy(false);
+    }
+  };
   const applyPreset=(p:FramePreset)=>{const layers:Sticker[]=[];for(const layer of p.stickers||[]){const asset=library.find(x=>x.id===layer.assetId);if(!asset){show('A sticker used by this frame is missing. Restore the sticker library first.');return;}layers.push({...layer,uri:asset.uri,name:asset.name});}setStickers(layers);setSelectedSticker(null);setBorder(p.border);setPrintLayout(p.layout==='full-bleed'?'full-bleed':LEGACY_FRAME_LAYOUT);setBorderColor(p.color);setCaption(p.caption);setFilter(p.filter);setScreen('editor');show(p.name+' applied.');};
   const saveFrame=()=>{
     const preset:FramePreset={id:uid(),name:frameName.trim()||'New frame',border,color:borderColor,caption,filter,layout:printLayout,stickers:stickers.map(st=>({...st,uri:''}))};
@@ -592,15 +604,20 @@ function Workspace() {
             <Text style={{color:galleryPalette.muted}}>Printer flags: 0x{cameraStatus.data.printerFlags.toString(16).padStart(2,'0')}. One read, not continuous telemetry.</Text>
           </View>}
         </View>}
+        {Platform.OS==='android'&&<View style={{backgroundColor:galleryPalette.surface,borderRadius:20,padding:16,gap:10,marginTop:16}}>
+          <Text style={{color:galleryPalette.text,fontSize:18,fontWeight:'700'}}>Transfer printed photo</Text>
+          <Text style={{color:galleryPalette.muted,lineHeight:20}}>Experimental HM1 3.09 single-slot retrieval. Receive an existing printed JPEG without consuming film.</Text>
+          <Pill icon="download-outline" disabled={deviceBusy||!activeDevice?.connected} onPress={()=>{if(activeDevice?.connected&&!deviceBusyRef.current)setPrintedPhotoReview(activeDevice);}}>Receive printed photo</Pill>
+        </View>}
         <SectionHeading title="Camera feature status" caption="Capture evidence is not live hardware verification."/>
         {([['Connection and framing',['transport','framing']],['Battery and film count',['statusRead']],['Direct print',['imageUpload','printCommit']],['Live camera preview',['liveView']],['Remote shutter and photo retrieval',['remoteCapture']],['Physical shortcuts',['customFrameWrite','physicalShortcuts']],['Printed image transfer',['mediaDatabase','imageReceive']],['Sound and camera QR',['audioRead','nativeQr']]] as [string,Capability[]][]).map(([label,keys])=>{
           const states=keys.map(key=>LIPLAY_CAPABILITIES[key]);const verified=states.every(state=>state==='verified');
-          return <View key={label} style={[styles.settingRow,{flexWrap:'wrap',gap:8}]}><Text style={{fontSize:14,color:C.ink,fontWeight:'600',flexShrink:1}}>{label}</Text><Text style={{fontSize:12,color:C.muted}}>{verified?'Verified evidence':keys.includes('statusRead')?'Capture-backed read-only test':keys.includes('framing')?'SPP framing observed':keys.includes('liveView')?'HM1 3.09 demonstrated':keys.includes('remoteCapture')?'HM1 3.09 demonstrated':keys.includes('printCommit')?'HM1 3.09 experimental print':states.includes('unknown')?'Unknown / blocked':'Research only / blocked'}</Text></View>;
+          return <View key={label} style={[styles.settingRow,{flexWrap:'wrap',gap:8}]}><Text style={{fontSize:14,color:C.ink,fontWeight:'600',flexShrink:1}}>{label}</Text><Text style={{fontSize:12,color:C.muted}}>{verified?'Verified evidence':keys.includes('statusRead')?'Capture-backed read-only test':keys.includes('framing')?'SPP framing observed':keys.includes('liveView')?'HM1 3.09 demonstrated':keys.includes('remoteCapture')?'HM1 3.09 demonstrated':keys.includes('printCommit')?'HM1 3.09 experimental print':keys.includes('imageReceive')?'HM1 3.09 single-slot trial':states.includes('unknown')?'Unknown / blocked':'Research only / blocked'}</Text></View>;
         })}
         <BleResearchPanel/>
-        <Text style={styles.notice}>Android enables read-only status and experimental preview, digital shutter and post-view retrieval on HM1 3.09. Linux Electron has a read-only status test. Flash and a phone-side self-timer are available during HM1 preview; experimental Direct Printing is available in Print Studio. Hardware timer writes and camera archive transfer remain disabled.</Text>
+        <Text style={styles.notice}>Android enables read-only status and experimental preview, digital shutter and post-view retrieval on HM1 3.09. Linux Electron has a read-only status test. Flash and a phone-side self-timer are available during HM1 preview; experimental Direct Printing is available in Print Studio. Single-slot printed-photo retrieval is experimental. Hardware timer writes, general archive browsing and sound transfer remain disabled.</Text>
       </RememberedScroll>}
-      {screen==='gallery'&&<Gallery onBack={()=>selectNav('home')} onEdit={(uri,item)=>{
+      {screen==='gallery'&&<Gallery onCameraTransfer={Platform.OS==='android'?()=>selectNav('devices'):undefined} onBack={()=>selectNav('home')} onEdit={(uri,item)=>{
         setArchiveQr(null);setStickers([]);setSelectedSticker(null);setCaption('');setFilter('normal');setLookStack([]);setLookHistory([]);
         const capture=item.local?.capture;
         loadPhoto(uri,capture?{origin:'archive',eventTime:localStampNow(),confirmedCapture:capture.local,confirmedOffset:capture.offset}:
@@ -725,6 +742,7 @@ function Workspace() {
       {!railWidth&&screen!=='connect'&&screen!=='editor'&&screen!=='remote'&&screen!=='gallery'&&Navigation}
       {Boolean(message)&&<TouchableOpacity onPress={()=>setMessage('')} style={[styles.message,screen==='editor'&&{backgroundColor:'#4B4B4B'},screen==='editor'&&{left:editorLayout.tools.x+8,right:mainWidth-editorLayout.tools.x-editorLayout.tools.width+8,bottom:Math.max(8,viewportHeight-editorLayout.tools.y-editorLayout.tools.height+8)}]}><Ionicons name="information-circle-outline" color={C.neon} size={21}/><Text style={{fontSize:12,color:C.white,flex:1}}>{message}</Text><Ionicons name="close" color={C.white} size={16}/></TouchableOpacity>}
       </View>
+      {printedPhotoReview&&<PrintedPhotoReview device={printedPhotoReview} connected={activeId===printedPhotoReview.id&&!!activeDevice?.connected&&!deviceBusy} onReceive={startPrintedPhotoReceive} onSave={saveHm1PrintedTransfer} onClose={()=>setPrintedPhotoReview(null)} onGallery={()=>{setPrintedPhotoReview(null);selectNav('gallery');}}/>}
       {printReview&&<PrintReview layout={printReview.layout} jpeg={printReview.jpeg} device={printReview.device} connected={activeId===printReview.device.id&&!!activeDevice?.connected&&!deviceBusy} onPrint={startCameraPrint} onSave={saveHm1PrintedCopy} onClose={()=>setPrintReview(null)}/>}
       <Onboarding visible={tourVisible} onFinish={finishTour}/>
       <StickerLibrary visible={libraryOpen} ready={libraryReady} library={library} onChange={setLibrary} onClose={()=>setLibraryOpen(false)} onAdd={addLibrarySticker} inUse={stickerInUse} incoming={incomingStickers} onGalleryImported={()=>{setLibraryOpen(false);selectNav('gallery');}}/>

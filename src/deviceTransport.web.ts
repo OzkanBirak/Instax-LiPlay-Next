@@ -18,3 +18,6 @@ export async function runCameraPreview(_profile:DeviceProfile,_options:PreviewOp
 
 import type {PrintOptions,PrintResult} from './protocol/hm1Print';
 export async function runCameraPrint(_profile:DeviceProfile,_jpeg:Uint8Array,_options:PrintOptions):Promise<PrintResult>{throw Error('Experimental direct printing requires the Android native build.');}
+
+import type {ReceiveOptions,ReceivedHm1Photo} from './protocol/hm1PrintedPhoto';
+export async function receiveCameraPrintedPhoto(_profile:DeviceProfile,_options:ReceiveOptions):Promise<ReceivedHm1Photo>{throw Error('Experimental printed-photo retrieval requires the Android native build.');}

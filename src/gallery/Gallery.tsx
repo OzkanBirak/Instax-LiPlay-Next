@@ -15,7 +15,7 @@ import GalleryViewer,{feedback,IconButton,Indicators,KIND_ICON,KIND_LABEL} from 
 type Icon=React.ComponentProps<typeof Ionicons>['name'];
 type Filter='all'|GalleryKind;
 type ImportMode='camera'|'edited'|'original'|'archive';
-type Props={onBack:()=>void;onEdit:(uri:string,photo:GalleryPhoto)=>void};
+type Props={onCameraTransfer?:()=>void;onBack:()=>void;onEdit:(uri:string,photo:GalleryPhoto)=>void};
 const filters:Filter[]=['all',...GALLERY_KINDS];
 const plural=(n:number)=>n===1?'1 photo':n+' photos';
 const shortLabel:Record<Filter,string>={all:'All',printed:'Printed',sound:'Sound',transferred:'Transferred',edited:'Edited'};
@@ -45,7 +45,7 @@ function Grid({data,width,p,onOpen,reduced,empty,header,onEnd,footer}:{data:Gall
     ListHeaderComponent={header} ListEmptyComponent={empty} ListFooterComponent={footer} onEndReached={onEnd} onEndReachedThreshold={.6}
     initialNumToRender={18} maxToRenderPerBatch={18} windowSize={5} nestedScrollEnabled keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}/>;
 }
-export default function Gallery({onBack,onEdit}:Props){
+export default function Gallery({onBack,onEdit,onCameraTransfer}:Props){
   const p=useGalleryPalette();
   const [width,setWidth]=useState(0),[page,setPage]=useState<0|1>(0),[reduced,setReduced]=useState(false);
   const pager=useRef<ScrollView>(null),pageRef=useRef<0|1>(0),resizePending=useRef(false);
@@ -195,6 +195,7 @@ export default function Gallery({onBack,onEdit}:Props){
     <Modal visible={menu} transparent animationType={reduced?'none':'fade'} onRequestClose={()=>setMenu(false)}>
       <View style={styles.overlay}><Pressable accessibilityLabel="Close import options" style={StyleSheet.absoluteFillObject} onPress={()=>setMenu(false)}/>
         <View style={[styles.sheet,{backgroundColor:p.background}]}><ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{gap:10}}><View style={[styles.handle,{backgroundColor:p.outline}]}/><View style={styles.countRow}><Text style={[styles.emptyTitle,{color:p.text}]}>Import memories</Text><IconButton icon="close" label="Close import menu" palette={p} onPress={()=>setMenu(false)}/></View>
+          {onCameraTransfer&&<Button p={p} icon="bluetooth-outline" label="Receive from LiPlay camera" onPress={()=>{setMenu(false);onCameraTransfer();}}/>}
           {([{mode:'camera',icon:'swap-horizontal-outline',title:'Printed camera transfers',detail:'Use Transfer Printed Images to Phone, then select the saved originals.'},
             {mode:'edited',icon:'create-outline',title:'Edited device photos',detail:'Keep a full-quality copy of already edited photos.'},
             {mode:'archive',icon:'pulse-outline',title:'Sound Archive ZIP',detail:'Restore a confirmed photo and recording pair.'},

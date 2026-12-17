@@ -9,6 +9,7 @@ let binaryAddress:string|null=null;
 let reading=false;
 let previewing=false;
 let printing=false;
+let receiving=false;
 
 async function ensurePermissions() {
   if (Number(Platform.Version) >= 31) {
@@ -27,7 +28,7 @@ export async function discoverPaired(): Promise<DeviceProfile[]> {
   return devices.filter(device => /INSTAX|LIPLAY/i.test(device.name || '')).map(device => ({ id:device.address, address:device.address, name:device.name || 'Instax LiPlay', connected:connected.has(device.address) }));
 }
 export async function connectDevice(profile:DeviceProfile):Promise<void> {
-  if(reading||previewing||printing)throw Error('Finish the active camera operation first.');
+  if(reading||previewing||printing||receiving)throw Error('Finish the active camera operation first.');
   await ensurePermissions();
   if (!await BluetoothClassic.isBluetoothEnabled()) throw new Error('Turn on Bluetooth on your Galaxy first.');
   const bonded = await BluetoothClassic.getBondedDevices();
@@ -39,7 +40,7 @@ export async function connectDevice(profile:DeviceProfile):Promise<void> {
   // Application-level reads are explicit; no command runs on connection.
 }
 export async function disconnectDevice(profile:DeviceProfile):Promise<void> {
-  if(reading||previewing||printing)throw Error('Finish the active camera operation first.');
+  if(reading||previewing||printing||receiving)throw Error('Finish the active camera operation first.');
   return closeDevice(profile);
 }
 async function closeDevice(profile:DeviceProfile):Promise<void> {
@@ -56,7 +57,7 @@ export function subscribeDisconnected(listener:(address:string|null)=>void):()=>
   return ()=>{disconnected.remove();disabled.remove();};
 }
 
-/** Only the private status, preview and print functions get the binary link. */
+/** Only the private scoped camera functions get the binary link. */
 async function binaryLink(profile:DeviceProfile):Promise<ReadOnlyLink>{
   if(binaryAddress!==profile.address)throw Error('Reconnect from LiPlay Next to establish a binary socket.');
   const device=(await BluetoothClassic.getConnectedDevices()).find(d=>d.address===profile.address);
@@ -75,7 +76,7 @@ async function binaryLink(profile:DeviceProfile):Promise<ReadOnlyLink>{
   };
 }
 export async function readCameraStatus(profile:DeviceProfile):Promise<LiPlayStatus>{
-  if(reading||previewing||printing)throw Error('A camera operation is already running.');
+  if(reading||previewing||printing||receiving)throw Error('A camera operation is already running.');
   reading=true;
   try{return await readLiPlayStatus(await binaryLink(profile));}
   catch(e){
@@ -86,7 +87,7 @@ export async function readCameraStatus(profile:DeviceProfile):Promise<LiPlayStat
 /** Always close this experimental socket on normal stop, cancellation, or fault.
  * No raw request channel, implicit shutter or automatic reconnect. */
 export async function runCameraPreview(profile:DeviceProfile,options:PreviewOptions):Promise<PreviewResult>{
-  if(reading||previewing||printing)throw Error('A camera operation is already running.');
+  if(reading||previewing||printing||receiving)throw Error('A camera operation is already running.');
   previewing=true;
   try{return await runHm1Preview(await binaryLink(profile),options);}
   finally{
@@ -98,7 +99,7 @@ export async function runCameraPreview(profile:DeviceProfile,options:PreviewOpti
 
 import {runHm1Print,type PrintOptions,type PrintResult} from './protocol/hm1Print';
 export async function runCameraPrint(profile:DeviceProfile,jpeg:Uint8Array,options:PrintOptions):Promise<PrintResult>{
-  if(reading||previewing||printing)throw Error('A camera operation is already running.');
+  if(reading||previewing||printing||receiving)throw Error('A camera operation is already running.');
   printing=true;
   try{return await runHm1Print(await binaryLink(profile),jpeg,options);}
   finally{
@@ -106,6 +107,18 @@ export async function runCameraPrint(profile:DeviceProfile,jpeg:Uint8Array,optio
     catch{throw Error('Print session ended but disconnect could not be confirmed. Check the camera and film before trying again.');}
     finally{printing=false;}
   }
+}
+
+import {runHm1PrintedPhoto,type ReceiveOptions,type ReceivedHm1Photo} from './protocol/hm1PrintedPhoto';
+export async function receiveCameraPrintedPhoto(profile:DeviceProfile,options:ReceiveOptions):Promise<ReceivedHm1Photo>{
+ if(reading||previewing||printing||receiving)throw Error('A camera operation is already running.');
+ receiving=true;
+ try{return await runHm1PrintedPhoto(await binaryLink(profile),options);}
+ finally{
+  try{await closeDevice(profile);}
+  catch{throw Error('Transfer ended but disconnect could not be confirmed. Disconnect in Android Bluetooth settings.');}
+  finally{receiving=false;}
+ }
 }
 
 // Fail-closed API: no raw device writer is exposed in this release.

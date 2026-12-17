@@ -1,6 +1,7 @@
 import {strFromU8} from 'fflate';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {hash,readExifCapture,type Archive} from '../soundArchive';
+import {copyReceivedHm1Photo,type ReceivedHm1Photo} from '../protocol/hm1PrintedPhoto';
 import {copyCompletedHm1Print,type PrintResult} from '../protocol/hm1Print';
 import {copyCompletedHm1Postview,type CompletedHm1Postview} from '../protocol/hm1Preview';
 import {DEFAULT_PREVIEW_ROTATION,rotatePreview,type PreviewRotation} from '../previewOrientation';
@@ -59,7 +60,7 @@ async function save(photo:ByteInput,options:ImportOptions,audio?:ByteInput):Prom
     return item;
   });
 }
-export async function importGalleryPhoto(input:MediaInput,options:Omit<ImportOptions,'source'>&{source:Exclude<GallerySource,'camera-session'|'remote-postview'|'hm1-print'>}):Promise<GalleryItem> {
+export async function importGalleryPhoto(input:MediaInput,options:Omit<ImportOptions,'source'>&{source:Exclude<GallerySource,'camera-session'|'remote-postview'|'hm1-print'|'hm1-printed-transfer'>}):Promise<GalleryItem> {
   return save({...input,bytes:await originalBytes(input)},options);
 }
 // Separate capture-backed trial: never accepts arbitrary bytes or implies archive support.
@@ -73,6 +74,11 @@ export async function saveHm1Postview(photo:CompletedHm1Postview,rotation:Previe
 export async function saveHm1PrintedCopy(result:PrintResult):Promise<GalleryItem>{
   const bytes=copyCompletedHm1Print(result);
   return save({bytes,name:'HM1-print-'+new Date().toISOString().replace(/[:.]/g,'-')+'.jpg',mime:'image/jpeg'},{source:'hm1-print',kinds:['edited','printed'],width:600,height:800});
+}
+/** Preserve exact received JPEG bytes; never call this for an uploaded print or an arbitrary file. */
+export async function saveHm1PrintedTransfer(photo:ReceivedHm1Photo):Promise<GalleryItem>{
+ const bytes=copyReceivedHm1Photo(photo);
+ return save({bytes,name:'HM1-printed-transfer-'+new Date().toISOString().replace(/[:.]/g,'-')+'.jpg',mime:'image/jpeg'},{source:'hm1-printed-transfer',kinds:['printed','transferred'],width:photo.width,height:photo.height});
 }
 export async function rotateGalleryPostview(id:string):Promise<GalleryItem>{
   return serialize(async()=>{

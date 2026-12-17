@@ -13,7 +13,7 @@
 | Print from phone | Print Studio, 600 x 800 PNG export, web baseline JPEG export | Negotiated dimensions, JPEG limit, chunk/ACK sequence, cancellation, explicit one-time commit |
 | Remote shooting | Android HM1 3.09 physically demonstrated live preview/digital shutter/post-view, flash and owner-tested phone-side self-timer; offline demo and codecs | Nonzero hardware timer writes and desktop preview remain blocked |
 | Shortcut buttons 1/2/3 | Local frame/filter assignments | Slot-specific frame/mask writes, acknowledgment, readback or physical button validation |
-| Transfer printed photos | Gallery import of official exports (original bytes), filtered statuses, edit and export | Media enumeration, stable identity, complete image receive; distinguish printed preview from SD original |
+| Transfer printed photos | Gallery import of official exports; experimental single-slot HM1 3.09 Android JPEG receive | Physical Next transfer test, other slots, stable identity, final 8108 semantics; distinguish printed JPEG from SD original |
 | Sound Print | Sound Archive ZIP, manually paired original photo/audio, local playback and export; browser Drive QR | DBIndex/media matching, WAV/audio transfer, native QR/upload lifecycle if supported |
 | Firmware update | Information only | Keep using official update method; not an app integration target |
 | Nobara desktop | Electron one-shot Classic status via paired BlueZ device; regular-browser GATT property probe | Physical validation, persistent transport and operation-specific sessions |
@@ -139,7 +139,7 @@ The exact folder varies by One UI. If no raw log is included, extract the report
 | 08 | Attach camera with known data cable | `lsusb` before/after; official USB is charging-only, no forced MTP |
 | 09 | Linux BLE discovery only | BlueZ advertisement and descriptor properties, normal disconnect |
 
-For printed photo transfer, use the official app's Transfer Printed Images to Phone workflow (exact labels differ by firmware/app). Use the actual exported file, not a screenshot. Original LiPlay photos on microSD may differ from an official app preview/rendered transfer. For Sound Print the FAQ documents allowing download and a maximum of two downloads; keep an unchanged copy, do not exhaust attempts or delete the source. Export only your own files. If the official app exports a video with audio instead of separate WAV, preserve that container and use `ffprobe` to identify tracks; a derived WAV is not the original. The local app cannot recover unknown sound remotely or redirect old manufacturer QR links.
+For additional printed-photo research, use the official app's Transfer Printed Images to Phone workflow (exact labels differ by firmware/app). Use the actual exported file, not a screenshot. Original LiPlay photos on microSD may differ from an official app preview/rendered transfer. For Sound Print the FAQ documents allowing download and a maximum of two downloads; keep an unchanged copy, do not exhaust attempts or delete the source. Export only your own files. If the official app exports a video with audio instead of separate WAV, preserve that container and use `ffprobe` to identify tracks; a derived WAV is not the original. The local app cannot recover unknown sound remotely or redirect old manufacturer QR links.
 
 Wireshark: open the private snoop. Display filters `btsdp`, `btrfcomm`, `btl2cap`, `btatt` isolate relevant layers. Use stream reassembly and compare the two directions. For each observed message record time relative to operation, transport+channel/UUID/handle, length, bytes/excerpt, inferred fields, expected ACK and result. Check boundaries, byte order, checksum, duplicates, retries, terminal completion, negative cases. Candidate values in docs/PROTOCOL.md and REMOTE_SHOOTING.md are not camera-derived proof. Avoid arbitrary write/replay or firmware commands; never infer encryption details from absent data.
 
@@ -157,6 +157,7 @@ Wireshark: open the private snoop. Display filters `btsdp`, `btrfcomm`, `btl2cap
 
 ### Useful now, without hardware changes
 
+- Android HM1 3.09 > Devices > Transfer printed photo > Receive printed photo supports the [capture-backed single-slot trial](PRINTED_PHOTO_TRANSFER.md). Other camera archive operations remain gated.
 - Official app > export/transfer a printed image > Android share to LiPlay Next (review and choose printed transfer), or Gallery > Import > Printed camera transfers. For untouched SD photos use Original image files instead. Gallery's labels indicate selected provenance, not live receipt.
 - Use Gallery > Device (Android photo permission or selected-photo access); other platforms use file picker. Open viewer > Export original photo; select Add sound, confirm matching recording, play/seek/export. Use Sound Archive ZIP backups; do not delete original media.
 - Print Studio > import original, edit, Save Photo (PNG, also Gallery), or on web Prepare Print JPEG. Move the exported file to the phone and use official direct print. On Android HM1 3.09, Print Studio > Print opens a separate one-sheet review and experimental printing flow; see [Direct Printing](DIRECT_PRINT.md).

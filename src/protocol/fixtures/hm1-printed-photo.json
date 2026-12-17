@@ -1,0 +1,40 @@
+{
+  "evidence": "Owner-provided checksum-verified HM1 3.09 official-app SPP packet summary; frames 26421-26562; no captured image bytes or identifiers.",
+  "list": {
+    "request": "416200078100d4",
+    "response": "6142002181000008000000000000000000000000000000000000000000000000b2"
+  },
+  "start": {
+    "request": "4162000b810100000000cf",
+    "response": "61420011810100020000e79d0000269885"
+  },
+  "chunkRequests": [
+    "4162000b810200000000ce",
+    "4162000b810200000001cd",
+    "4162000b810200000002cc",
+    "4162000b810200000003cb",
+    "4162000b810200000004ca",
+    "4162000b810200000005c9",
+    "4162000b810200000006c8"
+  ],
+  "chunkPayloadLengths": [
+    9885,
+    9885,
+    9885,
+    9885,
+    9885,
+    9885,
+    18
+  ],
+  "imageBytes": 59293,
+  "chunkSize": 9880,
+  "end": {
+    "request": "416200078103d1",
+    "response": "61420008810300d0"
+  },
+  "uninterpretedFinal": {
+    "request": "4162000c81080000000008bf",
+    "response": "61420008810800cb",
+    "replay": false
+  }
+}

@@ -550,3 +550,73 @@ test('ambiguous print acknowledgement, disconnect or busy deadline never resends
  const link=printLink(undefined,{busy:999});await assert.rejects(runHm1Print(link,printJpeg,{signal:new AbortController().signal},25,2,20),/Print may have occurred/);
  assert.equal(opList(link).filter(x=>x===0x1080).length,1);
 });
+
+const {runHm1PrintedPhoto,copyReceivedHm1Photo,HM1_RECEIVE_CHUNK,HM1_RECEIVE_LIMIT}=load('hm1PrintedPhoto');
+const receiveFixture=JSON.parse(fs.readFileSync(path.join(root,'fixtures/hm1-printed-photo.json'),'utf8'));
+// Entirely synthetic byte pattern for the observed packet lengths; not the captured photograph.
+const receiveJpeg=new Uint8Array(receiveFixture.imageBytes);
+receiveJpeg.set(jpegHeader.slice(0,-2));receiveJpeg.set([255,217],receiveJpeg.length-2);
+function receiveLink(change=(reply)=>reply){
+ const requests=[];let receive,fail,subscribed=0,released=0;
+ return {requests,get released(){return released;},subscribe(r,f){assert.equal(subscribed,released);subscribed++;receive=r;fail=f;return ()=>{released++;};},
+ async write(frame){
+  const i=requests.length;requests.push(frame.slice());const packet=decodeInstaxPacket(frame);
+  let reply;if(i<hm1.length){assert.equal(packetHex(frame),hm1[i].request);reply=fromHex(hm1[i].response);}
+  else if(packet.opcode===0x8100){assert.equal(packetHex(frame),receiveFixture.list.request);reply=fromHex(receiveFixture.list.response);}
+  else if(packet.opcode===0x8101){assert.equal(packetHex(frame),receiveFixture.start.request);reply=fromHex(receiveFixture.start.response);}
+  else if(packet.opcode===0x8102){
+   const idx=new DataView(packet.payload.buffer,packet.payload.byteOffset).getUint32(0);
+   assert.equal(packetHex(frame),receiveFixture.chunkRequests[idx]);
+   reply=createInstaxPacket(0x8102,bytes(0,...packet.payload,...receiveJpeg.subarray(idx*HM1_RECEIVE_CHUNK,(idx+1)*HM1_RECEIVE_CHUNK)),'response');
+  }else if(packet.opcode===0x8103){assert.equal(packetHex(frame),receiveFixture.end.request);reply=fromHex(receiveFixture.end.response);}
+  else assert.fail('Unexpected receive opcode '+packet.opcode);
+  reply=change(reply,packet,i,fail,receive);
+  if(reply)for(let j=0;j<reply.length;j+=157)receive(reply.slice(j,j+157));
+  return true;
+ }};
+}
+const receiveOpts=()=>({signal:new AbortController().signal});
+test('printed-photo captured control frames and indexed short last chunk',()=>{
+ for(const pair of [receiveFixture.list,receiveFixture.start,receiveFixture.end,receiveFixture.uninterpretedFinal]){
+  assert.ok(validatePacket(fromHex(pair.request)));assert.ok(validatePacket(fromHex(pair.response)));
+ }
+ for(const c of receiveFixture.chunkRequests)assert.ok(validatePacket(fromHex(c)));
+ assert.equal(6*HM1_RECEIVE_CHUNK+13,receiveFixture.imageBytes);
+ assert.deepEqual(receiveFixture.chunkPayloadLengths,[9885,9885,9885,9885,9885,9885,18]);
+});
+test('HM1 printed-photo retrieval preserves all indexed bytes; no final mark, shutter or print',async()=>{
+ const link=receiveLink(),progress=[];
+ const result=await runHm1PrintedPhoto(link,{...receiveOpts(),onProgress:p=>progress.push(p)},150);
+ assert.deepEqual(result,{width:600,height:800,bytes:59293,slot:0});
+ assert.deepEqual(copyReceivedHm1Photo(result),receiveJpeg);const copy=copyReceivedHm1Photo(result);copy[0]=0;assert.equal(copyReceivedHm1Photo(result)[0],255);
+ assert.throws(()=>copyReceivedHm1Photo({...result}),/Not a completed/);
+ assert.deepEqual(opList(link).slice(hm1.length),[0x8100,0x8101,...Array(7).fill(0x8102),0x8103]);
+ assert.equal(progress.filter(x=>x.stage==='receiving').at(-1).received,7);assert.equal(link.released,2);
+});
+test('printed transfer rejects unsupported list marker or firmware, bad size, chunk size, index, truncated data and checksum',async()=>{
+ for(const bad of [
+  (r,p)=>p.opcode===1&&p.payload[0]===5?R(1,5,4,...Buffer.from('3.08')):r,
+  (r,p)=>p.opcode===0x8100?R(0x8100,0,...new Uint8Array(24)):r,
+  (r,p)=>p.opcode===0x8101?R(0x8101,2,0,3,0,0,0,0,0x26,0x98):r,
+  (r,p)=>p.opcode===0x8101?R(0x8101,2,0,0,0xe7,0x9d,0,0,0,1):r,
+  (r,p)=>p.opcode===0x8102?R(0x8102,0,0,0,1,...new Uint8Array(9880)):r,
+  (r,p)=>p.opcode===0x8102?R(0x8102,0,0,0,0,255,216):r,
+  (r,p)=>p.opcode===0x8102?Uint8Array.from(r,(v,i)=>i===r.length-1?v^1:v):r,
+  (r,p)=>p.opcode===0x8103?R(0x8103,1):r
+ ]){
+  const link=receiveLink(bad);await assert.rejects(runHm1PrintedPhoto(link,receiveOpts(),50));assert.ok(opList(link).every(op=>[0,1,2,0x8100,0x8101,0x8102,0x8103].includes(op)));assert.equal(link.released,opList(link).includes(0x8100)?2:1);
+ }
+});
+test('printed-photo retrieval cancels and bounds missing/duplicate replies or disconnects with no retry',async()=>{
+ const a=new AbortController(),link=receiveLink();
+ await assert.rejects(runHm1PrintedPhoto(link,{signal:a.signal,onProgress:p=>{if(p.stage==='receiving'&&p.received===1)a.abort();}},50),/cancelled/);
+ assert.equal(opList(link).filter(op=>op===0x8102).length,1);assert.ok(!opList(link).includes(0x8103));assert.equal(link.released,2);
+ for(const change of [
+  (r,p)=>p.opcode===0x8101?null:r,
+  (r,p,i,fail)=>{if(p.opcode===0x8102){fail(Error('disconnected'));return null;}return r;},
+  (r,p)=>p.opcode===0x8100?bytes(...r,...r):r
+ ]){const link=receiveLink(change);await assert.rejects(runHm1PrintedPhoto(link,receiveOpts(),40));assert.equal(opList(link).filter(op=>op===0x8100).length,1);assert.ok(!opList(link).includes(0x8103));}
+ const stalled=receiveLink(),original=stalled.write;stalled.write=async f=>{await original(f);if(decodeInstaxPacket(f).opcode===0x8101)await new Promise(()=>{});return true;};
+ await assert.rejects(runHm1PrintedPhoto(stalled,receiveOpts(),40),/timed out/);
+ assert.ok(!opList(stalled).includes(0x8102));assert.equal(stalled.released,2);
+});
