@@ -51,7 +51,7 @@ The original offline UI included a dark viewfinder, flash Auto/On/Off, 0/2/10s t
 
 ## Tests and limitations
 
-Synthetic tests validate derived packets, flash/timer mappings, fragments, malformed lengths, post-view sequence, complete transfer, and hardware gate. Additional tests now use captured control pairs and a synthetic JPEG, as detailed below. Linux Electron supports read-only status only; Windows and regular web have no native Classic transport. The first Android status read was validated on the physical HM1 3.09; Next live preview itself still needs device acceptance.
+Synthetic tests validate derived packets, flash/timer mappings, fragments, malformed lengths, post-view sequence, complete transfer, and hardware gate. Additional tests now use captured control pairs and a synthetic JPEG, as detailed below. Linux Electron supports read-only status only; Windows and regular web have no native Classic transport. The Android status read and initial Next live-image display were validated by the owner on a physical HM1 3.09 and Galaxy A55. Further preview lifecycle/physical acceptance tests remain below.
 
 ## 17 December 2026 — owner official-app preview capture
 
@@ -73,5 +73,9 @@ The owner exported an isolated SPP interval of a real HM1 3.09 remote preview on
 3. Strict reply matching, single outstanding exchange, bounded native write/reply deadline, checksum/length checks, baseline image dimensions and bounded explicit busy retries. Display is throttled to about 15 updates/s, suppresses repeated images, and requests no disk cache or Gallery save. Stop is sent once after an in-flight exchange completes. An ambiguous timeout/malformed reply closes the socket rather than retry or send another command. Stop ACK is required for a successful run.
 4. Test for 10–15 seconds; tap Stop live preview, then reconnect in Devices. Preview also stops on leaving the screen, app backgrounding or a 60-second trial limit (the pending exchange and stop ACK may take additional time). Android process kill or Bluetooth loss cannot guarantee a stop ACK; disconnect/reopen the camera normally if necessary. No shutter, flash/settings update, post-view, print or media write is exposed. The fixture-only full remote controller and global capability gates remain unchanged.
 5. Confirm movement, orientation, stability, stop, reconnect, and no change to film count. Report any error/blank image and a sanitized short Next-only HCI excerpt if needed. Desktop preview is not implemented by this change.
+
+### Initial physical Next preview success (17 December 2026)
+
+Owner reported the live preview working on Galaxy A55 using `main` commit `60f5487` (initial preview implementation plus native render fix). Owner screenshot shows RFCOMM connected, a real 160 × 120 camera image in Remote Shooting and the active Stop live preview control. Metro log shows successful Android bundling without the previous render error. This confirms the initial end-to-end Android HM1 3.09 preview display, not frame rate, orientation, long-session stability, stop ACK, reconnect, film count after preview, or any other camera operation. These still need direct owner confirmation. No screenshot, image content or device identifier is published. The session remains experimental, time-limited and preview-only; generic capability gates are unchanged.
 
 For the next capture, separately perform a flash change, timer setting, and one deliberate remote digital shutter on a non-sensitive scene, including full post-view reception and exit; do not print. The shutter is never automatically retried. Then capture a single authorized direct print independently (film consumption).
