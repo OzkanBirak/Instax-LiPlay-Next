@@ -20,3 +20,50 @@ test('native registration, UI and output invariants',()=>{const app=fs.readFileS
 
 test('width classes and measured catalogue grids',()=>{const {windowClass,gridColumns}=m.exports;assert.deepEqual([320,600,840,1200,1600].map(windowClass),['compact','medium','expanded','large','extra-large']);for(const w of [180,280,320,600,840,1080]){const n=gridColumns(w,145,8,5);assert.ok(n>=1&&n<=5);assert.ok(n===1||n*145+(n-1)*8<=w);}});
 test('swap target is 48 units and outside hinge',()=>{for(const a of [getEditorLayout(800,900,null),getEditorLayout(780,820,fold('vertical',380,400,780,820))]){assert.equal(a.swap.width,48);assert.equal(a.swap.height,48);assert.ok(a.swap.x>=a.preview.x+a.preview.width);assert.ok(a.swap.x+a.swap.width<=a.tools.x);}});
+
+// React DOM alone accepts raw JSX strings inside views, whereas React Native
+// throws even when the string is only inline whitespace. Render the actual
+// screen with native-like host shims to enforce that invariant in both layouts.
+const React=require('react');
+const {renderToStaticMarkup}=require('react-dom/server');
+function rejectRawNativeText(children){
+ React.Children.forEach(children,child=>{
+  if(typeof child==='string'||typeof child==='number')throw Error('Text strings must be rendered within a <Text> component.');
+  if(React.isValidElement(child)&&child.type===React.Fragment)rejectRawNativeText(child.props.children);
+ });
+}
+function MockView({children}){rejectRawNativeText(children);return React.createElement('div',null,children);}
+function MockText({children}){return React.createElement('span',null,children);}
+function MockPressable({children,disabled,accessibilityLabel}){rejectRawNativeText(children);return React.createElement('button',{disabled,'aria-label':accessibilityLabel},children);}
+function MockImage(){return React.createElement('img',{alt:''});}
+function loadRemoteShooting(){
+ const imports={
+  react:React,
+  'react-native':{View:MockView,Text:MockText,Pressable:MockPressable,Image:MockImage,Platform:{OS:'android'},AppState:{},StyleSheet:{create:s=>s,absoluteFillObject:{}}},
+  'expo-image':{Image:MockImage},
+  '@expo/vector-icons':{Ionicons:()=>null},
+  'expo-document-picker':{},
+  './theme':{C:{}},
+  './printAnnotations':{localStampNow:()=>''},
+  './RememberedScroll':MockView,
+  './protocol/remoteShootingCodec':{remoteRequest:Object.fromEntries(['start','settings','shutter','stop'].map(k=>[k,()=>new Uint8Array(0)]))},
+  './protocol/hm1Preview':{previewDataUri:()=>''}
+ };
+ const mod={exports:{}};
+ const source=fs.readFileSync(path.join(root,'src/RemoteShooting.tsx'),'utf8');
+ const js=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.React,esModuleInterop:true}}).outputText;
+ new Function('module','exports','require',js)(mod,mod.exports,name=>{assert.ok(Object.hasOwn(imports,name),'Unexpected import '+name);return imports[name];});
+ return mod.exports.default;
+}
+for(const [width,height,mode] of [[390,820,'stacked'],[820,1000,'side-by-side']]){
+ test('Remote Shooting '+mode+' renders without bare text under native views',()=>{
+  const layout=getEditorLayout(width,height,null);assert.equal(layout.mode,mode);
+  const Screen=loadRemoteShooting();
+  const html=renderToStaticMarkup(React.createElement(Screen,{
+   layout,scrollMemory:{},device:{name:'HM1',connected:true},deviceBusy:false,
+   onPreview:()=>{throw Error('Rendering must not start Bluetooth');},onBack:()=>{},onDevices:()=>{},onEdit:()=>{}
+  }));
+  assert.match(html,/Start live preview/);
+  assert.match(html,/Camera shutter disabled/);
+ });
+}

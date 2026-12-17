@@ -58,7 +58,8 @@ export default function RemoteShooting({layout,scrollMemory,device,deviceBusy,on
  const split=layout.mode!=='stacked';
  const pos=(r:Rect)=>({position:'absolute' as const,left:r.x,top:r.y,width:r.width,height:r.height});
  return <View style={{flex:1,backgroundColor:C.dark}}>
-  {split&&<View style={[pos(layout.preview),{padding:8}]} accessibilityLabel="Remote preview">  <View style={[s.finder,split&&{flex:1,aspectRatio:undefined,borderRadius:16}]}>
+  {split&&<View style={[pos(layout.preview),{padding:8}]} accessibilityLabel="Remote preview">
+  <View style={[s.finder,split&&{flex:1,aspectRatio:undefined,borderRadius:16}]}>
    {finderImage}
    <View style={s.badge}><Text style={s.badgeText}>{finderBadge}</Text></View>
    {remaining!==null&&<View style={s.count}><Text style={{fontSize:50,color:C.white,fontWeight:'800'}}>{remaining}</Text></View>}
@@ -69,12 +70,11 @@ export default function RemoteShooting({layout,scrollMemory,device,deviceBusy,on
   <Text style={s.title}>Frame the{'\n'}moment.</Text>
   <View style={s.status}><Ionicons name="bluetooth-outline" color={C.neon} size={22}/><View style={{flex:1}}><Text style={s.label}>{device?.name||'No camera selected'}</Text><Text style={s.small}>{device?.connected?'RFCOMM connected; experimental HM1 preview available':'Camera not connected'}</Text></View><Pressable accessibilityRole="button" onPress={onDevices}><Text style={s.link}>Devices</Text></Pressable></View>
 
-  {!split&&<>  <View style={[s.finder,split&&{flex:1,aspectRatio:undefined,borderRadius:16}]}>
+  {!split&&<View style={s.finder}>
    {finderImage}
    <View style={s.badge}><Text style={s.badgeText}>{finderBadge}</Text></View>
    {remaining!==null&&<View style={s.count}><Text style={{fontSize:50,color:C.white,fontWeight:'800'}}>{remaining}</Text></View>}
-  </View>
-</>}
+  </View>}
   {Platform.OS==='android'&&!demo&&<>{previewActive?
     <Pressable accessibilityRole="button" disabled={previewState==='stopping'} onPress={stopPreview} style={s.secondary}><Text style={s.label}>{previewState==='stopping'?'Stopping camera…':'Stop live preview'}</Text></Pressable>:
     <Pressable accessibilityRole="button" disabled={!device?.connected||deviceBusy} onPress={()=>void startPreview()} style={[s.primary,(!device?.connected||deviceBusy)&&{opacity:.45}]}><Text style={s.primaryText}>Start live preview</Text></Pressable>}
