@@ -1,6 +1,7 @@
 import {strFromU8} from 'fflate';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {hash,readExifCapture,type Archive} from '../soundArchive';
+import {copyCompletedHm1Postview,type CompletedHm1Postview} from '../protocol/hm1Preview';
 import {requireVerified} from '../protocol/capabilities';
 import {originalBytes,persistFile,fileUri} from './files';
 import {assertMediaSize,assertPhotoHeader,mediaFormat,isGalleryRecord,mergeRecord,type GalleryKind,type GallerySource,type GalleryRecord,type GalleryItem,type GalleryCapture,type MediaFile,type MediaInput} from './model';
@@ -40,8 +41,14 @@ async function save(photo:ByteInput,options:ImportOptions,audio?:ByteInput):Prom
     return item;
   });
 }
-export async function importGalleryPhoto(input:MediaInput,options:Omit<ImportOptions,'source'>&{source:Exclude<GallerySource,'camera-session'>}):Promise<GalleryItem> {
+export async function importGalleryPhoto(input:MediaInput,options:Omit<ImportOptions,'source'>&{source:Exclude<GallerySource,'camera-session'|'remote-postview'>}):Promise<GalleryItem> {
   return save({...input,bytes:await originalBytes(input)},options);
+}
+// Separate capture-backed trial: never accepts arbitrary bytes or implies archive support.
+export async function saveHm1Postview(photo:CompletedHm1Postview):Promise<GalleryItem>{
+  const bytes=copyCompletedHm1Postview(photo);
+  const name='HM1-postview-'+new Date(photo.shutterTimeMs).toISOString().replace(/[:.]/g,'-')+'.jpg';
+  return save({name,mime:'image/jpeg',bytes},{source:'remote-postview',kinds:['transferred'],width:photo.width,height:photo.height,sourceDate:photo.shutterTimeMs});
 }
 export async function attachGalleryAudio(id:string,input:MediaInput):Promise<GalleryItem> {
   const bytes=await originalBytes(input), audio=describe({...input,bytes},'audio');

@@ -291,3 +291,67 @@ test('cancelled preflight sends no remote opcode, time-limited preview stops, an
  const stopped=await runHm1Preview(duringLink,{signal:during.signal,onFrame:()=>assert.fail('Stopped before frame delivery')},100);
  assert.equal(stopped.reason,'stopped');assert.equal(duringLink.requests.at(-1),previewFixture.stop.request);
 });
+
+const {copyCompletedHm1Postview}=load('hm1Preview');
+const shutterFixture=JSON.parse(fs.readFileSync(path.join(root,'fixtures/hm1-shutter.json'),'utf8'));
+const postview=fromHex(Buffer.from(shutterFixture.imageBase64,'base64').toString('hex'));
+function shutterLink(change=(reply)=>reply,{busy=true}={}){
+ let receive,fail,subscriptions=0,releases=0;
+ const requests=[],pairs=shutterFixture.pairs;
+ const exchanges=[...hm1,{...previewFixture.start},{request:previewFixture.busy.request,reply:previewPacket()},...pairs.filter((_,i)=>busy||i<3||i>5),previewFixture.stop];
+ return {requests,get releases(){return releases;},get subscriptions(){return subscriptions;},
+  subscribe(r,f){assert.equal(subscriptions,releases);subscriptions++;receive=r;fail=f;return ()=>{releases++;};},
+  async write(packet){
+   const i=requests.length,p=decodeInstaxPacket(packet),x=exchanges[i];
+   requests.push(packetHex(packet));assert.ok(x,'Unexpected extra command');assert.equal(packetHex(packet),x.request);
+   let reply=x.reply|| (x.response&&fromHex(x.response));
+   if(p.opcode===OPCODES.POST_VIEW_UPLOAD_START&&reply.length===17){
+    const payload=decodeInstaxPacket(reply).payload;new DataView(payload.buffer).setUint32(2,postview.length);
+    reply=createInstaxPacket(p.opcode,payload,'response');
+   }
+   if(p.opcode===OPCODES.POST_VIEW_UPLOAD){
+    const seq=new DataView(p.payload.buffer).getUint32(0),data=postview.subarray(seq*9880,(seq+1)*9880);
+    const payload=new Uint8Array(5+data.length);new DataView(payload.buffer).setUint32(1,seq);payload.set(data,5);
+    reply=createInstaxPacket(p.opcode,payload,'response');
+   }
+   reply=change(reply,p,fail);
+   if(reply)for(let j=0;j<reply.length;j+=257)receive(reply.slice(j,j+257));
+   return true;
+  }};
+}
+test('HM1 shutter capture controls have valid checksums; three bounded chunks form the exact synthetic post-view',async()=>{
+ for(const x of shutterFixture.pairs){
+  assert.ok(validatePacket(fromHex(x.request)));
+  if(x.response)assert.ok(validatePacket(fromHex(x.response)));
+ }
+ assert.deepEqual(shutterFixture.pairs.filter(p=>p.responseLength).map(p=>p.responseLength),[9892,9892,9106]);
+ let photo,requests=0,started=0;const link=shutterLink();
+ const result=await runHm1Preview(link,{signal:new AbortController().signal,onFrame:()=>{},takeCapture:()=>{requests++;return true;},onCaptureStarted:()=>started++,onCaptured:p=>{assert.equal(link.requests.at(-1),shutterFixture.pairs.at(-1).request);photo=p;}},100);
+ assert.deepEqual(result,{frames:1,reason:'captured'});
+ assert.equal(requests,1);assert.equal(started,1);assert.equal(link.requests.at(-1),previewFixture.stop.request);
+ assert.equal(link.subscriptions,link.releases);
+ assert.deepEqual([photo.width,photo.height],[800,600]);assert.deepEqual(copyCompletedHm1Postview(photo),postview);
+ const copy=copyCompletedHm1Postview(photo);copy[0]=0;assert.deepEqual(copyCompletedHm1Postview(photo),postview);
+ assert.throws(()=>copyCompletedHm1Postview({...photo}),/Not a completed/);
+ assert.equal(link.requests.filter(x=>x===shutterFixture.pairs[0].request).length,1);
+});
+test('shutter timeout, malformed metadata, wrong chunk sequence and refused completion never retry or publish partial media',async()=>{
+ for(const [op,patch,msg] of [
+  [0x8210,()=>null,/timed out/],
+  [0x8220,()=>createInstaxPacket(0x8220,bytes(0,2,255,255,255,255,0,0,38,152),'response'),/size/],
+  [0x8221,r=>{const p=decodeInstaxPacket(r);p.payload[4]^=1;return createInstaxPacket(p.opcode,p.payload,'response');},/sequence/],
+  [0x8221,r=>{const p=decodeInstaxPacket(r);return createInstaxPacket(p.opcode,p.payload.slice(0,-1),'response');},/size/],
+  [0x8222,()=>createInstaxPacket(0x8222,bytes(2),'response'),/refused/]
+ ]){
+  const link=shutterLink((r,p)=>p.opcode===op?patch(r):r,{busy:false});
+  await assert.rejects(runHm1Preview(link,{signal:new AbortController().signal,onFrame:()=>{},takeCapture:()=>true,onCaptured:()=>assert.fail('No complete photo')},30),msg);
+  assert.equal(link.requests.filter(x=>x===shutterFixture.pairs[0].request).length,1);
+  assert.equal(link.subscriptions,link.releases);
+ }
+});
+test('shutter cancellation after acknowledgement does not send another command or publish media',async()=>{
+ const controller=new AbortController(),link=shutterLink((r,p)=>{if(p.opcode===0x8210)controller.abort();return r;},{busy:false});
+ await assert.rejects(runHm1Preview(link,{signal:controller.signal,onFrame:()=>{},takeCapture:()=>true,onCaptured:()=>assert.fail('No complete photo')},100),/may already have taken/);
+ assert.equal(link.requests.at(-1),shutterFixture.pairs[0].request);
+ assert.equal(link.subscriptions,link.releases);
+});

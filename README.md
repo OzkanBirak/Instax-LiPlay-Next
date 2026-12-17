@@ -2,13 +2,13 @@
 
 An independent React Native + Expo app for Android, with React Native Web and Electron desktop interfaces for Windows and Linux.
 
-> **Prototype status:** Android includes binary RFCOMM, a physically tested read-only status path and capture-backed experimental HM1 3.09 live preview; Linux Electron also offers a one-shot status read, but the LiPlay printing and physical-shortcut protocols have not been verified. Hardware printing is intentionally disabled.
+> **Prototype status:** Android includes binary RFCOMM, a physically tested read-only status path and capture-backed experimental HM1 3.09 live preview and digital shutter/post-view; Linux Electron also offers a one-shot status read, but the LiPlay printing and physical-shortcut protocols have not been verified. Hardware printing is intentionally disabled.
 
 ## About the project
 
 Instax LiPlay Next is an independent, community-driven companion app for the FUJIFILM instax mini LiPlay. It explores camera connectivity and creative instant-film editing while keeping experimental or unverified hardware commands disabled.
 
-The application currently includes a 600 × 800 print-composition workspace, twelve independently developed experimental Looks, photo and sticker import, custom frames, locally saved camera profiles, three local shortcut assignments, and a feedback and bug reporting panel. Android Bluetooth Classic has a physical HM1 3.09 status validation and an experimental live preview based on an official-app capture; Linux Electron has a read-only status diagnostic awaiting physical validation; regular web and Windows remain UI-only for Classic Bluetooth. Camera print commands, actual hardware shortcut updates, USB/MTP transfer, and physical film color calibration remain unavailable or unverified.
+The application currently includes a 600 × 800 print-composition workspace, twelve independently developed experimental Looks, photo and sticker import, custom frames, locally saved camera profiles, three local shortcut assignments, and a feedback and bug reporting panel. Android Bluetooth Classic has a physical HM1 3.09 status validation and a physically demonstrated experimental live preview and a new capture-backed shutter/post-view test; Linux Electron has a read-only status diagnostic awaiting physical validation; regular web and Windows remain UI-only for Classic Bluetooth. Camera print commands, actual hardware shortcut updates, USB/MTP transfer, and physical film color calibration remain unavailable or unverified.
 
 Users can find this same overview in **Settings > About Instax LiPlay Next**. The separate **Camera Specifications** and **Acknowledgements & Sources** panels provide device research, third-party credits and licenses. This project is not affiliated with or endorsed by Fujifilm, Google, or Snapseed.
 
@@ -35,7 +35,7 @@ Print Studio includes an opt-in drawing surface for pen, touch and mouse input. 
 
 ## Capture dates and Save Photo
 
-Automatic date stamps use original EXIF DateTimeOriginal for imported LiPlay and device photos, the confirmed Sound Archive capture time, or the device clock recorded at the remote demo shutter. The date stamp is enabled automatically for remote demo compositions. Files without capture metadata use an available device photo library date (only with existing permission), a labeled picker modification date or device import time; explicit LiPlay imports with no original capture timestamp require user input. Device camera capture uses EXIF or the device clock at capture return. Current time and manual override are available. Save Photo exports the fully edited 600 x 800 PNG to browser downloads or the native photo library; Share PNG is a separate native action. Original files are never overwritten. Remote hardware capture remains disabled.
+Automatic date stamps use original EXIF DateTimeOriginal for imported LiPlay and device photos, the confirmed Sound Archive capture time, or the device clock recorded at the remote demo shutter. The date stamp is enabled automatically for remote demo compositions. Files without capture metadata use an available device photo library date (only with existing permission), a labeled picker modification date or device import time; explicit LiPlay imports with no original capture timestamp require user input. Device camera capture uses EXIF or the device clock at capture return. Current time and manual override are available. Save Photo exports the fully edited 600 x 800 PNG to browser downloads or the native photo library; Share PNG is a separate native action. Original files are never overwritten. Experimental HM1 post-view saves use the phone shutter-attempt time as a source date, not verified camera EXIF.
 
 ## Android adaptive quality target
 
@@ -57,7 +57,7 @@ Settings > Mini Films lists all 23 Mini products in the supplied Fujifilm US cat
 
 ## Bluetooth Classic read-only status (experimental)
 
-After normal pairing, open Devices > Connect > Read camera status in a rebuilt Android native app. On Nobara/Linux, use the Electron status panel with a paired camera address and SDP-confirmed channel, or `python3 tools/liplay_status.py --help`. The supplied Galaxy capture establishes framing and query/reply pairs for FUJIFILM HM1 firmware 3.09. The diagnostic reports identity, image dimensions/limit and raw battery/film codes; it deliberately does not display a battery percentage or guarantee film count. Android status was successfully tested on Galaxy A55 with HM1 3.09; one five-sheet count matched the camera. Electron status still requires a physical test. Android Remote Shooting > Start live preview is a separate capture-backed trial, limited to HM1 3.09, with stop/disconnect and no shutter. See [remote preview test guide](docs/REMOTE_SHOOTING.md#android-experimental-preview). Printing, remote shutter, frames/shortcuts and direct media/audio remain disabled pending their own traces. See [capture report and next tests](docs/SPP_CAPTURE.md).
+After normal pairing, open Devices > Connect > Read camera status in a rebuilt Android native app. On Nobara/Linux, use the Electron status panel with a paired camera address and SDP-confirmed channel, or `python3 tools/liplay_status.py --help`. The supplied Galaxy capture establishes framing and query/reply pairs for FUJIFILM HM1 firmware 3.09. The diagnostic reports identity, image dimensions/limit and raw battery/film codes; it deliberately does not display a battery percentage or guarantee film count. Android status was successfully tested on Galaxy A55 with HM1 3.09; one five-sheet count matched the camera. Electron status still requires a physical test. Android Remote Shooting > Start live preview is a separate capture-backed trial, limited to HM1 3.09, with stop/disconnect and one explicitly requested digital shutter plus post-view download. See [remote shooting test guide](docs/REMOTE_SHOOTING.md#android-experimental-digital-shutter-test). Printing, hardware flash/timer settings, frames/shortcuts and direct archive media/audio remain disabled pending their own traces. See [capture report and next tests](docs/SPP_CAPTURE.md).
 
 ## BLE printing research (experimental)
 
@@ -73,7 +73,7 @@ Settings > Sound Archive imports a user-confirmed photo/audio pair, extracts JPE
 
 ## Remote Shooting (experimental)
 
-Home, Devices and Settings > Remote Shooting open a camera-control workspace with flash, self-timer, live-view area and offline local-image demo. Direct DEX bytecode analysis of the supplied official APK 5.9.0 (70) confirms request IDs, binary payloads, checksums, fragmented live frames and post-view image retrieval. A transport-independent session controller and synthetic protocol tests are included. Real camera commands remain blocked until a binary RFCOMM session, capability handshake and physical-device traces are verified. See [Remote Shooting research](docs/REMOTE_SHOOTING.md).
+Home, Devices and Settings > Remote Shooting open a camera-control workspace with flash, self-timer, live-view area and offline local-image demo. Direct DEX bytecode analysis of the supplied official APK 5.9.0 (70) confirms request IDs, binary payloads, checksums, fragmented live frames and post-view image retrieval. A transport-independent session controller and synthetic protocol tests are included. Android HM1 3.09 now has separate capture-scoped preview and experimental digital shutter/post-view paths on the binary RFCOMM socket. Hardware flash/timer settings, printing and the generic remote controller remain blocked. See [Remote Shooting research](docs/REMOTE_SHOOTING.md).
 
 ## Smart Print Engine
 
@@ -103,7 +103,7 @@ See [Snapseed research](docs/SNAPSEED_RESEARCH.md) for evidence and open questio
 
 ## Bluetooth protocol research
 
-Static inspection of the original `com.fujifilm.instaxminiLiPlay` 5.9.0 (70) APK revealed `com/fujifilm/bluetooth/BtcConnectionService`, `BluetoothSocket`, `createRfcommSocketToServiceRecord`, `createInsecureRfcommSocketToServiceRecord`, and standard SPP UUID `00001101-0000-1000-8000-00805F9B34FB`. Three DEX files also referenced `InstaxBo19Service` and three custom-frame usage counters. The HM1 SPP captures demonstrate read-only exchanges and the separate live-preview start, receive and stop commands. They do not establish shutter, print or media transfer sequences.
+Static inspection of the original `com.fujifilm.instaxminiLiPlay` 5.9.0 (70) APK revealed `com/fujifilm/bluetooth/BtcConnectionService`, `BluetoothSocket`, `createRfcommSocketToServiceRecord`, `createInsecureRfcommSocketToServiceRecord`, and standard SPP UUID `00001101-0000-1000-8000-00805F9B34FB`. Three DEX files also referenced `InstaxBo19Service` and three custom-frame usage counters. The HM1 SPP captures demonstrate read-only exchanges and the separate live-preview start, receive and stop commands. An independent official-app shutter capture establishes one JPEG post-view retrieval sequence; it does not establish print or archive media transfer sequences.
 
 The [official Fujifilm Mini LiPlay FAQ](https://www.instax.com/mini_liplay/en/support/faq/) states that only **one phone** can connect to a camera at a time. Saving multiple camera profiles does not allow simultaneous multi-phone connections.
 
@@ -132,7 +132,7 @@ Open **Settings → Feedback & Bug Reports** to prepare a report, then review an
 
 ## Community protocol research
 
-An offline TypeScript packet codec, stream parser, opcode catalogue and status decoder reference [InstaxBLE](https://github.com/javl/InstaxBLE/tree/804dca8cfaba5db48bc5f961aab106006e600303) (MIT; see [third-party notices](THIRD_PARTY_NOTICES.md)). LiPlay print, shutter, settings and media writes remain blocked; the HM1 diagnostic and experimental Android preview use separate restricted allowlists of captured commands. Run `npm run test:protocol` for synthetic and capture-derived tests. **Settings → About → Camera Specifications** includes separately labelled community Sunplus SPCA hardware research and protocol references; exact SoC and physical-device protocol remain unverified.
+An offline TypeScript packet codec, stream parser, opcode catalogue and status decoder reference [InstaxBLE](https://github.com/javl/InstaxBLE/tree/804dca8cfaba5db48bc5f961aab106006e600303) (MIT; see [third-party notices](THIRD_PARTY_NOTICES.md)). LiPlay print, hardware settings and generic media writes remain blocked; the HM1 diagnostic and experimental Android preview/shutter/post-view use separate restricted allowlists of captured commands. Run `npm run test:protocol` for synthetic and capture-derived tests. **Settings → About → Camera Specifications** includes separately labelled community Sunplus SPCA hardware research and protocol references; exact SoC and physical-device protocol remain unverified.
 
 ## Acknowledgements & Sources
 

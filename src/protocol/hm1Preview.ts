@@ -7,11 +7,26 @@ export type PreviewOptions={
  signal:AbortSignal;
  onFrame:(jpeg:Uint8Array)=>void;
  onStarted?:()=>void;
+ /** Consumed only after a validated live frame; UI sets this solely on a shutter press. */
+ takeCapture?:()=>boolean;
+ onCaptureStarted?:()=>void;
+ onCaptured?:(photo:CompletedHm1Postview)=>void;
 };
-export type PreviewResult={frames:number;reason:'stopped'|'time-limit'};
-/** Capture-scoped HM1 3.09 preview. No settings, shutter, post-view, printing,
- * generic writes, or retries of ambiguous commands. The only retry is an
- * explicit short 8201/02 (busy) response, observed immediately after start.
+export type PreviewResult={frames:number;reason:'stopped'|'time-limit'|'captured'};
+export type CompletedHm1Postview=Readonly<{width:800;height:600;shutterTimeMs:number}>;
+const completedPostviews=new WeakMap<CompletedHm1Postview,Uint8Array>();
+/** Only a successfully completed 8222 transfer can construct this runtime token.
+ * Consumers cannot mutate the archived byte sequence or pass arbitrary preview bytes. */
+export function copyCompletedHm1Postview(photo:CompletedHm1Postview):Uint8Array{
+ const bytes=completedPostviews.get(photo);
+ if(!bytes)throw Error('Not a completed HM1 shutter post-view.');
+ return bytes.slice();
+}
+const MAX_POSTVIEW_BYTES=1024*1024;
+const OBSERVED_POSTVIEW_CHUNK=9880;
+/** Capture-scoped HM1 3.09 preview and one explicit shutter/post-view trial.
+ * No settings, printing, generic writes or retries of ambiguous commands.
+ * Only the observed explicit 02 busy responses are polled.
  * The native caller owns the socket exclusively and always closes it. */
 export function parseHm1Preview(p:Packet):Uint8Array|null {
  if(p.direction!=='response'||p.opcode!==O.LIVE_VIEW_RECEIVE)throw Error('Unexpected preview response.');
@@ -27,7 +42,7 @@ export function parseHm1Preview(p:Packet):Uint8Array|null {
 }
 function ack(p:Packet,opcode:number){
  if(p.direction!=='response'||p.opcode!==opcode||p.payload.length!==1||p.payload[0]!==0)
-  throw Error('Camera refused preview '+(opcode===O.LIVE_VIEW_START?'start':'stop')+'.');
+  throw Error('Camera refused '+(opcode===O.LIVE_VIEW_START?'preview start':opcode===O.LIVE_VIEW_STOP?'preview stop':opcode===O.LIVE_VIEW_TAKE_PICTURE?'shutter':'post-view completion')+'.');
 }
 export async function runHm1Preview(link:ReadOnlyLink,options:PreviewOptions,timeoutMs=4000,maxDurationMs=60000):Promise<PreviewResult>{
  const {signal,onFrame,onStarted}=options;
@@ -55,19 +70,19 @@ export async function runHm1Preview(link:ReadOnlyLink,options:PreviewOptions,tim
   }catch(e){fail(e instanceof Error?e:Error(String(e)));}
  },fail);
  // Private allowlist by construction: there is no exposed raw exchange method.
- async function exchange(opcode:0x8200|0x8201|0x8202){
+ async function exchange(opcode:0x8200|0x8201|0x8202|0x8210|0x8220|0x8221|0x8222|0x0002,payload?:Uint8Array,deadlineMs=timeoutMs){
   if(failure)throw failure;
   if(pending)throw Error('Preview request already pending.');
   let timer:ReturnType<typeof setTimeout>|undefined;
   const reply=new Promise<Packet>((resolve,reject)=>{pending={resolve,reject,received:false};});
   const deadline=new Promise<never>((_,reject)=>{
-   timer=setTimeout(()=>{const error=Error('Preview request timed out; reconnect before retrying.');fail(error);reject(error);},timeoutMs);
+   timer=setTimeout(()=>{const error=Error('Preview request timed out; reconnect before retrying.');fail(error);reject(error);},deadlineMs);
   });
   // A response can arrive before the native write promise resolves. Bound both,
   // and keep the pending slot occupied until both have settled.
   const sent=Promise.resolve().then(()=>{
    if(failure)throw failure;
-   return link.write(createInstaxPacket(opcode,opcode===O.LIVE_VIEW_RECEIVE?undefined:Uint8Array.of(0)));
+   return link.write(createInstaxPacket(opcode,payload));
   }).then(ok=>{if(!ok)throw Error('Preview request was not written.');});
   const disconnected=new Promise<never>((_,reject)=>{
    const original=pending!.reject;pending!.reject=e=>{original(e);reject(e);};
@@ -79,13 +94,68 @@ export async function runHm1Preview(link:ReadOnlyLink,options:PreviewOptions,tim
    return p;
   }finally{if(timer!==undefined)clearTimeout(timer);pending=undefined;}
  }
- let frames=0,consecutiveBusy=0;
+ let frames=0,consecutiveBusy=0,shot=false;
  const wait=(ms:number)=>new Promise<void>(resolve=>setTimeout(resolve,ms));
+ async function capture():Promise<CompletedHm1Postview>{
+  // One shutter request only. Once the request is attempted, never retry it,
+  // even if the camera disconnects, times out or gives an invalid response.
+  const deadline=Date.now()+30000,shutterTimeMs=Date.now();
+  const step=async(op:0x8210|0x0002|0x8220|0x8221|0x8222,payload?:Uint8Array)=>{
+   if(signal.aborted)throw Error('Capture interrupted; a photo may exist in the camera. Check it before retrying.');
+   const left=deadline-Date.now();
+   if(left<=0)throw Error('Post-view time limit reached; check the camera before retrying.');
+   return exchange(op,payload,Math.min(timeoutMs,left));
+  };
+  try{
+   ack(await step(O.LIVE_VIEW_TAKE_PICTURE,Uint8Array.of(0)),O.LIVE_VIEW_TAKE_PICTURE);
+   // These two exact read-only selectors appeared after the shutter ACK in
+   // the hardware trace. Do not speculate about battery/opaque status codes.
+   for(const selector of [1,4]){
+    const p=await step(0x0002,Uint8Array.of(selector));
+    if(p.payload[0]!==0||p.payload[1]!==selector||p.payload.length!==(selector===1?6:10))throw Error('Invalid post-shutter status response.');
+   }
+   let size=0,chunkSize=0;
+   for(let attempt=0;attempt<20;attempt++){
+    const p=await step(O.POST_VIEW_UPLOAD_START);
+    if(p.payload.length===1&&p.payload[0]===2){if(attempt<19&&!signal.aborted)await wait(500);continue;}
+    if(p.payload.length!==10||p.payload[0]!==0||p.payload[1]!==2)throw Error('Unexpected post-view JPEG metadata.');
+    const view=new DataView(p.payload.buffer,p.payload.byteOffset,p.payload.byteLength);
+    size=view.getUint32(2);chunkSize=view.getUint32(6);
+    if(size<4||size>MAX_POSTVIEW_BYTES||chunkSize!==OBSERVED_POSTVIEW_CHUNK)throw Error('Unsupported post-view size or chunk size.');
+    break;
+   }
+   if(!size)throw Error('Captured photo was not ready before the polling limit.');
+   const jpeg=new Uint8Array(size);
+   for(let at=0,seq=0;at<size;seq++){
+    const request=new Uint8Array(4);new DataView(request.buffer).setUint32(0,seq);
+    const p=await step(O.POST_VIEW_UPLOAD,request);
+    const expected=Math.min(chunkSize,size-at);
+    if(p.payload.length!==5+expected||p.payload[0]!==0||new DataView(p.payload.buffer,p.payload.byteOffset,p.payload.byteLength).getUint32(1)!==seq)
+     throw Error('Invalid post-view chunk sequence or size.');
+    jpeg.set(p.payload.subarray(5),at);at+=expected;
+   }
+   const dims=baselineDimensions(jpeg);
+   if(dims.width!==800||dims.height!==600)throw Error('Unexpected HM1 post-view dimensions.');
+   ack(await step(O.POST_VIEW_UPLOAD_END),O.POST_VIEW_UPLOAD_END);
+   const photo:CompletedHm1Postview=Object.freeze({width:800,height:600,shutterTimeMs});
+   completedPostviews.set(photo,jpeg);
+   return photo;
+  }catch(e){throw Error('Shutter/post-view failed; the camera may already have taken a photo. Do not automatically retry. '+String(e));}
+ }
  try{
-  ack(await exchange(O.LIVE_VIEW_START),O.LIVE_VIEW_START);
+  ack(await exchange(O.LIVE_VIEW_START,Uint8Array.of(0)),O.LIVE_VIEW_START);
   const started=Date.now();
   if(!signal.aborted)onStarted?.();
   while(!signal.aborted&&Date.now()-started<maxDurationMs){
+   if(frames>0&&options.onCaptured&&options.takeCapture?.()){
+    shot=true;options.onCaptureStarted?.();
+    if(signal.aborted)break;
+    const photo=await capture();
+    if(!signal.aborted)options.onCaptured(photo);
+    // Complete capture then close the trial. A future capture requires a new
+    // user-initiated live session; no way to queue a second shutter.
+    break;
+   }
    const jpeg=parseHm1Preview(await exchange(O.LIVE_VIEW_RECEIVE));
    if(jpeg===null){
     if(++consecutiveBusy>8)throw Error('Camera remained busy; reconnect before trying preview again.');
@@ -99,8 +169,8 @@ export async function runHm1Preview(link:ReadOnlyLink,options:PreviewOptions,tim
   }
   // Even when stopped during the startup or an in-flight receive, finish that
   // exchange, send exactly one observed stop, require its acknowledgement.
-  ack(await exchange(O.LIVE_VIEW_STOP),O.LIVE_VIEW_STOP);
-  return {frames,reason:signal.aborted?'stopped':'time-limit'};
+  ack(await exchange(O.LIVE_VIEW_STOP,Uint8Array.of(0)),O.LIVE_VIEW_STOP);
+  return {frames,reason:signal.aborted?'stopped':shot?'captured':'time-limit'};
  }finally{release();parser.reset();}
 }
 /** Small RGB JPEGs are displayed in memory only, not written to the Gallery. */

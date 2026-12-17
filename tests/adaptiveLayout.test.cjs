@@ -65,10 +65,10 @@ for(const [width,height,mode] of [[390,820,'stacked'],[820,1000,'side-by-side']]
   const Screen=loadRemoteShooting();
   const html=renderToStaticMarkup(React.createElement(Screen,{
    layout,scrollMemory:{},device:{name:'HM1',connected:true},deviceBusy:false,
-   onPreview:()=>{throw Error('Rendering must not start Bluetooth');},onBack:()=>{},onDevices:()=>{},onEdit:()=>{}
+   onPreview:()=>{throw Error('Rendering must not start Bluetooth');},onBack:()=>{},onDevices:()=>{},onEdit:()=>{},onGallery:()=>{},onSavePostview:()=>{throw Error('No capture expected')}
   }));
   assert.match(html,/Start live preview/);
-  assert.match(html,/Camera shutter disabled/);
+  assert.match(html,/<button disabled="" aria-label="Take photo"/);
   assert.match(html,/Rotate preview/);
   assert.match(html,/90°/);
  });

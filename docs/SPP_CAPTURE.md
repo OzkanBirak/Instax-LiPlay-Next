@@ -89,8 +89,8 @@ Start with no-film tests. On Galaxy Settings > Developer options > Bluetooth HCI
 | Trace | Action and needed evidence |
 |---|---|
 | 01-status | Connect Next and read once; camera battery/film display before/after, charging state; with official app separate captures unplugged and charging, and if possible different battery/film levels |
-| 02-remote-preview | Official app capture analyzed; experimental Android preview implemented. Test Next on physical HM1 3.09; compare motion/orientation, stop/reconnect and film count |
-| 03-remote-shutter | Set flash and timer separately, take one digital shot; complete post-view transfer and cleanup |
+| 02-remote-preview | Official app capture analyzed; physical Android Next preview demonstrated with smooth motion; confirm portrait direction, stop/reconnect and film count |
+| 03-remote-shutter | Official-app digital shutter and complete post-view analyzed; [test Next shutter and Gallery save](REMOTE_SHOOTING.md#android-experimental-digital-shutter-test). Capture flash/timer changes separately. |
 | 04-shortcuts | Assign one different synthetic frame to each of buttons 1, 2, 3 in separate captures; record physical button outcome and repeat readback if official app offers it |
 | 05-print | With explicit consent and film loaded, print one synthetic test JPEG; capture negotiation, upload chunks/index/ACK, final commit/result and film before/after. One print only; never retry uncertain commit |
 | 06-printed-photo | Transfer one known previously printed synthetic photo via official app; include enumeration, selection/receive/termination, exported file dimensions/hash |

@@ -1,7 +1,7 @@
 // Gallery entries are content-addressed. Categories are independent, not mutually exclusive.
 export const GALLERY_KINDS = ['printed', 'sound', 'transferred', 'edited'] as const;
 export type GalleryKind = typeof GALLERY_KINDS[number];
-export type GallerySource = 'camera-export' | 'device-import' | 'studio-export' | 'sound-archive' | 'camera-session';
+export type GallerySource = 'camera-export' | 'device-import' | 'studio-export' | 'sound-archive' | 'camera-session' | 'remote-postview';
 export type MediaFile = { hash: string; name: string; mime: string; extension: string; size: number };
 export type GalleryCapture = { local: string; offset: string | null; source: 'exif' | 'user-confirmed' };
 export type GalleryRecord = {
@@ -64,7 +64,7 @@ export function isGalleryRecord(value: unknown): value is GalleryRecord {
   return isHash(r.id) && r.photo?.hash === r.id && file(r.photo,'photo') &&
     (!r.audio || file(r.audio,'audio')) && Array.isArray(r.kinds) && r.kinds.every(k => GALLERY_KINDS.includes(k)) &&
     r.kinds.includes('sound') === !!r.audio && Array.isArray(r.sources) &&
-    r.sources.every(s => ['camera-export','device-import','studio-export','sound-archive','camera-session'].includes(s)) &&
+    r.sources.every(s => ['camera-export','device-import','studio-export','sound-archive','camera-session','remote-postview'].includes(s)) &&
     Number.isFinite(r.addedAt) && (r.archiveManifest===undefined||(typeof r.archiveManifest==='string'&&r.archiveManifest.length<=65536)) && (!r.capture || (typeof r.capture.local === 'string' &&
       (r.capture.offset === null || typeof r.capture.offset === 'string') &&
       ['exif','user-confirmed'].includes(r.capture.source)));

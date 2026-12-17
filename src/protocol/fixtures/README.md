@@ -8,3 +8,5 @@ Add only redacted, authorized request/response captures with model, hardware rev
 **HM1 status fixture:** `hm1-status.json` contains only selected exact nonserial read-only packet pairs from the supplied SPP export. The unknown 8010 exchange, personal serial, MACs, timestamps, and full log are intentionally excluded. Pair order is the diagnostic allowlist rather than a claim of complete original session order. See `docs/SPP_CAPTURE.md`.
 
 **HM1 preview fixture:** `hm1-preview.json` contains exact 8200/8201 busy/8202 control pairs and aggregate metadata from an owner-authorized official-app capture. Its 160 × 120 JPEG is a generated checkerboard, not camera imagery. No original preview pixels, serials, device addresses or full packet logs are committed. See `docs/REMOTE_SHOOTING.md`.
+
+**HM1 shutter fixture:** `hm1-shutter.json` contains exact control request/reply pairs from the owner-authorized official-app shutter/post-view trace, data-response lengths and aggregate metadata. The 800 × 600 JPEG is an independently generated abstract geometric test pattern, not the owner's photograph. No original image data or raw trace is committed.

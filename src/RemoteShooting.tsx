@@ -8,20 +8,23 @@ import {localStampNow} from './printAnnotations';
 import RememberedScroll,{type ScrollMemory} from './RememberedScroll';
 import type {EditorLayout,Rect} from './adaptiveLayout';
 import {remoteRequest,type Flash,type Timer} from './protocol/remoteShootingCodec';
-import {previewDataUri,type PreviewOptions,type PreviewResult} from './protocol/hm1Preview';
+import {previewDataUri,copyCompletedHm1Postview,type CompletedHm1Postview,type PreviewOptions,type PreviewResult} from './protocol/hm1Preview';
 import {DEFAULT_PREVIEW_ROTATION,rotatePreview,previewAspectRatio,previewImageGeometry,type PreviewRotation} from './previewOrientation';
 
-type Props={layout:EditorLayout;scrollMemory:ScrollMemory;device?:DeviceProfile;deviceBusy:boolean;onPreview:(device:DeviceProfile,options:PreviewOptions)=>Promise<PreviewResult>;onBack:()=>void;onDevices:()=>void;onEdit:(uri:string,shutterTime:string)=>void};
+type Props={layout:EditorLayout;scrollMemory:ScrollMemory;device?:DeviceProfile;deviceBusy:boolean;onPreview:(device:DeviceProfile,options:PreviewOptions)=>Promise<PreviewResult>;onSavePostview:(photo:CompletedHm1Postview)=>Promise<unknown>;onGallery:()=>void;onBack:()=>void;onDevices:()=>void;onEdit:(uri:string,shutterTime:string)=>void};
 const hex=(bytes:Uint8Array)=>Array.from(bytes,b=>b.toString(16).padStart(2,'0').toUpperCase()).join(' ');
-export default function RemoteShooting({layout,scrollMemory,device,deviceBusy,onPreview,onBack,onDevices,onEdit}:Props){
+export default function RemoteShooting({layout,scrollMemory,device,deviceBusy,onPreview,onSavePostview,onGallery,onBack,onDevices,onEdit}:Props){
  const [flash,setFlash]=useState<Flash>('auto'),[timer,setTimer]=useState<Timer>(0);
  const [demo,setDemo]=useState(false),[sample,setSample]=useState<string|null>(null),[captured,setCaptured]=useState(false),[remaining,setRemaining]=useState<number|null>(null),[message,setMessage]=useState('');
  const [shutterTime,setShutterTime]=useState<string|null>(null);
  const [liveUri,setLiveUri]=useState<string|null>(null);
+ const [review,setReview]=useState<{photo:CompletedHm1Postview;uri:string}|null>(null);
+ const [saved,setSaved]=useState(false),[saving,setSaving]=useState(false);
+ const queued=useRef(false),requested=useRef(false),saveLock=useRef(false);
  const [rotation,setRotation]=useState<PreviewRotation>(DEFAULT_PREVIEW_ROTATION);
  const [finderSize,setFinderSize]=useState({width:0,height:0});
  const measureFinder=(event:LayoutChangeEvent)=>{const {width,height}=event.nativeEvent.layout;setFinderSize(old=>old.width===width&&old.height===height?old:{width,height});};
- const [previewState,setPreviewState]=useState<'idle'|'starting'|'live'|'stopping'>('idle');
+ const [previewState,setPreviewState]=useState<'idle'|'starting'|'live'|'capturing'|'stopping'>('idle');
  const preview=useRef<AbortController|null>(null),mounted=useRef(true),renderFailed=useRef(false);
  const previewActive=previewState!=='idle';
  const stopPreview=()=>{if(preview.current){preview.current.abort();setPreviewState('stopping');setLiveUri(null);}};
@@ -33,24 +36,39 @@ export default function RemoteShooting({layout,scrollMemory,device,deviceBusy,on
    return ()=>{mounted.current=false;preview.current?.abort();subscription.remove();};
  },[]);
  const startPreview=async()=>{
-   if(Platform.OS!=='android'||!device?.connected||deviceBusy||preview.current||demo)return;
-   const controller=new AbortController();preview.current=controller;renderFailed.current=false;
+   if(Platform.OS!=='android'||!device?.connected||deviceBusy||preview.current||demo||review)return;
+   const controller=new AbortController();preview.current=controller;renderFailed.current=false;queued.current=false;requested.current=false;
    setLiveUri(null);setMessage('Checking HM1 identity and firmware…');setPreviewState('starting');
    let last=0,lastUri:string|null=null;
    const active=()=>mounted.current&&preview.current===controller;
    try{
      const result=await onPreview(device,{
        signal:controller.signal,
-       onStarted:()=>{if(active()&&!controller.signal.aborted){setPreviewState('live');setMessage('Experimental preview started. No shutter or print command is enabled.');}},
+       onStarted:()=>{if(active()&&!controller.signal.aborted){setPreviewState('live');setMessage('Live preview started. Wait for an image before taking a photo.');}},
+       takeCapture:()=>{const take=queued.current;queued.current=false;return take;},
+       onCaptureStarted:()=>{if(active()){setPreviewState('capturing');setMessage('Taking one digital photo and receiving its post-view…');}},
+       onCaptured:photo=>{if(active()&&!controller.signal.aborted){
+         setReview({photo,uri:previewDataUri(copyCompletedHm1Postview(photo))});setSaved(false);
+       }},
        onFrame:jpeg=>{
-         if(!active()||controller.signal.aborted||Date.now()-last<65)return;
+         if(!active()||controller.signal.aborted||requested.current||Date.now()-last<65)return;
          const uri=previewDataUri(jpeg);
          if(uri!==lastUri){last=Date.now();lastUri=uri;setLiveUri(uri);}
        }
      });
-     if(active())setMessage(renderFailed.current?'Could not display a preview JPEG; connection closed. Reconnect before retrying.':result.reason==='time-limit'?'60-second preview test finished. Reconnect to start another.':'Preview stopped; camera connection closed. Reconnect to start another.');
-   }catch(e){if(active())setMessage('Preview: '+String(e)+' Return to Devices and reconnect.');}
-   finally{if(active()){setPreviewState('idle');setLiveUri(null);}if(preview.current===controller)preview.current=null;}
+     if(active())setMessage(renderFailed.current?'Could not display a preview JPEG; connection closed. Reconnect before retrying.':result.reason==='captured'?'Photo received. Camera disconnected; save the post-view to Gallery.':result.reason==='time-limit'?'60-second preview test finished. Reconnect to start another.':'Preview stopped; camera connection closed. Reconnect to start another.');
+   }catch(e){if(active())setMessage('Camera session: '+String(e)+' Return to Devices and reconnect.');}
+   finally{queued.current=false;if(active()){setPreviewState('idle');setLiveUri(null);}if(preview.current===controller)preview.current=null;}
+ };
+ const readyToCapture=previewState==='live'&&!!liveUri&&!requested.current;
+ const takePhoto=()=>{if(!readyToCapture||!preview.current||preview.current.signal.aborted||requested.current)return;
+   requested.current=true;queued.current=true;setPreviewState('capturing');setMessage('Waiting for the camera to take one photo…');
+ };
+ const saveReview=async()=>{if(!review||saved||saveLock.current||previewActive)return;
+   saveLock.current=true;setSaving(true);
+   try{await onSavePostview(review.photo);if(mounted.current){setSaved(true);setMessage('Camera post-view saved to Gallery. No print requested.');}}
+   catch(e){if(mounted.current)setMessage('Could not save the post-view. Try saving again: '+String(e));}
+   finally{saveLock.current=false;if(mounted.current)setSaving(false);}
  };
  const timeout=useRef<ReturnType<typeof setTimeout>|null>(null);
  useEffect(()=>()=>{if(timeout.current!==null)clearTimeout(timeout.current);},[]);
@@ -60,8 +78,9 @@ export default function RemoteShooting({layout,scrollMemory,device,deviceBusy,on
  const hardwareFinder=Platform.OS==='android'&&!demo;
  const displayRatio=hardwareFinder?previewAspectRatio(rotation):4/3;
  const geometry=previewImageGeometry(finderSize.width,finderSize.height,rotation);
- const finderImage=liveUri&&geometry?<PreviewImage source={{uri:liveUri}} contentFit="contain" cachePolicy="none" transition={0} style={{position:'absolute',width:geometry.width,height:geometry.height,left:geometry.left,top:geometry.top,transform:[{rotate:geometry.rotate}]}} onError={()=>{renderFailed.current=true;stopPreview();}}/>:demo&&sample?<Image source={{uri:sample}} resizeMode="contain" style={StyleSheet.absoluteFillObject}/>:<View style={s.placeholder}><Ionicons name="camera-outline" size={56} color="#969696"/><Text style={s.label}>{previewState==='starting'?'Connecting to live preview…':previewState==='live'?'Waiting for camera image…':previewState==='stopping'?'Stopping preview…':'Live view unavailable'}</Text><Text style={s.small}>{Platform.OS==='android'?'Connect an HM1 camera, then start preview':'Android native build required'}</Text></View>;
- const finderBadge=demo?'DEMO · LOCAL IMAGE':previewState==='live'?(rotation%180===0?'CAMERA PREVIEW · 160 × 120':'CAMERA PREVIEW · 120 × 160'):previewActive?'EXPERIMENTAL SESSION':device?.connected?'CAMERA CONNECTED':'CAMERA OFFLINE';
+ const finderUri=review?.uri||liveUri;
+ const finderImage=finderUri&&geometry?<PreviewImage source={{uri:finderUri}} contentFit="contain" cachePolicy="none" transition={0} style={{position:'absolute',width:geometry.width,height:geometry.height,left:geometry.left,top:geometry.top,transform:[{rotate:geometry.rotate}]}} onError={()=>{if(review){setMessage('Could not display the post-view JPEG. Its received bytes are still available.');}else{renderFailed.current=true;stopPreview();}}}/>:demo&&sample?<Image source={{uri:sample}} resizeMode="contain" style={StyleSheet.absoluteFillObject}/>:<View style={s.placeholder}><Ionicons name="camera-outline" size={56} color="#969696"/><Text style={s.label}>{previewState==='starting'?'Connecting to live preview…':previewState==='live'?'Waiting for camera image…':previewState==='capturing'?'Receiving photograph…':previewState==='stopping'?'Stopping preview…':'Live view unavailable'}</Text><Text style={s.small}>{Platform.OS==='android'?'Connect an HM1 camera, then start preview':'Android native build required'}</Text></View>;
+ const finderBadge=demo?'DEMO · LOCAL IMAGE':review?(rotation%180===0?'POST-VIEW · 800 × 600':'POST-VIEW · 600 × 800'):previewState==='live'?(rotation%180===0?'CAMERA PREVIEW · 160 × 120':'CAMERA PREVIEW · 120 × 160'):previewActive?'EXPERIMENTAL SESSION':device?.connected?'CAMERA CONNECTED':'CAMERA OFFLINE';
  const split=layout.mode!=='stacked';
  const pos=(r:Rect)=>({position:'absolute' as const,left:r.x,top:r.y,width:r.width,height:r.height});
  return <View style={{flex:1,backgroundColor:C.dark}}>
@@ -75,7 +94,7 @@ export default function RemoteShooting({layout,scrollMemory,device,deviceBusy,on
   <RememberedScroll key={split?'remote-split':'remote-stacked'} memory={scrollMemory} slot={split?'remote-tools':'remote-stacked'} style={pos(split?layout.tools:layout.area)} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator>
   <View style={s.header}><Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onBack} style={s.round}><Ionicons name="chevron-back" size={25} color={C.white}/></Pressable><Text style={s.headerText}>Remote Shooting</Text><View style={{width:48}}/></View>
   <Text style={s.title}>Frame the{'\n'}moment.</Text>
-  <View style={s.status}><Ionicons name="bluetooth-outline" color={C.neon} size={22}/><View style={{flex:1}}><Text style={s.label}>{device?.name||'No camera selected'}</Text><Text style={s.small}>{device?.connected?'RFCOMM connected; experimental HM1 preview available':'Camera not connected'}</Text></View><Pressable accessibilityRole="button" onPress={onDevices}><Text style={s.link}>Devices</Text></Pressable></View>
+  <View style={s.status}><Ionicons name="bluetooth-outline" color={C.neon} size={22}/><View style={{flex:1}}><Text style={s.label}>{device?.name||'No camera selected'}</Text><Text style={s.small}>{device?.connected?'RFCOMM connected; experimental HM1 remote shooting available':'Camera not connected'}</Text></View><Pressable accessibilityRole="button" onPress={onDevices}><Text style={s.link}>Devices</Text></Pressable></View>
 
   {!split&&<View onLayout={measureFinder} style={[s.finder,{aspectRatio:displayRatio}]}>
    {finderImage}
@@ -83,20 +102,26 @@ export default function RemoteShooting({layout,scrollMemory,device,deviceBusy,on
    {remaining!==null&&<View style={s.count}><Text style={{fontSize:50,color:C.white,fontWeight:'800'}}>{remaining}</Text></View>}
   </View>}
   {Platform.OS==='android'&&!demo&&<>{previewActive?
-    <Pressable accessibilityRole="button" disabled={previewState==='stopping'} onPress={stopPreview} style={s.secondary}><Text style={s.label}>{previewState==='stopping'?'Stopping camera…':'Stop live preview'}</Text></Pressable>:
-    <Pressable accessibilityRole="button" disabled={!device?.connected||deviceBusy} onPress={()=>void startPreview()} style={[s.primary,(!device?.connected||deviceBusy)&&{opacity:.45}]}><Text style={s.primaryText}>Start live preview</Text></Pressable>}
+    <Pressable accessibilityRole="button" disabled={previewState==='stopping'||previewState==='capturing'} onPress={stopPreview} style={s.secondary}><Text style={s.label}>{previewState==='stopping'?'Stopping camera…':previewState==='capturing'?'Receiving photograph…':'Stop live preview'}</Text></Pressable>:
+    !review&&<Pressable accessibilityRole="button" disabled={!device?.connected||deviceBusy} onPress={()=>void startPreview()} style={[s.primary,(!device?.connected||deviceBusy)&&{opacity:.45}]}><Text style={s.primaryText}>Start live preview</Text></Pressable>}
     <Pressable accessibilityRole="button" accessibilityLabel="Rotate preview" onPress={()=>setRotation(rotatePreview)} style={s.secondary}><View style={{flexDirection:'row',alignItems:'center',gap:8}}><Ionicons name="refresh-outline" size={20} color={C.neon}/><Text style={s.label}>Rotate preview · {rotation}°</Text></View></Pressable>
-    <Text style={s.small}>HM1 firmware 3.09 only. Preview stops after 60 seconds or when leaving this screen. No photo is taken or saved.</Text>
+    {!review&&<Pressable accessibilityRole="button" accessibilityLabel="Take photo" disabled={!readyToCapture} onPress={takePhoto} style={[s.primary,!readyToCapture&&{opacity:.45}]}><Text style={s.primaryText}>{previewState==='capturing'?'Taking photo…':'Take photo'}</Text></Pressable>}
+    {review&&<View style={s.info}><Text style={s.label}>Captured photograph</Text><Text style={s.small}>800 × 600 camera post-view. Saving preserves the received JPEG in its original orientation. No film print requested.</Text>
+     {!saved&&<Pressable accessibilityRole="button" disabled={saving||previewActive} onPress={()=>void saveReview()} style={[s.primary,(saving||previewActive)&&{opacity:.45}]}><Text style={s.primaryText}>{saving?'Saving…':'Save post-view to Gallery'}</Text></Pressable>}
+     {saved&&<Pressable accessibilityRole="button" onPress={onGallery} style={s.primary}><Text style={s.primaryText}>Open Gallery</Text></Pressable>}
+     <Pressable accessibilityRole="button" disabled={saving||previewActive} onPress={()=>{setReview(null);setSaved(false);setMessage('Review cleared. Reconnect before taking another photo.');}} style={s.secondary}><Text style={s.label}>{saved?'Close review':'Discard unsaved review'}</Text></Pressable>
+    </View>}
+    <Text style={s.small}>HM1 firmware 3.09 only. Preview runs for up to 60 seconds. One explicit digital shutter per session using the camera's current flash and timer settings; no print command. Leaving interrupts the session and discards any unsaved review.</Text>
   </>}
   <Text style={s.label}>Flash {demo?'(demo only)':'(hardware disabled)'}</Text>
   <View style={s.chips}>{(['auto','on','off'] as const).map(v=><Pressable key={v} accessibilityRole="button" accessibilityState={{selected:flash===v}} disabled={remaining!==null||!demo||previewActive} onPress={()=>setFlash(v)} style={[s.chip,flash===v&&s.selected,!demo&&{opacity:.5}]}><Ionicons name={v==='off'?'flash-off-outline':'flash-outline'} size={18} color={flash===v?C.dark:C.white}/><Text style={[s.chipText,flash===v&&{color:C.dark}]}>{v==='auto'?'Auto':v==='on'?'On':'Off'}</Text></Pressable>)}</View>
   <Text style={s.label}>Self-timer {demo?'(demo only)':'(hardware disabled)'}</Text>
   <View style={s.chips}>{([0,2,10] as const).map(v=><Pressable key={v} accessibilityRole="button" accessibilityState={{selected:timer===v}} disabled={remaining!==null||!demo||previewActive} onPress={()=>setTimer(v)} style={[s.chip,timer===v&&s.selected,!demo&&{opacity:.5}]}><Ionicons name="timer-outline" size={18} color={timer===v?C.dark:C.white}/><Text style={[s.chipText,timer===v&&{color:C.dark}]}>{v===0?'Off':v+' s'}</Text></Pressable>)}</View>
-  <View style={s.shutterRow}><Pressable accessibilityRole="button" accessibilityLabel="Demo shutter" disabled={!demo||!sample||remaining!==null} onPress={captureDemo} style={[s.shutterOuter,(!demo||!sample||remaining!==null)&&{opacity:.35}]}><View style={s.shutter}/></Pressable><Text style={s.small}>{demo?'Demo shutter':'Camera shutter disabled'}</Text></View>
+  {(demo||Platform.OS!=='android')&&<View style={s.shutterRow}><Pressable accessibilityRole="button" accessibilityLabel="Demo shutter" disabled={!demo||!sample||remaining!==null} onPress={captureDemo} style={[s.shutterOuter,(!demo||!sample||remaining!==null)&&{opacity:.35}]}><View style={s.shutter}/></Pressable><Text style={s.small}>{demo?'Demo shutter':'Camera shutter disabled'}</Text></View>}
   {remaining!==null&&<Pressable accessibilityRole="button" onPress={cancel} style={s.secondary}><Text style={s.label}>Cancel timer</Text></Pressable>}
-  {!demo?<Pressable accessibilityRole="button" disabled={previewActive} onPress={()=>setDemo(true)} style={[s.primary,previewActive&&{opacity:.45}]}><Text style={s.primaryText}>Try offline demo</Text></Pressable>:<><Pressable accessibilityRole="button" disabled={remaining!==null} onPress={()=>void pick()} style={s.secondary}><Text style={s.label}>Choose demo image from Files</Text></Pressable>{captured&&sample&&shutterTime&&<Pressable accessibilityRole="button" onPress={()=>onEdit(sample,shutterTime)} style={s.primary}><Text style={s.primaryText}>Open in Print Studio</Text></Pressable>}<Pressable accessibilityRole="button" onPress={()=>{cancel();setDemo(false);setCaptured(false);setSample(null);setMessage('');}} style={s.secondary}><Text style={s.label}>Exit demo</Text></Pressable></>}
+  {!demo?<Pressable accessibilityRole="button" disabled={previewActive||!!review} onPress={()=>setDemo(true)} style={[s.primary,(previewActive||!!review)&&{opacity:.45}]}><Text style={s.primaryText}>Try offline demo</Text></Pressable>:<><Pressable accessibilityRole="button" disabled={remaining!==null} onPress={()=>void pick()} style={s.secondary}><Text style={s.label}>Choose demo image from Files</Text></Pressable>{captured&&sample&&shutterTime&&<Pressable accessibilityRole="button" onPress={()=>onEdit(sample,shutterTime)} style={s.primary}><Text style={s.primaryText}>Open in Print Studio</Text></Pressable>}<Pressable accessibilityRole="button" onPress={()=>{cancel();setDemo(false);setCaptured(false);setSample(null);setMessage('');}} style={s.secondary}><Text style={s.label}>Exit demo</Text></Pressable></>}
   {!!message&&<Text accessibilityLiveRegion="polite" style={s.small}>{message}</Text>}
-  <View style={s.info}><Text style={s.label}>Protocol research</Text><Text style={s.small}>An official-app HM1 capture confirms preview start, JPEG receive and stop. The Android preview test is experimental; shutter, post-view and setting writes remain disabled. The additional command bytes below are for offline analysis only.</Text><Text selectable style={s.mono}>Start: {hex(remoteRequest.start())}{'\n'}Settings: {hex(remoteRequest.settings(flash,timer))}{'\n'}Shutter: {hex(remoteRequest.shutter())}{'\n'}Stop: {hex(remoteRequest.stop())}</Text></View>
+  <View style={s.info}><Text style={s.label}>Protocol research</Text><Text style={s.small}>Official-app HM1 captures confirm preview and one digital shutter with JPEG post-view retrieval. These Android trials are experimental. Hardware settings, printing and camera archive transfer remain disabled. The command bytes below are for offline analysis only.</Text><Text selectable style={s.mono}>Start: {hex(remoteRequest.start())}{'\n'}Settings: {hex(remoteRequest.settings(flash,timer))}{'\n'}Shutter: {hex(remoteRequest.shutter())}{'\n'}Stop: {hex(remoteRequest.stop())}</Text></View>
 
   </RememberedScroll>
  </View>;

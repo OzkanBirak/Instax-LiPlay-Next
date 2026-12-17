@@ -10,6 +10,8 @@ const hash=bytes=>crypto.createHash('sha256').update(bytes).digest('hex');
 const asyncStorage={getItem:async k=>kv.get(k)||null,setItem:async(k,v)=>{kv.set(k,v);}};
 const cache=new Map();
 let writeFail=false;
+const testPostview={width:800,height:600,shutterTimeMs:123456};
+const postviewBytes=Uint8Array.from([255,216,255,42,255,217]);
 function load(name){
  const file=path.resolve(root,name+'.ts');
  if(cache.has(file))return cache.get(file).exports;
@@ -19,6 +21,7 @@ function load(name){
    if(n==='fflate')return require('fflate');
    if(n==='@react-native-async-storage/async-storage')return asyncStorage;
    if(n==='../soundArchive')return {hash,readExifCapture:()=>null};
+   if(n==='../protocol/hm1Preview')return {copyCompletedHm1Postview:photo=>{if(photo!==testPostview)throw Error('Not a completed HM1 shutter post-view.');return postviewBytes.slice();}};
    if(n==='../protocol/capabilities')return {requireVerified:()=>{throw Error('Hardware operation blocked: not verified');}};
    if(n==='./files')return {
      originalBytes:async input=>Uint8Array.from(input.bytes),
@@ -30,7 +33,7 @@ function load(name){
  new Function('module','exports','require',js)(module,module.exports,req);return module.exports;
 }
 const {mediaFormat,assertMediaSize,MAX_MEDIA_BYTES,mergeRecord,visibleKinds,isGalleryRecord}=load('model');
-const {importGalleryPhoto,attachGalleryAudio,listGallery,importGalleryArchive,receiveCompletedCameraMedia}=load('store');
+const {importGalleryPhoto,attachGalleryAudio,listGallery,importGalleryArchive,receiveCompletedCameraMedia,saveHm1Postview}=load('store');
 const input=(name,bytes,mime)=>({name,bytes,uri:'file://fixture',mime});
 const jpeg=input('DSCF0001.JPG',[255,216,255,217],'image/jpeg'),audio=input('DSCF0001.WAV',[82,73,70,70,1],'audio/wav');
 test('canonical formats, type checks and nonempty bounded media',()=>{
@@ -82,4 +85,13 @@ test('failed writes do not publish a partial record; missing media is reported',
 });
 test('direct camera receiver never weakens verified hardware gate',async()=>{
  await assert.rejects(receiveCompletedCameraMedia({name:'camera.jpg',bytes:Uint8Array.from(jpeg.bytes)},{printed:true}),/not verified/);
+});
+
+test('completed post-view saves exact received bytes under separate transferred provenance, not printed',async()=>{
+ await assert.rejects(saveHm1Postview({...testPostview}),/Not a completed/);
+ const r=await saveHm1Postview(testPostview);
+ assert.deepEqual(r.sources,['remote-postview']);assert.deepEqual(r.kinds,['transferred']);
+ assert.deepEqual([r.width,r.height],[800,600]);assert.equal(r.sourceDate,123456);
+ assert.deepEqual(files.get(r.id),Buffer.from(postviewBytes));assert.ok(isGalleryRecord(r));
+ assert.equal((await saveHm1Postview(testPostview)).id,r.id);
 });
