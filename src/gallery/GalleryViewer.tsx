@@ -1,5 +1,7 @@
+import {useAppTheme,type ThemePalette} from '../AppTheme';
 import React,{useEffect,useRef,useState} from 'react';
-import {AccessibilityInfo,ActivityIndicator,Animated,AppState,Modal,PanResponder,Platform,Pressable,ScrollView,StatusBar,StyleSheet,Text,View,type GestureResponderEvent} from 'react-native';
+import {AccessibilityInfo,ActivityIndicator,Animated,AppState,Modal,PanResponder,Platform,ScrollView,StatusBar,StyleSheet,View,type GestureResponderEvent} from 'react-native';
+import {Pressable,Text} from '../ui';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {Ionicons} from '@expo/vector-icons';
 import {Image} from 'expo-image';
@@ -12,18 +14,24 @@ export const KIND_ICON:Record<GalleryKind,React.ComponentProps<typeof Ionicons>[
 export const KIND_LABEL:Record<GalleryKind,string>={printed:'Printed image',sound:'Sound-recorded image',transferred:'Transferred image',edited:'Edited image'};
 export function feedback(){if(Platform.OS!=='web')void Haptics.selectionAsync().catch(()=>{});}
 export function Indicators({kinds}:{kinds:GalleryKind[]}) {
+ const p=useAppTheme().palette;
+ const s=React.useMemo(()=>makeS(p),[p]);
   if(!kinds.length)return null;
   return <View accessible={false} style={s.indicators}>{kinds.map(kind=><Ionicons key={kind} name={KIND_ICON[kind]} size={15} color="#FFFFFF"/>)}</View>;
 }
 type Icon=React.ComponentProps<typeof Ionicons>['name'];
 export function IconButton({icon,label,onPress,disabled=false,palette}:{icon:Icon;label:string;onPress:()=>void;disabled?:boolean;palette?:GalleryPalette}){
+ const p=useAppTheme().palette;
+ const s=React.useMemo(()=>makeS(p),[p]);
   return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{disabled}} disabled={disabled} onPress={onPress}
-    style={({pressed})=>[s.icon,{backgroundColor:palette?.surfaceHigh||'#333631'},(pressed||disabled)&&{opacity:disabled?.35:.75}]}>
-    <Ionicons name={icon} size={23} color={palette?.text||'#FFFFFF'}/>
+    style={({pressed})=>[s.icon,{backgroundColor:palette?.surfaceHigh||p.surface},(pressed||disabled)&&{opacity:disabled?.35:.75}]}>
+    <Ionicons name={icon} size={23} color={palette?.text||p.muted}/>
   </Pressable>;
 }
 const time=(value:number)=>{const n=Math.max(0,Math.floor(Number.isFinite(value)?value:0));return Math.floor(n/60)+':'+String(n%60).padStart(2,'0');};
 function AudioControls({uri,onExport}:{uri:string;onExport?:()=>void}){
+ const p=useAppTheme().palette;
+ const s=React.useMemo(()=>makeS(p),[p]);
   const player=useAudioPlayer(uri,{updateInterval:250});
   const status=useAudioPlayerStatus(player);
   const [error,setError]=useState('');
@@ -37,12 +45,14 @@ function AudioControls({uri,onExport}:{uri:string;onExport?:()=>void}){
   return <View style={s.audio}>
     <View style={s.audioHeader}><IconButton icon={status.playing?'pause':'play'} label={status.playing?'Pause recording':'Play recording'} disabled={!status.isLoaded} onPress={()=>void toggle()}/>
       <View style={{flex:1,minWidth:0}}><Text style={s.label}>Sound recording</Text><Text style={s.secondary}>{status.isLoaded?time(position)+' / '+time(duration):loadingTimedOut?'Recording unavailable on this device':'Preparing recording…'}</Text></View>{onExport&&<IconButton icon="download-outline" label="Export original recording" onPress={onExport}/>}</View>
-    {status.isLoaded&&duration>0&&<Slider accessibilityLabel="Recording position" minimumValue={0} maximumValue={duration} value={position} onValueChange={v=>{if(Platform.OS==='web')void player.seekTo(v).catch(()=>setError('Could not seek.'));}} onSlidingComplete={v=>void player.seekTo(v).catch(()=>setError('Could not seek.'))} minimumTrackTintColor="#DDE9AF" maximumTrackTintColor="#61665A" thumbTintColor="#DDE9AF"/>}
+    {status.isLoaded&&duration>0&&<Slider accessibilityLabel="Recording position" minimumValue={0} maximumValue={duration} value={position} onValueChange={v=>{if(Platform.OS==='web')void player.seekTo(v).catch(()=>setError('Could not seek.'));}} onSlidingComplete={v=>void player.seekTo(v).catch(()=>setError('Could not seek.'))} minimumTrackTintColor={p.primary as string} maximumTrackTintColor={p.outline as string} thumbTintColor={p.primary as string}/>}
     {!!error&&<Text accessibilityLiveRegion="polite" style={s.secondary}>{error}</Text>}
   </View>;
 }
 const distance=(e:GestureResponderEvent)=>{const t=e.nativeEvent.touches;return t.length>=2?Math.hypot(t[0].pageX-t[1].pageX,t[0].pageY-t[1].pageY):0;};
 function ZoomPhoto({photo,onPrevious,onNext}:{photo:GalleryPhoto;onPrevious:()=>void;onNext:()=>void}){
+ const p=useAppTheme().palette;
+ const s=React.useMemo(()=>makeS(p),[p]);
   const [busy,setBusy]=useState(true),[error,setError]=useState(false),[zoom,setZoom]=useState(1);
   const scale=useRef(new Animated.Value(1)).current,x=useRef(new Animated.Value(0)).current,y=useRef(new Animated.Value(0)).current;
   const current=useRef({scale:1,x:0,y:0}),start=useRef({scale:1,x:0,y:0,d:0}),size=useRef({width:0,height:0});
@@ -79,49 +89,51 @@ function ZoomPhoto({photo,onPrevious,onNext}:{photo:GalleryPhoto;onPrevious:()=>
     <Animated.View style={[StyleSheet.absoluteFillObject,{transform:[{translateX:x},{translateY:y},{scale}]}]} pointerEvents="none">
       <Image source={{uri:photo.uri}} style={StyleSheet.absoluteFillObject} contentFit="contain" cachePolicy="disk" transition={0} onLoadStart={()=>{setBusy(true);setError(false);}} onLoadEnd={()=>setBusy(false)} onError={()=>{setBusy(false);setError(true);}} accessibilityLabel={photo.name}/>
     </Animated.View>
-    {busy&&<ActivityIndicator color="#DDE9AF" style={StyleSheet.absoluteFillObject}/>}
-    {error&&<View style={s.imageError}><Ionicons name="image-outline" size={36} color="#CCC"/><Text style={s.secondary}>This image cannot be displayed. The original has not been changed.</Text></View>}
+    {busy&&<ActivityIndicator color={p.primary} style={StyleSheet.absoluteFillObject}/>}
+    {error&&<View style={s.imageError}><Ionicons name="image-outline" size={36} color={p.muted}/><Text style={s.secondary}>This image cannot be displayed. The original has not been changed.</Text></View>}
     <View style={s.zoomTools}><IconButton icon="remove" label="Zoom out" disabled={zoom<=1} onPress={()=>apply(Math.max(1,current.current.scale-.5),0,0,true)}/><IconButton icon="add" label="Zoom in" disabled={zoom>=4} onPress={()=>apply(Math.min(4,current.current.scale+.5),0,0,true)}/></View>
   </View>;
 }
 export default function GalleryViewer({photo,index,total,onClose,onPrevious,onNext,onImport,onAttach,onEdit,busy,message,onConfirmAudio,onCancelAudio,onExportPhoto,onExportSound,onRotate,onExportOriented}:{photo:GalleryPhoto;index:number;total:number;onClose:()=>void;onPrevious:()=>void;onNext:()=>void;onImport?:()=>void;onAttach?:()=>void;onEdit:()=>void;busy:boolean;message:string;onConfirmAudio?:()=>void;onCancelAudio?:()=>void;onExportPhoto?:()=>void;onExportSound?:()=>void;onRotate?:()=>void;onExportOriented?:()=>void}){
-  return <Modal visible animationType="fade" onRequestClose={onClose} presentationStyle="fullScreen" statusBarTranslucent={false}>
-    <StatusBar barStyle="light-content"/><SafeAreaView style={s.viewer} edges={['top','bottom','left','right']}>
+ const {palette:p,reducedMotion}=useAppTheme();
+ const s=React.useMemo(()=>makeS(p),[p]);
+  return <Modal visible animationType={reducedMotion?"none":"fade"} onRequestClose={onClose} presentationStyle="fullScreen" statusBarTranslucent={false}>
+    <StatusBar barStyle={p.dark?'light-content':'dark-content'}/><SafeAreaView style={s.viewer} edges={['top','bottom','left','right']}>
       <View style={s.viewerHeader}><IconButton icon="close" label="Close photo viewer" onPress={onClose}/><View style={{flex:1,minWidth:0}}><Text numberOfLines={1} style={s.label}>{photo.name}</Text><Text style={s.secondary}>{index+1} of {total}</Text></View>
         {onExportPhoto&&<IconButton icon="download-outline" label="Export original photo" onPress={onExportPhoto} disabled={busy}/>}
-        {photo.kinds.length>0&&<View style={{flexDirection:'row',gap:6}}>{photo.kinds.map(k=><Ionicons accessibilityLabel={KIND_LABEL[k]} key={k} name={KIND_ICON[k]} size={18} color="#DDE9AF"/>)}</View>}
+        {photo.kinds.length>0&&<View style={{flexDirection:'row',gap:6}}>{photo.kinds.map(k=><Ionicons accessibilityLabel={KIND_LABEL[k]} key={k} name={KIND_ICON[k]} size={18} color={p.primary}/>)}</View>}
       </View>
       <ZoomPhoto key={photo.id+photo.uri} photo={photo} onPrevious={onPrevious} onNext={onNext}/>
       <ScrollView style={s.viewerFooterScroll} contentContainerStyle={s.viewerFooter} keyboardShouldPersistTaps="handled">
         {onRotate&&<View style={{flexDirection:'row',gap:8,flexWrap:'wrap',justifyContent:'center'}}>
-          <Pressable disabled={busy} accessibilityRole="button" onPress={onRotate} style={s.viewerAction}><Ionicons name="refresh-outline" size={18} color="#202B06"/><Text style={s.actionText}>Rotate photo</Text></Pressable>
-          {onExportOriented&&<Pressable disabled={busy} accessibilityRole="button" onPress={onExportOriented} style={s.viewerAction}><Ionicons name="download-outline" size={18} color="#202B06"/><Text style={s.actionText}>Export oriented PNG</Text></Pressable>}
+          <Pressable disabled={busy} accessibilityRole="button" onPress={onRotate} style={s.viewerAction}><Ionicons name="refresh-outline" size={18} color={p.onContainer}/><Text style={s.actionText}>Rotate photo</Text></Pressable>
+          {onExportOriented&&<Pressable disabled={busy} accessibilityRole="button" onPress={onExportOriented} style={s.viewerAction}><Ionicons name="download-outline" size={18} color={p.onContainer}/><Text style={s.actionText}>Export oriented PNG</Text></Pressable>}
         </View>}
         {photo.local?.orientationUnavailable&&<Text style={s.secondary}>Orientation unavailable. The original is still saved.</Text>}
         {photo.local?.capture&&<Text style={s.secondary}>Capture: {photo.local.capture.local.replace('T',' ')}{photo.local.capture.offset?' UTC'+photo.local.capture.offset:''}</Text>}
         {photo.local?.audioUnavailable&&<Text style={s.secondary}>Original recording is unavailable. Attach the same recording to restore it.</Text>}
         {photo.local?.audioUri&&<AudioControls key={photo.local.audioUri} uri={photo.local.audioUri} onExport={onExportSound}/>}
         {!!message&&<Text accessibilityLiveRegion="polite" style={s.secondary}>{message}</Text>}
-        {onConfirmAudio&&<View style={{flexDirection:'row',gap:10,flexWrap:'wrap',justifyContent:'center'}}><Pressable accessibilityRole="button" onPress={onCancelAudio} style={[s.viewerAction,{backgroundColor:'#CDD0C5'}]}><Text style={s.actionText}>Cancel</Text></Pressable><Pressable accessibilityRole="button" onPress={onConfirmAudio} style={s.viewerAction}><Text style={s.actionText}>Confirm matching sound</Text></Pressable></View>}
+        {onConfirmAudio&&<View style={{flexDirection:'row',gap:10,flexWrap:'wrap',justifyContent:'center'}}><Pressable accessibilityRole="button" onPress={onCancelAudio} style={[s.viewerAction,{backgroundColor:p.container}]}><Text style={s.actionText}>Cancel</Text></Pressable><Pressable accessibilityRole="button" onPress={onConfirmAudio} style={s.viewerAction}><Text style={s.actionText}>Confirm matching sound</Text></Pressable></View>}
         <View style={s.footerRow}><IconButton icon="chevron-back" label="Previous photo" disabled={index<=0||busy} onPress={onPrevious}/>
           <View style={{flex:1,flexDirection:'row',gap:8,flexWrap:'wrap',justifyContent:'center'}}>
-            <Pressable disabled={busy} accessibilityRole="button" accessibilityLabel="Edit photo" onPress={onEdit} style={s.viewerAction}><Ionicons name="create-outline" size={18} color="#202B06"/><Text style={s.actionText}>Edit</Text></Pressable>
-            {onImport&&<Pressable disabled={busy} accessibilityRole="button" accessibilityLabel="Import edited" onPress={onImport} style={s.viewerAction}><Ionicons name="download-outline" size={18} color="#202B06"/><Text style={s.actionText}>Import edited</Text></Pressable>}
-            {onAttach&&<Pressable disabled={busy} accessibilityRole="button" accessibilityLabel="Add sound" onPress={onAttach} style={s.viewerAction}><Ionicons name="musical-notes-outline" size={18} color="#202B06"/><Text style={s.actionText}>Add sound</Text></Pressable>}
+            <Pressable disabled={busy} accessibilityRole="button" accessibilityLabel="Edit photo" onPress={onEdit} style={s.viewerAction}><Ionicons name="create-outline" size={18} color={p.onContainer}/><Text style={s.actionText}>Edit</Text></Pressable>
+            {onImport&&<Pressable disabled={busy} accessibilityRole="button" accessibilityLabel="Import edited" onPress={onImport} style={s.viewerAction}><Ionicons name="download-outline" size={18} color={p.onContainer}/><Text style={s.actionText}>Import edited</Text></Pressable>}
+            {onAttach&&<Pressable disabled={busy} accessibilityRole="button" accessibilityLabel="Add sound" onPress={onAttach} style={s.viewerAction}><Ionicons name="musical-notes-outline" size={18} color={p.onContainer}/><Text style={s.actionText}>Add sound</Text></Pressable>}
           </View><IconButton icon="chevron-forward" label="Next photo" disabled={index>=total-1||busy} onPress={onNext}/>
         </View>
       </ScrollView>
     </SafeAreaView>
   </Modal>;
 }
-const s=StyleSheet.create({
+const makeS=(p:ThemePalette)=>StyleSheet.create({
   indicators:{position:'absolute',top:6,right:6,flexDirection:'row',alignItems:'center',gap:3,padding:5,borderRadius:14,backgroundColor:'rgba(18,21,18,.78)'},
   icon:{height:48,width:48,borderRadius:24,alignItems:'center',justifyContent:'center'},
-  viewer:{flex:1,backgroundColor:'#10120F'},viewerHeader:{flexDirection:'row',padding:12,gap:12,alignItems:'center'},
-  label:{color:'#F4F5EF',fontWeight:'600',fontSize:16},secondary:{color:'#CDD0C5',fontSize:12,lineHeight:18},
+  viewer:{flex:1,backgroundColor:p.surface},viewerHeader:{flexDirection:'row',padding:12,gap:12,alignItems:'center'},
+  label:{color:p.text,fontWeight:'600',fontSize:16},secondary:{color:p.muted,fontSize:12,lineHeight:18},
   imageArea:{flex:1,overflow:'hidden',justifyContent:'center',alignItems:'center',minHeight:0},
   imageError:{alignItems:'center',gap:12,padding:20},zoomTools:{position:'absolute',bottom:8,right:12,flexDirection:'row',gap:8},
   viewerFooterScroll:{flexGrow:0,flexShrink:1,maxHeight:'55%'},viewerFooter:{padding:12,gap:8},footerRow:{flexDirection:'row',alignItems:'center',gap:10},
-  viewerAction:{flexDirection:'row',alignItems:'center',justifyContent:'center',minHeight:48,backgroundColor:'#DDE9AF',borderRadius:28,paddingHorizontal:12,gap:6,maxWidth:'100%'},actionText:{fontSize:14,fontWeight:'700',color:'#202B06'},
-  audio:{borderRadius:24,padding:10,backgroundColor:'#262A23',gap:4},audioHeader:{flexDirection:'row',alignItems:'center',gap:12}
+  viewerAction:{flexDirection:'row',alignItems:'center',justifyContent:'center',minHeight:48,backgroundColor:p.container,borderRadius:28,paddingHorizontal:12,gap:6,maxWidth:'100%'},actionText:{fontSize:14,fontWeight:'700',color:p.onContainer},
+  audio:{borderRadius:24,padding:10,backgroundColor:p.surface,gap:4},audioHeader:{flexDirection:'row',alignItems:'center',gap:12}
 });

@@ -336,6 +336,16 @@ export const CREDIT_GROUPS: CreditGroup[] = [
         "url": "https://www.npmjs.com/package/expo-asset"
       },
       {
+        "name": "@expo-google-fonts/google-sans-flex",
+        "detail": "0.4.6 - MIT package; Google Sans Flex font under SIL Open Font License 1.1. Bundled offline typography.",
+        "url": "https://www.npmjs.com/package/@expo-google-fonts/google-sans-flex"
+      },
+      {
+        "name": "expo-keep-awake",
+        "detail": "~15.0.8 - MIT - keeps the screen awake during the printed-photo receive trial.",
+        "url": "https://www.npmjs.com/package/expo-keep-awake"
+      },
+      {
         "name": "expo-font",
         "detail": "~14.0.12 - SDK 54-compatible Expo native dependency.",
         "url": "https://www.npmjs.com/package/expo-font"

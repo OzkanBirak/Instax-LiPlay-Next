@@ -1,5 +1,6 @@
 import React,{useCallback,useEffect,useMemo,useRef,useState} from 'react';
-import {AccessibilityInfo,ActivityIndicator,AppState,FlatList,Linking,Modal,Platform,Pressable,ScrollView,StyleSheet,Text,View} from 'react-native';
+import {AccessibilityInfo,ActivityIndicator,AppState,FlatList,Linking,Modal,Platform,ScrollView,StyleSheet,View} from 'react-native';
+import {Pressable,Text} from '../ui';
 import {Ionicons} from '@expo/vector-icons';
 import {Image} from 'expo-image';
 import * as DocumentPicker from 'expo-document-picker';

@@ -1,5 +1,6 @@
 import React,{useState} from 'react';
-import {Platform,Pressable,Text,TextInput,View} from 'react-native';
+import {Platform,View} from 'react-native';
+import {Pressable,Text,TextInput} from './ui';
 import {useGalleryPalette} from './gallery/palette';
 import type {LiPlayStatus} from './protocol/liplayStatusSession';
 

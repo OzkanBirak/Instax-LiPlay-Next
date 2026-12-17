@@ -16,6 +16,10 @@ Users can find this same overview in **Settings > About Instax LiPlay Next**. Th
 
 Six English screens introduce the independent app, Print Studio, frames and stickers, Mini Films, Sound Archive, and experimental camera connectivity. Continue, Back, Skip and Get started work without requesting camera permissions or account authorization. Completion or Skip is saved locally using a versioned AsyncStorage key; Settings > Preferences > Show onboarding reopens the tour. The editable [Figma design](https://www.figma.com/design/CkgeXAoO2GaYFdu7bWkjHv) includes click-through navigation and an illustrative home destination.
 
+## Appearance and personalization
+
+Open **Settings → Appearance** to choose **Auto Dynamic** (local-calendar seasons, including orange in October and red in December), **Material You 3: Expressive** (Android 12+ system color palette; a tonal fallback elsewhere), or **Custom color** (eight hues, vivid or pastel). Choose System, Light, or Dark independently. Preferences persist locally and apply to Gallery, the camera screens, settings, and onboarding. Google Sans Flex is bundled using Expo's font package. Spring transitions honor the device's reduced-motion preference; photo/film composition colors remain independent. See [the theme guide](docs/THEMING.md).
+
 ## Installation and development
 
 Use Node.js 22 and npm. Android development requires an Android toolchain and a custom development build containing the native Bluetooth Classic module; **Expo Go does not provide that third-party module.**
@@ -219,6 +223,8 @@ Thank you to the open-source maintainers, researchers and authors listed below. 
 - [@expo/metro-runtime](https://www.npmjs.com/package/@expo/metro-runtime) - ~6.1.2 - SDK 54 web bundler runtime.
 - [react-native-safe-area-context](https://www.npmjs.com/package/react-native-safe-area-context) - ~5.6.0 - SDK 54 safe-area layout and system inset handling.
 - [expo-asset](https://www.npmjs.com/package/expo-asset) - ~12.0.14 - SDK 54-compatible Expo native dependency.
+- [@expo-google-fonts/google-sans-flex](https://www.npmjs.com/package/@expo-google-fonts/google-sans-flex) - 0.4.6 - MIT package, SIL OFL 1.1 font.
+- [expo-keep-awake](https://www.npmjs.com/package/expo-keep-awake) - ~15.0.8 - MIT.
 - [expo-font](https://www.npmjs.com/package/expo-font) - ~14.0.12 - SDK 54-compatible Expo native dependency.
 - [expo-system-ui](https://www.npmjs.com/package/expo-system-ui) - ~6.0.9 - SDK 54-compatible Expo native dependency.
 - [expo-share-intent](https://www.npmjs.com/package/expo-share-intent) - ^5.0.0 - npm package; upstream license and package metadata.

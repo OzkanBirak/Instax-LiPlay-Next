@@ -1,5 +1,7 @@
+import {useAppTheme,type ThemePalette} from './AppTheme';
 import React, { useState } from 'react';
-import { Linking, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import {Linking,StyleSheet,View} from 'react-native';
+import {Text,TouchableOpacity} from './ui';
 
 const REPO = 'https://github.com/OzkanBirak/instax-LiPlay-next';
 const VERSION = "0.1.0";
@@ -9,6 +11,8 @@ const VERSION = "0.1.0";
  * transport configuration; does not request device permissions.
  */
 export default function AboutProject() {
+ const p=useAppTheme().palette;
+ const styles=React.useMemo(()=>makeStyles(p),[p]);
   const [expanded, setExpanded] = useState(false);
   const [linkError, setLinkError] = useState('');
   async function open(url: string) {
@@ -31,7 +35,7 @@ export default function AboutProject() {
       <Text style={styles.heading}>Platform support</Text>
       <Text style={styles.body}>Android uses React Native and Expo, with paired-device discovery and experimental binary Bluetooth Classic status reads. Linux Electron has a read-only RFCOMM diagnostic for an SDP-confirmed paired camera; Windows remains UI-only.</Text>
       <Text style={styles.heading}>Current limitations</Text>
-      <Text style={styles.body}>Android HM1 firmware 3.09 supports owner-tested status, remote shooting, flash and phone self-timer. Camera printing is an experimental, capture-backed Android trial with owner-confirmed physical print success. Hardware shortcut uploads, camera archive downloads and USB/MTP file transfers remain disabled. The filter recipes are independent approximations, not original Snapseed algorithms. Physical Instax print calibration is pending.</Text>
+      <Text style={styles.body}>Android HM1 firmware 3.09 supports owner-tested status, remote shooting, flash and phone self-timer. Camera printing is an experimental, capture-backed Android trial awaiting physical Next validation. Hardware shortcut uploads, camera archive downloads and USB/MTP file transfers remain disabled. The filter recipes are independent approximations, not original Snapseed algorithms. Physical Instax print calibration is pending.</Text>
       <Text style={styles.heading}>Open source and community</Text>
       <Text style={styles.body}>Research sources, licenses, software dependencies and contributors are listed in Acknowledgements & Sources. You can report bugs and suggest features through Feedback & Bug Reports.</Text>
       <TouchableOpacity accessibilityRole="link" onPress={()=>void open(REPO)}>
@@ -46,15 +50,15 @@ export default function AboutProject() {
   </View>;
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (p:ThemePalette)=>StyleSheet.create({
   container: {marginTop:16,marginBottom:8},
-  toggle: {flexDirection:'row',justifyContent:'space-between',alignItems:'center',paddingVertical:12,borderBottomWidth:StyleSheet.hairlineWidth,borderColor:'#aaa'},
-  title: {fontSize:14,color:'#444',fontWeight:'600'},
+  toggle: {flexDirection:'row',justifyContent:'space-between',alignItems:'center',paddingVertical:12,borderBottomWidth:StyleSheet.hairlineWidth,borderColor:p.outline},
+  title: {fontSize:14,color:p.muted,fontWeight:'600'},
   content: {paddingTop:12,paddingBottom:8},
-  name: {fontSize:19,fontWeight:'700',color:'#212121'},
-  version: {fontSize:12,color:'#666',marginTop:3,marginBottom:12},
-  heading: {fontSize:14,fontWeight:'700',color:'#212121',marginTop:16,marginBottom:4},
-  body: {fontSize:12,color:'#444',lineHeight:19},
-  link: {fontSize:13,color:'#333',textDecorationLine:'underline',fontWeight:'600',paddingVertical:8},
-  disclaimer: {fontSize:11,color:'#666',lineHeight:17,marginTop:15},
+  name: {fontSize:19,fontWeight:'700',color:p.text},
+  version: {fontSize:12,color:p.muted,marginTop:3,marginBottom:12},
+  heading: {fontSize:14,fontWeight:'700',color:p.text,marginTop:16,marginBottom:4},
+  body: {fontSize:12,color:p.muted,lineHeight:19},
+  link: {fontSize:13,color:p.text,textDecorationLine:'underline',fontWeight:'600',paddingVertical:8},
+  disclaimer: {fontSize:11,color:p.muted,lineHeight:17,marginTop:15},
 });

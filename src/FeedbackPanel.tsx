@@ -1,5 +1,7 @@
+import {useAppTheme,type ThemePalette} from './AppTheme';
 import React, { useState } from 'react';
-import { Linking, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import {Linking,Platform,StyleSheet,View} from 'react-native';
+import {Text,TextInput,TouchableOpacity} from './ui';
 
 const ISSUES = 'https://github.com/OzkanBirak/instax-LiPlay-next/issues';
 const APP_VERSION = "0.1.0";
@@ -7,6 +9,8 @@ const TYPES = ['Bug Report', 'Feature Request', 'General Feedback'] as const;
 type ReportType = typeof TYPES[number];
 
 export default function FeedbackPanel() {
+ const p=useAppTheme().palette;
+ const styles=React.useMemo(()=>makeStyles(p),[p]);
   const [expanded, setExpanded] = useState(false);
   const [type, setType] = useState<ReportType>('Bug Report');
   const [title, setTitle] = useState('');
@@ -39,7 +43,7 @@ export default function FeedbackPanel() {
   }
   const field = (label: string, value: string, change: (v:string)=>void, limit:number, multiline=false) => <View style={styles.field}>
     <Text style={styles.label}>{label}</Text>
-    <TextInput accessibilityLabel={label} value={value} onChangeText={change} maxLength={limit} multiline={multiline} style={[styles.input,multiline&&styles.multiline]} placeholderTextColor="#777"/>
+    <TextInput accessibilityLabel={label} value={value} onChangeText={change} maxLength={limit} multiline={multiline} style={[styles.input,multiline&&styles.multiline]} placeholderTextColor={p.muted}/>
   </View>;
   return <View style={styles.container}>
     <TouchableOpacity accessibilityRole="button" accessibilityState={{expanded}} onPress={()=>setExpanded(v=>!v)} style={styles.toggle}>
@@ -59,10 +63,10 @@ export default function FeedbackPanel() {
     </View>}
   </View>;
 }
-const styles=StyleSheet.create({
-  container:{marginTop:24},toggle:{flexDirection:'row',justifyContent:'space-between',paddingVertical:12,borderBottomWidth:StyleSheet.hairlineWidth,borderColor:'#aaa'},
-  heading:{fontSize:14,fontWeight:'600',color:'#212121'},label:{fontSize:12,color:'#212121'},note:{fontSize:12,color:'#555',lineHeight:18,marginVertical:10},
-  options:{flexDirection:'row',flexWrap:'wrap',gap:6},chip:{padding:9,borderRadius:14,backgroundColor:'#eee'},selected:{backgroundColor:'#FFFF1E'},
-  field:{marginTop:12,gap:5},input:{backgroundColor:'#fff',borderRadius:12,padding:10,color:'#212121'},multiline:{minHeight:76,textAlignVertical:'top'},
-  submit:{backgroundColor:'#FFFF1E',borderRadius:20,padding:14,alignItems:'center',marginTop:10}
+const makeStyles=(p:ThemePalette)=>StyleSheet.create({
+  container:{marginTop:24},toggle:{flexDirection:'row',justifyContent:'space-between',paddingVertical:12,borderBottomWidth:StyleSheet.hairlineWidth,borderColor:p.outline},
+  heading:{fontSize:14,fontWeight:'600',color:p.text},label:{fontSize:12,color:p.text},note:{fontSize:12,color:p.muted,lineHeight:18,marginVertical:10},
+  options:{flexDirection:'row',flexWrap:'wrap',gap:6},chip:{padding:9,borderRadius:14,backgroundColor:p.surfaceHigh},selected:{backgroundColor:p.container},
+  field:{marginTop:12,gap:5},input:{backgroundColor:p.surface,borderRadius:12,padding:10,color:p.text},multiline:{minHeight:76,textAlignVertical:'top'},
+  submit:{backgroundColor:p.container,borderRadius:20,padding:14,alignItems:'center',marginTop:10}
 });

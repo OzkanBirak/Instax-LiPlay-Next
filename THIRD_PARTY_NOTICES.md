@@ -33,3 +33,13 @@ Thanks to splch (https://github.com/splch/instax-print), revision b0d8fa9d645b70
 ## Fujifilm firmware 3.09 research
 
 Official Fujifilm firmware (https://www.instax.com/mini_liplay/en/support/firmware/) was analyzed read-only in the supplied Deep Research report. Documentation records observed identifiers, offsets and independently authored diagnostic helpers; no proprietary binary, extracted resource, decompiled source, pairing material or user media is distributed. Existing community acknowledgements remain applicable.
+
+
+## Google Sans Flex
+
+Google Sans Flex is supplied by the Expo Google Fonts package
+`@expo-google-fonts/google-sans-flex` (0.4.6). The font is distributed
+under the SIL Open Font License 1.1; the package is MIT-licensed.
+The original license files are included in [docs/licenses](docs/licenses/).
+Upstream: https://github.com/googlefonts/googlesans-flex and
+https://github.com/expo/google-fonts.

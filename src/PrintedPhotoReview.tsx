@@ -1,5 +1,7 @@
+import {useAppTheme,type ThemePalette} from './AppTheme';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
-import {AppState,Image,Modal,Pressable,ScrollView,StyleSheet,Text,View,useWindowDimensions} from 'react-native';
+import {AppState,Image,Modal,ScrollView,StyleSheet,View,useWindowDimensions} from 'react-native';
+import {Pressable,Text} from './ui';
 import {C,type DeviceProfile} from './theme';
 import {useKeepAwake} from 'expo-keep-awake';
 import {copyReceivedHm1Photo,type ReceiveOptions,type ReceiveProgress,type ReceivedHm1Photo} from './protocol/hm1PrintedPhoto';
@@ -8,6 +10,8 @@ import {defaultPrintedTransferRotation,rotatePreview,orientedImageDimensions,pri
 
 type Props={device:DeviceProfile;connected:boolean;onReceive:(device:DeviceProfile,options:ReceiveOptions)=>Promise<ReceivedHm1Photo>;onSave:(photo:ReceivedHm1Photo,rotation:PreviewRotation)=>Promise<unknown>;onClose:()=>void;onGallery:()=>void};
 export default function PrintedPhotoReview({device,connected,onReceive,onSave,onClose,onGallery}:Props){
+ const {palette:p,reducedMotion}=useAppTheme();
+ const s=React.useMemo(()=>makeS(p),[p]);
  useKeepAwake('hm1-printed-photo-review');
  const [progress,setProgress]=useState<ReceiveProgress|null>(null),[photo,setPhoto]=useState<ReceivedHm1Photo|null>(null);
  const [rotation,setRotation]=useState<PreviewRotation>(0);
@@ -40,7 +44,7 @@ export default function PrintedPhotoReview({device,connected,onReceive,onSave,on
  };
  const busy=progress!==null;
  const label=cancelled?'Cancelling…':progress?.stage==='checking'?'Checking camera identity…':progress?.stage==='listing'?'Checking camera transfer queue…':progress?.stage==='waiting'?'Waiting for camera · '+progress.secondsLeft+' s':progress?.stage==='receiving'?'Receiving image · '+progress.received+' / '+progress.total:'Finishing transfer…';
- return <Modal visible animationType="fade" transparent onRequestClose={close}><View style={s.overlay}><View style={s.panel}><ScrollView contentContainerStyle={s.content}>
+ return <Modal visible animationType={reducedMotion?"none":"fade"} transparent onRequestClose={close}><View style={s.overlay}><View style={s.panel}><ScrollView contentContainerStyle={s.content}>
   <Text style={s.title}>Transfer printed photo</Text>
   <Text style={s.muted}>{device.name} · HM1 3.09 trial</Text>
   {!started.current&&<Text style={s.muted}>Start the receiver, then select and send one previously printed photo using the camera's printed-image transfer menu. No print or shutter command is sent.</Text>}
@@ -53,7 +57,7 @@ export default function PrintedPhotoReview({device,connected,onReceive,onSave,on
    {progress.stage==='receiving'&&<View style={s.track}><View style={[s.fill,{width:`${100*progress.received/progress.total}%` as `${number}%`}]}/></View>}
   </View>}
   {photo&&uri&&<View style={{gap:12}}>
-   <View style={{width:photoWidth,height:photoHeight,alignSelf:'center',overflow:'hidden',backgroundColor:'#111'}}>
+   <View style={{width:photoWidth,height:photoHeight,alignSelf:'center',overflow:'hidden',backgroundColor:p.surface}}>
     <Image accessibilityLabel="Received printed photograph" source={{uri}} resizeMode="contain" style={{position:'absolute',width:imageWidth,height:imageHeight,left,top,transform:[{rotate:`${rotation}deg`}]}} onLoad={()=>setDecoded(true)} onError={()=>{setDecoded(false);setError('The photograph could not be decoded. Nothing was saved.');}}/>
    </View>
    <Text style={s.muted}>View: {dims.width} × {dims.height} · Original JPEG: {photo.width} × {photo.height} · {Math.ceil(photo.bytes/1024)} KiB</Text>
@@ -68,11 +72,11 @@ export default function PrintedPhotoReview({device,connected,onReceive,onSave,on
   {!busy&&<Pressable accessibilityRole="button" disabled={saving} onPress={close} style={s.secondary}><Text style={s.white}>{photo&&!saved?'Discard unsaved photo':started.current?'Close':'Cancel'}</Text></Pressable>}
  </ScrollView></View></View></Modal>;
 }
-const s=StyleSheet.create({
+const makeS=(p:ThemePalette)=>StyleSheet.create({
  overlay:{flex:1,backgroundColor:'rgba(0,0,0,.75)',alignItems:'center',justifyContent:'center',padding:16},
- panel:{width:'100%',maxWidth:480,maxHeight:'94%',backgroundColor:C.dark,borderRadius:28,overflow:'hidden'},
- content:{padding:20,gap:14},title:{color:C.white,fontSize:24,fontWeight:'700'},muted:{color:'#CFCFCF',fontSize:13,lineHeight:20},
- warning:{color:C.neon,fontSize:14,lineHeight:21},white:{color:C.white,fontSize:14,lineHeight:21,fontWeight:'600',textAlign:'center'},
- primary:{backgroundColor:C.neon,padding:15,minHeight:48,borderRadius:24,alignItems:'center',justifyContent:'center'},primaryText:{color:C.ink,fontWeight:'700',textAlign:'center'},
- secondary:{backgroundColor:'#343636',padding:15,minHeight:48,borderRadius:24,alignItems:'center'},track:{height:8,borderRadius:5,backgroundColor:'#555',overflow:'hidden'},fill:{height:8,borderRadius:5,backgroundColor:C.neon}
+ panel:{width:'100%',maxWidth:480,maxHeight:'94%',backgroundColor:p.surface,borderRadius:28,overflow:'hidden'},
+ content:{padding:20,gap:14},title:{color:p.text,fontSize:24,fontWeight:'700'},muted:{color:p.muted,fontSize:13,lineHeight:20},
+ warning:{color:p.primary,fontSize:14,lineHeight:21},white:{color:p.text,fontSize:14,lineHeight:21,fontWeight:'600',textAlign:'center'},
+ primary:{backgroundColor:p.primary,padding:15,minHeight:48,borderRadius:24,alignItems:'center',justifyContent:'center'},primaryText:{color:p.onPrimary,fontWeight:'700',textAlign:'center'},
+ secondary:{backgroundColor:p.surface,padding:15,minHeight:48,borderRadius:24,alignItems:'center'},track:{height:8,borderRadius:5,backgroundColor:p.surfaceHigh,overflow:'hidden'},fill:{height:8,borderRadius:5,backgroundColor:p.container}
 });

@@ -32,6 +32,7 @@ jobs:
           done
           npm run test:browser
           npm run test:gallery:browser
+          npm run test:theme:browser
           node tests/connectivity.browser.cjs
 
       - name: Upload adaptive browser screenshots
@@ -42,4 +43,5 @@ jobs:
           path: |
             adaptive-*.png
             gallery-*.png
+            theme-*.png
           if-no-files-found: warn

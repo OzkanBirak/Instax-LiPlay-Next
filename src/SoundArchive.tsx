@@ -1,5 +1,7 @@
+import {useAppTheme,type ThemePalette} from './AppTheme';
 import React, { useState } from 'react';
-import { Image, Linking, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import {Image,Linking,Platform,StyleSheet,View} from 'react-native';
+import {Pressable,Text,TextInput} from './ui';
 import * as DocumentPicker from 'expo-document-picker';
 import { buildArchive, buildQr, captureTime, readExifCapture, driveFolderLink, restoreArchive, MAX_ARCHIVE_BYTES, MAX_ZIP_BYTES, type Media, type Archive, type CaptureTime, type QrLayout } from './soundArchive';
 import { readArchiveMedia, saveLocalArchive, shareLocalArchive, restoreArchivePhoto } from './archiveStorage';
@@ -9,9 +11,15 @@ import LegacySoundLookup from './LegacySoundLookup';
 import { authorizeDrive, canUseDriveAuth, loadGoogleIdentity, uploadArchive } from './driveArchive';
 
 type Picked=Media&{uri:string};
-function Action({label,onPress,disabled=false,secondary=false}:{label:string;onPress:()=>void;disabled?:boolean;secondary?:boolean}){return <Pressable disabled={disabled} accessibilityRole="button" onPress={onPress} style={[s.action,secondary&&s.secondary,disabled&&{opacity:.42}]}><Text style={s.actionText}>{label}</Text></Pressable>;}
-function Check({label,checked,onChange,disabled=false}:{label:string;checked:boolean;onChange:(v:boolean)=>void;disabled?:boolean}){return <Pressable disabled={disabled} accessibilityRole="checkbox" accessibilityState={{checked,disabled}} onPress={()=>onChange(!checked)} style={s.check}><View style={[s.box,checked&&{backgroundColor:'#FFFF1E'}]}><Text>{checked?'✓':''}</Text></View><Text style={{flex:1,color:'#333',fontSize:13,lineHeight:19}}>{label}</Text></Pressable>;}
+function Action({label,onPress,disabled=false,secondary=false}:{label:string;onPress:()=>void;disabled?:boolean;secondary?:boolean}){
+ const p=useAppTheme().palette;
+ const s=React.useMemo(()=>makeS(p),[p]);return <Pressable disabled={disabled} accessibilityRole="button" onPress={onPress} style={[s.action,secondary&&s.secondary,disabled&&{opacity:.42}]}><Text style={s.actionText}>{label}</Text></Pressable>;}
+function Check({label,checked,onChange,disabled=false}:{label:string;checked:boolean;onChange:(v:boolean)=>void;disabled?:boolean}){
+ const p=useAppTheme().palette;
+ const s=React.useMemo(()=>makeS(p),[p]);return <Pressable disabled={disabled} accessibilityRole="checkbox" accessibilityState={{checked,disabled}} onPress={()=>onChange(!checked)} style={s.check}><View style={[s.box,checked&&{backgroundColor:p.container}]}><Text>{checked?'✓':''}</Text></View><Text style={{flex:1,color:p.text,fontSize:13,lineHeight:19}}>{label}</Text></Pressable>;}
 export default function SoundArchive({onApply}:{onApply:(photoUri:string,qr:QrLayout,capture:CaptureTime)=>void}){
+ const p=useAppTheme().palette;
+ const s=React.useMemo(()=>makeS(p),[p]);
   const [expanded,setExpanded]=useState(false),[photo,setPhoto]=useState<Picked|null>(null),[sound,setSound]=useState<Picked|null>(null);
   const [time,setTime]=useState(''),[offset,setOffset]=useState(''),[exif,setExif]=useState(false),[paired,setPaired]=useState(false);
   const [archive,setArchive]=useState<Archive|null>(null),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[link,setLink]=useState(''),[confirmed,setConfirmed]=useState(false),[saved,setSaved]=useState(false),[publicLink,setPublicLink]=useState(false);
@@ -61,7 +69,7 @@ export default function SoundArchive({onApply}:{onApply:(photoUri:string,qr:QrLa
       <Text style={s.body}>Import your own photo and recorded sound. Save the original bytes and a capture-time manifest before creating a new Drive QR. Direct camera sound extraction is not verified.</Text>
       <Action label="Restore saved Sound Archive ZIP" secondary disabled={busy} onPress={()=>void restore()}/>
       <Action label={photo?'Change photo: '+photo.name:'Select original photo'} disabled={busy} onPress={()=>void pick('photo')}/>
-      {photo&&<Image source={{uri:photo.uri}} resizeMode="contain" style={{height:140,borderRadius:18,backgroundColor:'#ddd'}}/>}
+      {photo&&<Image source={{uri:photo.uri}} resizeMode="contain" style={{height:140,borderRadius:18,backgroundColor:p.container}}/>}
       <Action label={sound?'Change sound: '+sound.name:'Select sound file'} disabled={busy} onPress={()=>void pick('sound')}/>
       {!!waveInfo&&<Text style={s.body}>{waveInfo}</Text>}
       {photo&&sound&&dcfPairHint(photo.name,sound.name)!=='unknown'&&<Text style={s.body}>{dcfPairHint(photo.name,sound.name)==='matching-stem'?'LiPlay-style JPG/WAV filename stems match. Confirm the actual capture; filenames can repeat on different cards.':'LiPlay-style JPG/WAV filename stems differ. Check that these files are really from the same capture.'}</Text>}
@@ -90,4 +98,4 @@ export default function SoundArchive({onApply}:{onApply:(photoUri:string,qr:QrLa
     </View>}
   </View>;
 }
-const s=StyleSheet.create({container:{marginTop:12,marginBottom:8},header:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',padding:16,backgroundColor:'#F3F3F0',borderRadius:24},title:{fontSize:16,fontWeight:'700',color:'#212121'},content:{gap:10,paddingVertical:12},heading:{fontSize:19,fontWeight:'700',marginTop:8,color:'#212121'},body:{fontSize:13,lineHeight:19,color:'#444'},label:{fontSize:12,fontWeight:'600',color:'#444'},input:{padding:12,borderRadius:16,backgroundColor:'#FFF',borderWidth:1,borderColor:'#CCC',color:'#212121'},action:{minHeight:48,borderRadius:24,backgroundColor:'#FFFF1E',padding:12,alignItems:'center',justifyContent:'center'},secondary:{backgroundColor:'#E1E1DC'},actionText:{color:'#212121',fontWeight:'700',textAlign:'center'},check:{flexDirection:'row',alignItems:'center',gap:10,paddingVertical:6},box:{width:27,height:27,borderWidth:1,borderColor:'#666',borderRadius:8,alignItems:'center',justifyContent:'center'},status:{backgroundColor:'#E8E8E2',padding:12,borderRadius:16,color:'#212121',fontSize:13}});
+const makeS=(p:ThemePalette)=>StyleSheet.create({container:{marginTop:12,marginBottom:8},header:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',padding:16,backgroundColor:p.surfaceHigh,borderRadius:24},title:{fontSize:16,fontWeight:'700',color:p.text},content:{gap:10,paddingVertical:12},heading:{fontSize:19,fontWeight:'700',marginTop:8,color:p.text},body:{fontSize:13,lineHeight:19,color:p.muted},label:{fontSize:12,fontWeight:'600',color:p.muted},input:{padding:12,borderRadius:16,backgroundColor:p.surface,borderWidth:1,borderColor:p.outline,color:p.text},action:{minHeight:48,borderRadius:24,backgroundColor:p.container,padding:12,alignItems:'center',justifyContent:'center'},secondary:{backgroundColor:p.container},actionText:{color:p.text,fontWeight:'700',textAlign:'center'},check:{flexDirection:'row',alignItems:'center',gap:10,paddingVertical:6},box:{width:27,height:27,borderWidth:1,borderColor:p.outline,borderRadius:8,alignItems:'center',justifyContent:'center'},status:{backgroundColor:p.surfaceHigh,padding:12,borderRadius:16,color:p.text,fontSize:13}});

@@ -1,0 +1,42 @@
+const assert=require('node:assert/strict');
+const {chromium}=require('playwright');
+(async()=>{
+ const browser=await chromium.launch({headless:true,...((process.env.CHROMIUM_PATH||process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE)?{executablePath:process.env.CHROMIUM_PATH||process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}:{})});
+ try{
+  const page=await browser.newPage({viewport:{width:1280,height:850},colorScheme:'light',reducedMotion:'reduce'});
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.addInitScript(()=>localStorage.setItem('liplay-next-onboarding-v1','complete'));
+  await page.goto('http://127.0.0.1:4173/',{waitUntil:'domcontentloaded'});
+  const root=page.getByTestId('app-root');
+  const bg=loc=>loc.evaluate(el=>getComputedStyle(el).backgroundColor);
+  const settings=async()=>{await page.getByText('Settings',{exact:true}).first().click();await page.getByTestId('theme-settings').waitFor();};
+  await root.waitFor();const light=await bg(root);
+  await settings();
+  await page.getByRole('radio',{name:'Dark',exact:true}).click();
+  await page.waitForFunction(old=>getComputedStyle(document.querySelector('[data-testid="app-root"]')).backgroundColor!==old,light);
+  await page.getByRole('radio',{name:/Custom color/}).click();
+  await page.getByRole('radio',{name:'Ocean',exact:true}).click();
+  await page.getByRole('radio',{name:'Pastel',exact:true}).click();
+  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('liplay-next-theme-v1')||'{}').style==='pastel');
+  const dark=await bg(root);
+  await page.getByText('Gallery',{exact:true}).first().click();
+  const gallery=page.getByTestId('gallery-screen');await gallery.waitFor();
+  assert.equal(await bg(gallery),dark,'Gallery must use the same background as the app');
+  await settings();await page.reload();
+  await root.waitFor();
+  await page.waitForFunction(expected=>getComputedStyle(document.querySelector('[data-testid="app-root"]')).backgroundColor===expected,dark);
+  await settings();
+  await page.getByRole('radio',{name:'Ocean',exact:true,checked:true}).waitFor();
+  await page.getByRole('radio',{name:'Pastel',exact:true,checked:true}).waitFor();
+  await page.getByRole('radio',{name:'Dark',exact:true,checked:true}).waitFor();
+  await page.waitForFunction(()=>Array.from(document.fonts).some(f=>f.family.includes('GoogleSansFlex')&&f.status==='loaded'));
+  await page.screenshot({path:'theme-dark-custom.png'});
+  await page.getByRole('radio',{name:'System',exact:true}).click();
+  await page.emulateMedia({colorScheme:'light'});
+  await page.waitForFunction(old=>getComputedStyle(document.querySelector('[data-testid="app-root"]')).backgroundColor!==old,dark);
+  await page.getByRole('radio',{name:/Material You 3: Expressive/}).click();
+  await page.getByText('Uses a tonal fallback on this device').waitFor();
+  assert.deepEqual(errors,[]);
+  console.log('Shared themes, font loading, persistence, appearance and web fallback passed.');
+ }finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

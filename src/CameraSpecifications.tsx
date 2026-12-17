@@ -1,6 +1,8 @@
+import {useAppTheme,type ThemePalette} from './AppTheme';
 import React, { useState } from 'react';
 import BleResearchPanel from './BleResearchPanel';
-import { Text, TouchableOpacity, View, StyleSheet, Linking } from 'react-native';
+import {View,StyleSheet,Linking} from 'react-native';
+import {Text,TouchableOpacity} from './ui';
 
 // Reference only: never used as transport parameters or rendering configuration.
 // Source: Fujifilm product specifications, supplied PDF, pages 1–5.
@@ -198,6 +200,8 @@ const groups: [string, [string, string][]][] = [
   ]
 ];
 export default function CameraSpecifications() {
+ const p=useAppTheme().palette;
+ const styles=React.useMemo(()=>makeStyles(p),[p]);
   const [expanded, setExpanded] = useState(false);
   return <View style={styles.container}>
     <Text style={styles.about}>ABOUT</Text>
@@ -248,21 +252,21 @@ export default function CameraSpecifications() {
       <BleResearchPanel/>
       <View style={styles.row}><Text style={styles.key}>Android transport evidence</Text><Text style={styles.value}>Bluetooth Classic / RFCOMM (HM1 capture observed)</Text></View>
       <View style={styles.row}><Text style={styles.key}>InstaxBLE reference</Text><Text style={styles.value}>BLE / GATT; packet codec and status parsing are offline reference implementations.</Text></View>
-      <View style={styles.row}><Text style={styles.key}>LiPlay protocol status</Text><Text style={styles.value}>HM1 3.09 Android status, remote shooting and experimental direct printing physically demonstrated. Frame transfer and battery interpretation remain unverified.</Text></View>
+      <View style={styles.row}><Text style={styles.key}>LiPlay protocol status</Text><Text style={styles.value}>HM1 3.09 Android status and remote shooting physically tested; experimental direct print trial. Frame transfer and battery interpretation remain unverified.</Text></View>
       <Text accessibilityRole="link" onPress={()=>void Linking.openURL('https://github.com/javl/InstaxBLE/tree/804dca8cfaba5db48bc5f961aab106006e600303').catch(()=>{})} style={styles.link}>Source: InstaxBLE (MIT)</Text>
       <Text style={styles.note}>Source: https://www.instax.com/mini_liplay/en/spec/ (supplied PDF, 12 December 2026). Specifications may change. Print dot count does not establish the Bluetooth payload format.</Text>
     </View>}
   </View>;
 }
-const styles=StyleSheet.create({
+const makeStyles=(p:ThemePalette)=>StyleSheet.create({
   container:{marginTop:28,marginBottom:16},
-  about:{fontSize:11,color:'#666',letterSpacing:1,marginBottom:8},
-  toggle:{flexDirection:'row',justifyContent:'space-between',paddingVertical:12,borderBottomWidth:StyleSheet.hairlineWidth,borderColor:'#aaa'},
-  label:{fontSize:14,color:'#444'},
-  heading:{fontSize:15,fontWeight:'700',marginTop:18,marginBottom:8,color:'#212121'},
-  row:{flexDirection:'row',gap:12,paddingVertical:8,borderBottomWidth:StyleSheet.hairlineWidth,borderColor:'#ccc'},
-  key:{flex:1,fontSize:12,color:'#555'},
-  value:{flex:1.4,fontSize:12,color:'#212121'},
-  link:{fontSize:12,color:'#444',textDecorationLine:'underline',paddingVertical:6},
-  note:{fontSize:11,color:'#555',marginTop:12,lineHeight:17}
+  about:{fontSize:11,color:p.muted,letterSpacing:1,marginBottom:8},
+  toggle:{flexDirection:'row',justifyContent:'space-between',paddingVertical:12,borderBottomWidth:StyleSheet.hairlineWidth,borderColor:p.outline},
+  label:{fontSize:14,color:p.muted},
+  heading:{fontSize:15,fontWeight:'700',marginTop:18,marginBottom:8,color:p.text},
+  row:{flexDirection:'row',gap:12,paddingVertical:8,borderBottomWidth:StyleSheet.hairlineWidth,borderColor:p.outline},
+  key:{flex:1,fontSize:12,color:p.muted},
+  value:{flex:1.4,fontSize:12,color:p.text},
+  link:{fontSize:12,color:p.muted,textDecorationLine:'underline',paddingVertical:6},
+  note:{fontSize:11,color:p.muted,marginTop:12,lineHeight:17}
 });
