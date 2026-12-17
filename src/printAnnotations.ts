@@ -77,20 +77,23 @@ const GLYPHS:Record<string,string[]>={
  ' ':['00000','00000','00000','00000','00000','00000','00000']
 };
 function overlaps(a:StampRect,b:StampRect){return a.x<b.x+b.width&&a.x+a.width>b.x&&a.y<b.y+b.height&&a.y+a.height>b.y;}
-export function dateStampLayout(options:StampOptions,value:string,qr:StampRect|null=null,borderInset=0):StampLayout|null{
+export function dateStampLayout(options:StampOptions,value:string,qr:StampRect|null=null,borderInset=0,printArea?:StampRect):StampLayout|null{
   const text=stampText(value,options.format,options.mode);
   if(!options.enabled||!text)return null;
-  // The visible image area is 14,14 to 586,738, minus its frame border.
+  // Legacy callers preserve the original card geometry. Print Studio supplies
+  // its actual image/safe rectangle, including intentional caption avoidance.
   const inset=Math.max(0,Math.min(9,borderInset)),margin=12;
+  const area=printArea??{x:14+inset,y:14+inset,width:572-2*inset,height:724-2*inset};
   const cell=clamp(Math.round(options.size/7),2,4),padding=options.style==='dark'?6:0;
   const textW=(text.length*6-1)*cell,w=textW+padding*2,h=7*cell+padding*2;
   const corners:StampCorner[]=[options.corner,...(['top-right','top-left','bottom-left','bottom-right'] as StampCorner[]).filter(c=>c!==options.corner)];
   let chosen=corners[0],bounds:StampRect={x:0,y:0,width:w,height:h};
   for(const c of corners){
-    const r={x:c.endsWith('right')?PRINT_W-14-inset-margin-w:14+inset+margin,y:c.startsWith('bottom')?PRINT_H-62-inset-margin-h:14+inset+margin,width:w,height:h};
+    const r={x:c.endsWith('right')?area.x+area.width-margin-w:area.x+margin,y:c.startsWith('bottom')?area.y+area.height-margin-h:area.y+margin,width:w,height:h};
+    if(r.x<area.x||r.y<area.y||r.x+w>area.x+area.width||r.y+h>area.y+area.height)continue;
     chosen=c;bounds=r;if(!qr||!overlaps(r,qr))break;
   }
-  if(qr&&overlaps(bounds,qr))return null;
+  if(bounds.x<area.x||bounds.y<area.y||bounds.x+w>area.x+area.width||bounds.y+h>area.y+area.height||(qr&&overlaps(bounds,qr)))return null;
   const alpha=options.style==='transparent'?clamp(options.opacity,0,100)/100:1;
   const color=options.style==='retro'?'#FF9B38':'#FFFFFF';
   const shapes:StampShape[]=[];

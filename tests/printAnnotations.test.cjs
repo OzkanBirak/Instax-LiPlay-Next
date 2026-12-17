@@ -13,3 +13,51 @@ test('preview, native pressure and final PNG integration wired',()=>{const app=f
 test('stroke eraser removes only intersecting ink',()=>{const s={color:'#171717',width:6,points:[a.inkPoint(10,20),a.inkPoint(100,20)]},t={...s,points:[a.inkPoint(10,200),a.inkPoint(100,200)]};assert.deepEqual(a.eraseInkAt([s,t],a.inkPoint(55,20)),[t]);assert.deepEqual(a.eraseInkAt([s,t],a.inkPoint(500,500)),[s,t]);});
 
 test('tilt shading increases stroke width and lowers opacity',()=>{const upright={color:'#171717',width:8,points:[a.inkPoint(20,20,0.5,0),a.inkPoint(60,20,0.5,0)]},tilted={...upright,points:[a.inkPoint(20,20,0.5,1),a.inkPoint(60,20,0.5,1)]};const u=a.inkSegments(upright)[0],t=a.inkSegments(tilted)[0];assert.ok(t.width>u.width);assert.ok(t.opacity<u.opacity);const pixels=new Uint8ClampedArray(600*800*4).fill(255);a.paintAnnotations(pixels,[tilted],null);assert.ok(pixels[(20*600+40)*4]>0&&pixels[(20*600+40)*4]<255);});
+
+const geomModule={exports:{}};
+new Function('module','exports',ts.transpileModule(fs.readFileSync(path.join(root,'src/printComposition.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText)(geomModule,geomModule.exports);
+const {printGeometry,coverRect,DEFAULT_PRINT_LAYOUT,DEFAULT_PRINT_BORDER}=geomModule.exports;
+test('default print fills every pixel with no simulated frame or caption footer',()=>{
+ assert.equal(DEFAULT_PRINT_LAYOUT,'full-bleed');assert.equal(DEFAULT_PRINT_BORDER,'none');
+ const g=printGeometry(DEFAULT_PRINT_LAYOUT,DEFAULT_PRINT_BORDER,'');
+ assert.deepEqual(g.frame,{x:0,y:0,width:600,height:800});assert.deepEqual(g.image,g.frame);assert.equal(g.captionBox,null);assert.equal(g.borderWidth,0);
+ for(const [w,h] of [[600,800],[800,600],[120,180],[120,120]]){
+  const r=coverRect(w,h,g.image);
+  assert.ok(r.x<=0&&r.y<=0&&r.x+r.width>=600&&r.y+r.height>=800);
+  assert.ok(Math.abs(r.width/r.height-w/h)<1e-8);
+ }
+});
+test('digital frame is deliberate, and explicit borders preserve only their intended inset',()=>{
+ const digital=printGeometry('digital-frame','none','');
+ assert.deepEqual(digital.image,{x:14,y:14,width:572,height:724});assert.deepEqual(digital.captionBox,{x:14,y:738,width:572,height:48});
+ const neon=printGeometry('full-bleed','neon','');
+ assert.deepEqual(neon.image,{x:9,y:9,width:582,height:782});
+ const caption=printGeometry('full-bleed','none','A caption');
+ assert.deepEqual(caption.image,{x:0,y:0,width:600,height:800});
+ assert.ok(caption.captionBox.y>722&&caption.captionBox.y+caption.captionBox.height<800);
+ assert.ok(printGeometry('full-bleed','none','   ').captionBox===null);
+});
+test('timestamp respects actual print bounds, selected caption and protected QR',()=>{
+ for(const border of ['none','classic','double','neon'])for(const text of ['','Caption']){
+  const g=printGeometry('full-bleed',border,text);
+  const qr={x:390,y:540,width:180,height:180};
+  const stamp=a.dateStampLayout({...a.DEFAULT_STAMP,enabled:true,corner:'bottom-right'},'2026-12-17 18:16',qr,0,g.stampArea);
+  assert.ok(stamp);
+  const r=stamp.bounds;
+  assert.ok(r.x>=24&&r.y>=24&&r.x+r.width<=576&&r.y+r.height<=776);
+  if(g.captionBox)assert.ok(r.y+r.height<g.captionBox.y);
+  assert.ok(r.x+r.width<=qr.x||r.x>=qr.x+qr.width||r.y+r.height<=qr.y||r.y>=qr.y+qr.height);
+ }
+});
+test('native preview and web export use the selected shared geometry and JPEG review keeps its layout label',()=>{
+ const app=fs.readFileSync(path.join(root,'src/App.tsx'),'utf8');
+ assert.match(app,/printGeometry\(layout,border,caption\)/);
+ assert.match(app,/geometry=printGeometry\(printLayout,border,caption\)/);
+ assert.match(app,/coverRect\(im.width,im.height,g.image\)/);
+ assert.match(app,/layout=\{printLayout\} border=\{border\}/);
+ assert.match(app,/useState<BorderName>\(DEFAULT_PRINT_BORDER\)/);
+ assert.match(app,/layout:printLayout\}/);
+ assert.ok(!app.includes('padding:14*s'));
+ const review=fs.readFileSync(path.join(root,'src/PrintReview.tsx'),'utf8');
+ assert.match(review,/Full bleed.*Digital frame/);
+});

@@ -6,7 +6,7 @@ Tabletop (Galaxy Z Flip Flex mode): a horizontal HALF_OPENED or separating Foldi
 
 Outside the editor, separating folds use the larger unobstructed pane. Flat screens use wider content. System safe areas and rotation are handled at the root. Fold bounds are converted from window pixels into measured root logical units. Stale measurements are rejected after resizing. No model-name or private Samsung API is used. Native listeners are removed on detach. On web, desktop and native builds without the module, only window-size adaptation is possible.
 
-Photo, filter, caption, stickers, frame presets and QR state are shared across layouts. Frame and sticker tools are available inline. Swapping does not change composition state; the export remains 600 x 800. The native path still resamples the visible preview, so pixel-for-pixel equivalence across device densities is not asserted.
+Photo, filter, caption, stickers, frame presets and QR state are shared across layouts. Frame and sticker tools are available inline. Swapping does not change composition state; the export remains 600 x 800. Full bleed and optional Digital frame use shared print-space geometry across preview and export; the default image region fills the entire canvas. The browser regression checks both edge pixels and preview bounds. The native path still resamples the visible preview, so pixel-for-pixel equivalence across device densities is not asserted.
 
 ## Validation
 

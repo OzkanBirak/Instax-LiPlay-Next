@@ -3,7 +3,7 @@ const fs=require('node:fs/promises');
 const {chromium}=require('playwright');
 
 async function main(){
-  const browser=await chromium.launch({headless:true});
+  const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}:{})});
   try{
     const page=await browser.newPage({viewport:{width:1280,height:850},acceptDownloads:true});
     const errors=[];
@@ -61,7 +61,7 @@ async function main(){
     // Ink crossed the middle of the print in canonical coordinates; its dark pixels must survive resize and swap.
     let dark=0;for(let y=170;y<190;y++)for(let x=255;x<285;x++)if(rgba[(y*600+x)*4]<50)dark++;assert.ok(dark>10,'Handwriting missing from exported PNG');
     // First glyph of 2026 at top-left has a half-opacity white cell over the gray placeholder.
-    const sample=rgba[(28*600+31)*4];assert.ok(sample>=243&&sample<=248,'Unexpected date opacity: '+sample);
+    const sample=rgba[(24*600+27)*4];assert.ok(sample>=243&&sample<=248,'Unexpected date opacity: '+sample);
     await page.setViewportSize({width:1280,height:850});await sideBySide(true);
     assert.equal(await caption.inputValue(),'Responsive print test');
     // Import a real, browser-generated JPEG with synthetic original capture metadata.
@@ -78,14 +78,27 @@ async function main(){
     const photoDownload=page.waitForEvent('download');await page.getByText('Save Photo',{exact:true}).click();
     const photoPng=await fs.readFile(await (await photoDownload).path());
     const photoRgba=new Uint8Array(UPNG.toRGBA8(UPNG.decode(Uint8Array.from(photoPng).buffer))[0]);
-    const pixel=(400*600+300)*4;assert.ok(photoRgba[pixel]<40&&photoRgba[pixel+1]>70&&photoRgba[pixel+2]>120,'Saved photo is missing original image pixels');
+    const blue=(data,x,y)=>{const at=(y*600+x)*4;assert.ok(data[at]<40&&data[at+1]>70&&data[at+2]>120, 'Unexpected margin or missing photo at '+x+','+y+': '+Array.from(data.slice(at,at+4)));};
+    for(const [x,y] of [[300,400],[0,0],[599,0],[0,799],[599,799],[300,799]])blue(photoRgba,x,y);
+    // The on-screen image rect and the printable canvas must fill the same area.
+    const image=await page.getByTestId('print-composition-image').boundingBox(),canvas=await page.getByTestId('print-composition').boundingBox();
+    assert.ok(Math.abs(image.x-canvas.x)<1&&Math.abs(image.y-canvas.y)<1&&Math.abs(image.width-canvas.width)<1&&Math.abs(image.height-canvas.height)<1);
+    // The former white footer is preserved only when chosen deliberately.
+    await page.getByText('Save Photo',{exact:true}).waitFor();
+    await page.getByRole('button',{name:'Digital frame',exact:true}).click();
+    const legacyDownload=page.waitForEvent('download');await page.getByText('Save Photo',{exact:true}).click();
+    const legacyPng=await fs.readFile(await (await legacyDownload).path());
+    const legacy=new Uint8Array(UPNG.toRGBA8(UPNG.decode(Uint8Array.from(legacyPng).buffer))[0]);
+    for(const [x,y] of [[0,0],[599,0],[0,799],[599,799]])assert.deepEqual(Array.from(legacy.slice((y*600+x)*4,(y*600+x)*4+4)),[255,255,255,255]);
+    await page.getByText('Save Photo',{exact:true}).waitFor();
+    await page.getByRole('button',{name:'Full bleed',exact:true}).click();
     const jpegDownload=page.waitForEvent('download');await page.getByText('Prepare Print JPEG',{exact:true}).click();
     const jd=await jpegDownload;assert.match(jd.suggestedFilename(),/\.jpg$/);
     const jpeg=await fs.readFile(await jd.path());assert.equal(jpeg.readUInt16BE(0),0xffd8);
-    const decoded=await page.evaluate(async data=>{const bmp=await createImageBitmap(new Blob([Uint8Array.from(data)],{type:'image/jpeg'}));const cv=document.createElement('canvas');cv.width=bmp.width;cv.height=bmp.height;const ctx=cv.getContext('2d');ctx.drawImage(bmp,0,0);const pixel=Array.from(ctx.getImageData(300,400,1,1).data);bmp.close();return {width:cv.width,height:cv.height,pixel};},Array.from(jpeg));
-    assert.equal(decoded.width,600);assert.equal(decoded.height,800);assert.ok(decoded.pixel[0]<40&&decoded.pixel[1]>70&&decoded.pixel[2]>120,'Prepared JPEG missing edited photo');
+    const decoded=await page.evaluate(async data=>{const bmp=await createImageBitmap(new Blob([Uint8Array.from(data)],{type:'image/jpeg'}));const cv=document.createElement('canvas');cv.width=bmp.width;cv.height=bmp.height;const ctx=cv.getContext('2d');ctx.drawImage(bmp,0,0);const pixels=[[300,400],[0,0],[599,0],[0,799],[599,799],[300,799]].map(([x,y])=>Array.from(ctx.getImageData(x,y,1,1).data));bmp.close();return {width:cv.width,height:cv.height,pixels};},Array.from(jpeg));
+    assert.equal(decoded.width,600);assert.equal(decoded.height,800);for(const p of decoded.pixels)assert.ok(p[0]<40&&p[1]>70&&p[2]>120,'Prepared JPEG contains a margin or is missing image: '+p);
     assert.deepEqual(errors,[]);
-    console.log('Desktop, tablet, compact resizing, pane swap, retained caption and PNG size passed.');
+    console.log('Desktop, tablet, compact resizing, pane swap, retained caption, full-bleed PNG/JPEG edge pixels and optional digital frame passed.');
   }finally{await browser.close();}
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});

@@ -1,12 +1,12 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {AppState,Image,Modal,Pressable,ScrollView,StyleSheet,Text,View,useWindowDimensions} from 'react-native';
 import {Ionicons} from '@expo/vector-icons';
-import {C,type DeviceProfile} from './theme';
+import {C,type DeviceProfile,type PrintLayout} from './theme';
 import {previewDataUri} from './protocol/hm1Preview';
 import type {PrintOptions,PrintProgress,PrintResult} from './protocol/hm1Print';
 
-type Props={jpeg:Uint8Array;device:DeviceProfile;connected:boolean;onPrint:(device:DeviceProfile,jpeg:Uint8Array,options:PrintOptions)=>Promise<PrintResult>;onSave:(result:PrintResult)=>Promise<unknown>;onClose:()=>void};
-export default function PrintReview({jpeg,device,connected,onPrint,onSave,onClose}:Props){
+type Props={layout?:PrintLayout;jpeg:Uint8Array;device:DeviceProfile;connected:boolean;onPrint:(device:DeviceProfile,jpeg:Uint8Array,options:PrintOptions)=>Promise<PrintResult>;onSave:(result:PrintResult)=>Promise<unknown>;onClose:()=>void};
+export default function PrintReview({layout='full-bleed',jpeg,device,connected,onPrint,onSave,onClose}:Props){
  const [progress,setProgress]=useState<PrintProgress|null>(null),[result,setResult]=useState<PrintResult|null>(null);
  const [error,setError]=useState(''),[cancelled,setCancelled]=useState(false),[saved,setSaved]=useState(false),[saving,setSaving]=useState(false);
  const started=useRef(false),active=useRef(false),controller=useRef<AbortController|null>(null),committed=useRef(false),saveLock=useRef(false);
@@ -35,8 +35,8 @@ export default function PrintReview({jpeg,device,connected,onPrint,onSave,onClos
    <ScrollView contentContainerStyle={s.content}>
     <Text style={s.title}>Print one photo</Text>
     <Text style={s.muted}>{device.name} · HM1 3.09 trial</Text>
-    <Image accessibilityLabel="Exact JPEG prepared for printing" source={{uri}} resizeMode="contain" style={{width:photoWidth,height:photoWidth*4/3,alignSelf:'center',backgroundColor:'#111',borderRadius:14}}/>
-    <Text style={s.muted}>600 × 800 JPEG · {Math.ceil(jpeg.length/1024)} KiB</Text>
+    <Image accessibilityLabel="Exact JPEG prepared for printing" source={{uri}} resizeMode="contain" style={{width:photoWidth,height:photoWidth*4/3,alignSelf:'center',backgroundColor:'#111'}}/>
+    <Text style={s.muted}>600 × 800 JPEG · {Math.ceil(jpeg.length/1024)} KiB · {layout==='full-bleed'?'Full bleed':'Digital frame'}</Text>
     {!started.current&&!busy&&<Text style={s.warning}>This consumes one film sheet. Check that the camera is ready, loaded and has no previous pending print. Keep the app open.</Text>}
     {busy&&<View accessibilityLiveRegion="polite" style={{gap:8}}>
      <Text style={s.white}>{cancelled?'Cancelling before print…':label}</Text>
