@@ -432,7 +432,7 @@ export const CREDIT_GROUPS: CreditGroup[] = [
       },
       {
         "name": "react-native-bluetooth-classic",
-        "detail": "^1.60.0-rc.30 - npm package; see upstream package metadata and license.",
+        "detail": "1.73.0-rc.17 - npm package; see upstream package metadata and license.",
         "url": "https://www.npmjs.com/package/react-native-bluetooth-classic"
       },
       {

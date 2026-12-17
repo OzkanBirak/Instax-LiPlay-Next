@@ -6,12 +6,14 @@ on:
       - 'modules/keyboard-sticker-receiver/**'
       - 'package.json'
       - 'app.json'
+      - 'src/deviceTransport.android.ts'
       - '.github/workflows/android-keyboard.yml'
   pull_request:
     paths:
       - 'modules/keyboard-sticker-receiver/**'
       - 'package.json'
       - 'app.json'
+      - 'src/deviceTransport.android.ts'
       - '.github/workflows/android-keyboard.yml'
   workflow_dispatch:
 jobs:
@@ -44,13 +46,13 @@ jobs:
           grep -q 'dev.instax.keyboard.InkInputModule' /tmp/expo-autolinking.json
       - name: Generate Android project
         run: npx expo prebuild --platform android --no-install
-      - name: Compile native receiver
+      - name: Compile native receiver and Bluetooth Classic
         working-directory: android
         shell: bash
         run: |
           set -o pipefail
           for attempt in 1 2 3; do
-            if ./gradlew :keyboard-sticker-receiver:compileDebugKotlin --no-daemon 2>&1 | tee /tmp/instax-gradle.log; then
+            if ./gradlew :keyboard-sticker-receiver:compileDebugKotlin :react-native-bluetooth-classic:compileDebugJavaWithJavac --no-daemon 2>&1 | tee /tmp/instax-gradle.log; then
               exit 0
             fi
             if [ "$attempt" -eq 3 ] || ! grep -q 'Received status code 429' /tmp/instax-gradle.log; then

@@ -238,7 +238,7 @@ Thank you to the open-source maintainers, researchers and authors listed below. 
 - [react](https://www.npmjs.com/package/react) - 19.1.0 - npm package; see upstream package metadata and license.
 - [react-dom](https://www.npmjs.com/package/react-dom) - 19.1.0 - npm package; see upstream package metadata and license.
 - [react-native](https://www.npmjs.com/package/react-native) - 0.81.5 - npm package; see upstream package metadata and license.
-- [react-native-bluetooth-classic](https://www.npmjs.com/package/react-native-bluetooth-classic) - ^1.60.0-rc.30 - npm package; see upstream package metadata and license.
+- [react-native-bluetooth-classic](https://www.npmjs.com/package/react-native-bluetooth-classic) - 1.73.0-rc.17 - npm package; see upstream package metadata and license.
 - [react-native-view-shot](https://www.npmjs.com/package/react-native-view-shot) - 4.0.3 - npm package; see upstream package metadata and license.
 - [react-native-web](https://www.npmjs.com/package/react-native-web) - ^0.21.0 - npm package; see upstream package metadata and license.
 - [expo-image-manipulator](https://www.npmjs.com/package/expo-image-manipulator) - ~14.0.8 - npm package; see upstream package metadata and license.
