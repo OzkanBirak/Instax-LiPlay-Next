@@ -1,7 +1,7 @@
 import {createInstaxPacket,InstaxStreamParser,type Packet} from './instaxPacket';
 import {readLiPlayStatus,type ReadOnlyLink} from './liplayStatusSession';
 import {OPCODES as O} from './instaxOpcodes';
-import {FLASH_VALUES,type Flash} from './remoteShootingCodec';
+import {FLASH_VALUES,type Flash,type Timer} from './remoteShootingCodec';
 import {baselineDimensions} from './printTransfer';
 
 export type PreviewOptions={
@@ -11,8 +11,12 @@ export type PreviewOptions={
  /** Explicit user-selected flash only; no timer or arbitrary settings payload. */
  takeFlash?:()=>Flash|null;
  onFlashApplied?:(flash:Flash)=>void;
- /** Consumed only after a validated live frame; UI sets this solely on a shutter press. */
- takeCapture?:()=>boolean;
+ /** One explicit capture request after a validated live frame. Null means no
+  * request; 0, 2 or 10 means a phone-side delay, never a camera timer write. */
+ takeCapture?:()=>Timer|null;
+ onCountdown?:(seconds:number)=>void;
+ isCountdownCancelled?:()=>boolean;
+ onCountdownCancelled?:()=>void;
  onCaptureStarted?:()=>void;
  onCaptured?:(photo:CompletedHm1Postview)=>void;
 };
@@ -149,12 +153,13 @@ export async function runHm1Preview(link:ReadOnlyLink,options:PreviewOptions,tim
  }
  try{
   ack(await exchange(O.LIVE_VIEW_START,Uint8Array.of(0)),O.LIVE_VIEW_START);
-  const started=Date.now();
+  const started=performance.now();
+  let due:number|undefined,lastCountdown:number|undefined;
   if(!signal.aborted)onStarted?.();
-  while(!signal.aborted&&Date.now()-started<maxDurationMs){
+  while(!signal.aborted&&performance.now()-started<maxDurationMs){
    // One explicit flash setting at a time, after a valid frame. Never send
    // 8001 or a nonzero timer/reserved byte, even if an adapter asks for it.
-   const flash=frames>0&&options.onFlashApplied?options.takeFlash?.():null;
+   const flash=due===undefined&&frames>0&&options.onFlashApplied?options.takeFlash?.():null;
    if(flash!=null){
     if(signal.aborted)break;
     if(flash!=='auto'&&flash!=='on'&&flash!=='off')throw Error('Unsupported HM1 flash setting.');
@@ -164,15 +169,37 @@ export async function runHm1Preview(link:ReadOnlyLink,options:PreviewOptions,tim
     // Return to preview polling before considering a second user action.
     if(signal.aborted)break;
    }
-   if(flash==null&&frames>0&&options.onCaptured&&options.takeCapture?.()){
-    shot=true;options.onCaptureStarted?.();
-    if(signal.aborted)break;
-    const photo=await capture();
-    if(!signal.aborted)options.onCaptured(photo);
-    // Complete capture then close the trial. A future capture requires a new
-    // user-initiated live session; no way to queue a second shutter.
-    break;
+   if(signal.aborted||performance.now()-started>=maxDurationMs)break;
+   // The official-app trace showed the same zero-timer settings and immediate
+   // shutter opcode after the countdown. Schedule locally using monotonic time
+   // and keep receiving preview frames. Abort/expiry never fires a queued shot.
+   if(flash==null&&due===undefined&&frames>0&&options.onCaptured){
+    const timer=options.takeCapture?.();
+    if(timer!=null){
+     if(timer!==0&&timer!==2&&timer!==10)throw Error('Unsupported phone self-timer duration.');
+     due=performance.now()+timer*1000;lastCountdown=undefined;
+    }
    }
+   if(due!==undefined){
+    if(options.isCountdownCancelled?.()){
+     due=undefined;lastCountdown=undefined;options.onCountdownCancelled?.();
+    }else{
+     const remaining=due-performance.now();
+     if(remaining<=0){
+      if(signal.aborted||performance.now()-started>=maxDurationMs)break;
+      shot=true;options.onCaptureStarted?.();
+      if(signal.aborted)break;
+      const photo=await capture();
+      if(!signal.aborted)options.onCaptured?.(photo);
+      // Complete capture then close the trial. A future capture requires a new
+      // user-initiated live session; no way to queue a second shutter.
+      break;
+     }
+     const seconds=Math.ceil(remaining/1000);
+     if(seconds!==lastCountdown){lastCountdown=seconds;options.onCountdown?.(seconds);}
+    }
+   }
+   if(signal.aborted||performance.now()-started>=maxDurationMs)break;
    const jpeg=parseHm1Preview(await exchange(O.LIVE_VIEW_RECEIVE));
    if(jpeg===null){
     if(++consecutiveBusy>8)throw Error('Camera remained busy; reconnect before trying preview again.');

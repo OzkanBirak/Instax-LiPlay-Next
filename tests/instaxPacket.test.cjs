@@ -296,15 +296,20 @@ test('cancelled preflight sends no remote opcode, time-limited preview stops, an
 const {copyCompletedHm1Postview}=load('hm1Preview');
 const shutterFixture=JSON.parse(fs.readFileSync(path.join(root,'fixtures/hm1-shutter.json'),'utf8'));
 const postview=fromHex(Buffer.from(shutterFixture.imageBase64,'base64').toString('hex'));
-function shutterLink(change=(reply)=>reply,{busy=true,flash}={}){
- let receive,fail,subscriptions=0,releases=0;
+function shutterLink(change=(reply)=>reply,{busy=true,flash,timed=false}={}){
+ let receive,fail,subscriptions=0,releases=0,nextExchange=0;
  const requests=[],pairs=shutterFixture.pairs;
  const exchanges=[...hm1,{...previewFixture.start},{request:previewFixture.busy.request,reply:previewPacket()},...(flash?[flash,{request:previewFixture.busy.request,reply:previewPacket()}]:[]),...pairs.filter((_,i)=>busy||i<3||i>5),previewFixture.stop];
  return {requests,get releases(){return releases;},get subscriptions(){return subscriptions;},
   subscribe(r,f){assert.equal(subscriptions,releases);subscriptions++;receive=r;fail=f;return ()=>{releases++;};},
   async write(packet){
-   const i=requests.length,p=decodeInstaxPacket(packet),x=exchanges[i];
-   requests.push(packetHex(packet));assert.ok(x,'Unexpected extra command');assert.equal(packetHex(packet),x.request);
+   const p=decodeInstaxPacket(packet),x=exchanges[nextExchange];
+   requests.push(packetHex(packet));assert.ok(x,'Unexpected extra command');
+   if(timed&&x.request===shutterFixture.pairs[0].request&&p.opcode===OPCODES.LIVE_VIEW_RECEIVE){
+    await new Promise(resolve=>setTimeout(resolve,30));
+    receive(previewPacket());return true;
+   }
+   assert.equal(packetHex(packet),x.request);nextExchange++;
    let reply=x.reply|| (x.response&&fromHex(x.response));
    if(p.opcode===OPCODES.POST_VIEW_UPLOAD_START&&reply.length===17){
     const payload=decodeInstaxPacket(reply).payload;new DataView(payload.buffer).setUint32(2,postview.length);
@@ -327,7 +332,7 @@ test('HM1 shutter capture controls have valid checksums; three bounded chunks fo
  }
  assert.deepEqual(shutterFixture.pairs.filter(p=>p.responseLength).map(p=>p.responseLength),[9892,9892,9106]);
  let photo,requests=0,started=0;const link=shutterLink();
- const result=await runHm1Preview(link,{signal:new AbortController().signal,onFrame:()=>{},takeCapture:()=>{requests++;return true;},onCaptureStarted:()=>started++,onCaptured:p=>{assert.equal(link.requests.at(-1),shutterFixture.pairs.at(-1).request);photo=p;}},100);
+ const result=await runHm1Preview(link,{signal:new AbortController().signal,onFrame:()=>{},takeCapture:()=>{requests++;return 0;},onCaptureStarted:()=>started++,onCaptured:p=>{assert.equal(link.requests.at(-1),shutterFixture.pairs.at(-1).request);photo=p;}},100);
  assert.deepEqual(result,{frames:1,reason:'captured'});
  assert.equal(requests,1);assert.equal(started,1);assert.equal(link.requests.at(-1),previewFixture.stop.request);
  assert.equal(link.subscriptions,link.releases);
@@ -345,14 +350,14 @@ test('shutter timeout, malformed metadata, wrong chunk sequence and refused comp
   [0x8222,()=>createInstaxPacket(0x8222,bytes(2),'response'),/refused/]
  ]){
   const link=shutterLink((r,p)=>p.opcode===op?patch(r):r,{busy:false});
-  await assert.rejects(runHm1Preview(link,{signal:new AbortController().signal,onFrame:()=>{},takeCapture:()=>true,onCaptured:()=>assert.fail('No complete photo')},30),msg);
+  await assert.rejects(runHm1Preview(link,{signal:new AbortController().signal,onFrame:()=>{},takeCapture:()=>0,onCaptured:()=>assert.fail('No complete photo')},30),msg);
   assert.equal(link.requests.filter(x=>x===shutterFixture.pairs[0].request).length,1);
   assert.equal(link.subscriptions,link.releases);
  }
 });
 test('shutter cancellation after acknowledgement does not send another command or publish media',async()=>{
  const controller=new AbortController(),link=shutterLink((r,p)=>{if(p.opcode===0x8210)controller.abort();return r;},{busy:false});
- await assert.rejects(runHm1Preview(link,{signal:controller.signal,onFrame:()=>{},takeCapture:()=>true,onCaptured:()=>assert.fail('No complete photo')},100),/may already have taken/);
+ await assert.rejects(runHm1Preview(link,{signal:controller.signal,onFrame:()=>{},takeCapture:()=>0,onCaptured:()=>assert.fail('No complete photo')},100),/may already have taken/);
  assert.equal(link.requests.at(-1),shutterFixture.pairs[0].request);
  assert.equal(link.subscriptions,link.releases);
 });
@@ -392,7 +397,7 @@ test('invalid flash, negative ACK, extra response data, timeout and disconnect f
   const link=previewLink((r,i,fail)=>i===14?patch(r,fail):r,flashPairs);
   let frames=0;
   await assert.rejects(runHm1Preview(link,{signal:new AbortController().signal,onFrame:()=>frames++,
-   takeFlash:()=>frames?'on':null,onFlashApplied:()=>assert.fail('No ACK'),takeCapture:()=>true,onCaptured:()=>assert.fail('No shutter')},30),msg);
+   takeFlash:()=>frames?'on':null,onFlashApplied:()=>assert.fail('No ACK'),takeCapture:()=>0,onCaptured:()=>assert.fail('No shutter')},30),msg);
   assert.equal(link.requests.filter(x=>x===f.request).length,1);assert.equal(link.requests.at(-1),f.request);
   assert.equal(link.subscriptions,link.releases);
  }
@@ -403,13 +408,63 @@ test('invalid flash, negative ACK, extra response data, timeout and disconnect f
 test('shutter after acknowledged flash and another preview image; no timer or generic command',async()=>{
  const f=flashPairs[1],link=shutterLink(undefined,{busy:false,flash:f}),applied=[];
  let queued='on',frames=0,photo;
- const result=await runHm1Preview(link,{signal:new AbortController().signal,onFrame:()=>frames++,takeFlash:()=>{const v=queued;queued=null;return v;},onFlashApplied:v=>applied.push(v),takeCapture:()=>true,onCaptured:p=>photo=p},100);
+ const result=await runHm1Preview(link,{signal:new AbortController().signal,onFrame:()=>frames++,takeFlash:()=>{const v=queued;queued=null;return v;},onFlashApplied:v=>applied.push(v),takeCapture:()=>0,onCaptured:p=>photo=p},100);
  assert.deepEqual(result,{frames:2,reason:'captured'});assert.deepEqual(applied,['on']);assert.ok(photo);
  const i=link.requests.indexOf(f.request);assert.equal(link.requests[i+1],previewFixture.busy.request);assert.equal(link.requests[i+2],shutterFixture.pairs[0].request);
  assert.equal(link.subscriptions,link.releases);
 });
 test('abort while flash ACK is in flight stops without reporting flash applied or firing shutter',async()=>{
  const controller=new AbortController(),f=flashPairs[2],link=previewLink((r,i)=>{if(i===14)controller.abort();return r;},flashPairs);
- const result=await runHm1Preview(link,{signal:controller.signal,onFrame:()=>{},takeFlash:()=>f.flash,onFlashApplied:()=>assert.fail('Cancelled'),takeCapture:()=>true,onCaptured:()=>assert.fail('No shutter')},100);
+ const result=await runHm1Preview(link,{signal:controller.signal,onFrame:()=>{},takeFlash:()=>f.flash,onFlashApplied:()=>assert.fail('Cancelled'),takeCapture:()=>0,onCaptured:()=>assert.fail('No shutter')},100);
  assert.equal(result.reason,'stopped');assert.equal(link.requests.at(-2),f.request);assert.equal(link.requests.at(-1),previewFixture.stop.request);
+});
+
+
+test('2-second and 10-second phone timers keep live frames flowing and send one identical shutter only after deadline',async()=>{
+ await Promise.all([2,10].map(async timer=>{
+  let queued=timer,startedAt,shutterAt,photo,frames=0,started=0;
+  const countdown=[];
+  const link=shutterLink((r,p)=>{if(p.opcode===0x8210)shutterAt=performance.now();return r;},{busy:false,timed:true});
+  const result=await runHm1Preview(link,{signal:new AbortController().signal,onFrame:()=>frames++,
+   takeCapture:()=>{const v=queued;queued=null;if(v!==null)startedAt=performance.now();return v;},
+   onCountdown:s=>countdown.push(s),onCaptureStarted:()=>started++,onCaptured:p=>photo=p},100);
+  assert.ok(shutterAt-startedAt>=timer*1000,'Shutter must not fire early');
+  assert.equal(result.reason,'captured');assert.ok(frames>2);assert.equal(started,1);assert.ok(photo);
+  assert.equal(countdown[0],timer);assert.equal(countdown.at(-1),1);
+  assert.ok(countdown.every((x,i)=>i===0||x<countdown[i-1]));
+  assert.equal(link.requests.filter(x=>x===shutterFixture.pairs[0].request).length,1);
+  assert.ok(!link.requests.some(x=>[0x8000,0x8001,0x8230,0x1080].includes(decodeInstaxPacket(fromHex(x)).opcode)));
+  assert.equal(link.subscriptions,link.releases);
+ }));
+});
+test('cancel a queued phone countdown, then explicitly request a new immediate shutter without a stale request',async()=>{
+ let queued=10,cancelled=false,cancelCount=0,photo,started=0;const link=shutterLink(undefined,{busy:false,timed:true});
+ const result=await runHm1Preview(link,{signal:new AbortController().signal,onFrame:()=>{},
+  takeCapture:()=>{const v=queued;queued=null;return v;},onCountdown:()=>{cancelled=true;},
+  isCountdownCancelled:()=>cancelled,onCountdownCancelled:()=>{cancelCount++;cancelled=false;queued=0;},
+  onCaptureStarted:()=>started++,onCaptured:p=>photo=p},100);
+ assert.equal(result.reason,'captured');assert.equal(cancelCount,1);assert.equal(started,1);assert.ok(photo);
+ assert.equal(link.requests.filter(x=>x===shutterFixture.pairs[0].request).length,1);
+ assert.equal(link.subscriptions,link.releases);
+});
+test('cancel before countdown consumption, background abort, timeout, and disconnect cannot fire a scheduled shutter',async()=>{
+ const immediate=new AbortController(),before=previewLink();
+ let called=0;
+ await runHm1Preview(before,{signal:immediate.signal,onFrame:()=>{},takeCapture:()=>2,isCountdownCancelled:()=>true,
+  onCountdownCancelled:()=>{called++;immediate.abort();},onCountdown:()=>assert.fail('Cancelled before countdown'),onCaptured:()=>assert.fail('No shot')},100);
+ assert.equal(called,1);assert.equal(before.requests.at(-1),previewFixture.stop.request);
+ const background=new AbortController(),aborted=previewLink();
+ const stopped=await runHm1Preview(aborted,{signal:background.signal,onFrame:()=>{},takeCapture:()=>10,onCountdown:()=>background.abort(),onCaptured:()=>assert.fail('No shot')},100);
+ assert.equal(stopped.reason,'stopped');assert.equal(aborted.requests.at(-1),previewFixture.stop.request);
+ const expired=previewLink();
+ const limit=await runHm1Preview(expired,{signal:new AbortController().signal,onFrame:()=>{},takeCapture:()=>10,onCaptured:()=>assert.fail('No shot')},100,250);
+ assert.equal(limit.reason,'time-limit');assert.equal(expired.requests.at(-1),previewFixture.stop.request);
+ const lost=previewLink((r,i,fail)=>{if(i===14){fail(Error('Disconnected'));return null;}return r;});
+ await assert.rejects(runHm1Preview(lost,{signal:new AbortController().signal,onFrame:()=>{},takeCapture:()=>10,onCaptured:()=>assert.fail('No shot')},100),/Disconnected/);
+ for(const l of [before,aborted,expired,lost]){
+  assert.ok(!l.requests.includes(shutterFixture.pairs[0].request));assert.equal(l.subscriptions,l.releases);
+ }
+ const bad=previewLink();
+ await assert.rejects(runHm1Preview(bad,{signal:new AbortController().signal,onFrame:()=>{},takeCapture:()=>3,onCaptured:()=>assert.fail('No shot')},100),/Unsupported phone self-timer/);
+ assert.ok(!bad.requests.includes(shutterFixture.pairs[0].request));
 });
