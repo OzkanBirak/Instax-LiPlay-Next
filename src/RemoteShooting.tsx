@@ -1,5 +1,5 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {AppState,Image,Platform,Pressable,StyleSheet,Text,View} from 'react-native';
+import {AppState,Image,Platform,Pressable,StyleSheet,Text,View,type LayoutChangeEvent} from 'react-native';
 import {Image as PreviewImage} from 'expo-image';
 import {Ionicons} from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
@@ -9,6 +9,7 @@ import RememberedScroll,{type ScrollMemory} from './RememberedScroll';
 import type {EditorLayout,Rect} from './adaptiveLayout';
 import {remoteRequest,type Flash,type Timer} from './protocol/remoteShootingCodec';
 import {previewDataUri,type PreviewOptions,type PreviewResult} from './protocol/hm1Preview';
+import {DEFAULT_PREVIEW_ROTATION,rotatePreview,previewAspectRatio,previewImageGeometry,type PreviewRotation} from './previewOrientation';
 
 type Props={layout:EditorLayout;scrollMemory:ScrollMemory;device?:DeviceProfile;deviceBusy:boolean;onPreview:(device:DeviceProfile,options:PreviewOptions)=>Promise<PreviewResult>;onBack:()=>void;onDevices:()=>void;onEdit:(uri:string,shutterTime:string)=>void};
 const hex=(bytes:Uint8Array)=>Array.from(bytes,b=>b.toString(16).padStart(2,'0').toUpperCase()).join(' ');
@@ -17,6 +18,9 @@ export default function RemoteShooting({layout,scrollMemory,device,deviceBusy,on
  const [demo,setDemo]=useState(false),[sample,setSample]=useState<string|null>(null),[captured,setCaptured]=useState(false),[remaining,setRemaining]=useState<number|null>(null),[message,setMessage]=useState('');
  const [shutterTime,setShutterTime]=useState<string|null>(null);
  const [liveUri,setLiveUri]=useState<string|null>(null);
+ const [rotation,setRotation]=useState<PreviewRotation>(DEFAULT_PREVIEW_ROTATION);
+ const [finderSize,setFinderSize]=useState({width:0,height:0});
+ const measureFinder=(event:LayoutChangeEvent)=>{const {width,height}=event.nativeEvent.layout;setFinderSize(old=>old.width===width&&old.height===height?old:{width,height});};
  const [previewState,setPreviewState]=useState<'idle'|'starting'|'live'|'stopping'>('idle');
  const preview=useRef<AbortController|null>(null),mounted=useRef(true),renderFailed=useRef(false);
  const previewActive=previewState!=='idle';
@@ -53,13 +57,16 @@ export default function RemoteShooting({layout,scrollMemory,device,deviceBusy,on
  const cancel=()=>{if(timeout.current!==null)clearTimeout(timeout.current);timeout.current=null;setRemaining(null);};
  const captureDemo=()=>{if(!demo||!sample||remaining!==null)return;setCaptured(false);setMessage('');const tick=(n:number)=>{if(n===0){timeout.current=null;setRemaining(null);setShutterTime(localStampNow());setCaptured(true);setMessage('Demo capture complete. No camera command was sent.');return;}setRemaining(n);timeout.current=setTimeout(()=>tick(n-1),1000);};tick(timer);};
  const pick=async()=>{try{const r=await DocumentPicker.getDocumentAsync({type:'image/*',multiple:false,copyToCacheDirectory:true});if(!r.canceled&&r.assets[0]){setSample(r.assets[0].uri);setCaptured(false);setMessage('Demo image loaded. This is not a live camera feed.');}}catch{setMessage('Could not open the image.');}};
- const finderImage=liveUri?<PreviewImage source={{uri:liveUri}} contentFit="contain" cachePolicy="none" transition={0} style={StyleSheet.absoluteFillObject} onError={()=>{renderFailed.current=true;stopPreview();}}/>:demo&&sample?<Image source={{uri:sample}} resizeMode="contain" style={StyleSheet.absoluteFillObject}/>:<View style={s.placeholder}><Ionicons name="camera-outline" size={56} color="#969696"/><Text style={s.label}>{previewState==='starting'?'Connecting to live preview…':previewState==='live'?'Waiting for camera image…':previewState==='stopping'?'Stopping preview…':'Live view unavailable'}</Text><Text style={s.small}>{Platform.OS==='android'?'Connect an HM1 camera, then start preview':'Android native build required'}</Text></View>;
- const finderBadge=demo?'DEMO · LOCAL IMAGE':previewState==='live'?'CAMERA PREVIEW · 160 × 120':previewActive?'EXPERIMENTAL SESSION':device?.connected?'CAMERA CONNECTED':'CAMERA OFFLINE';
+ const hardwareFinder=Platform.OS==='android'&&!demo;
+ const displayRatio=hardwareFinder?previewAspectRatio(rotation):4/3;
+ const geometry=previewImageGeometry(finderSize.width,finderSize.height,rotation);
+ const finderImage=liveUri&&geometry?<PreviewImage source={{uri:liveUri}} contentFit="contain" cachePolicy="none" transition={0} style={{position:'absolute',width:geometry.width,height:geometry.height,left:geometry.left,top:geometry.top,transform:[{rotate:geometry.rotate}]}} onError={()=>{renderFailed.current=true;stopPreview();}}/>:demo&&sample?<Image source={{uri:sample}} resizeMode="contain" style={StyleSheet.absoluteFillObject}/>:<View style={s.placeholder}><Ionicons name="camera-outline" size={56} color="#969696"/><Text style={s.label}>{previewState==='starting'?'Connecting to live preview…':previewState==='live'?'Waiting for camera image…':previewState==='stopping'?'Stopping preview…':'Live view unavailable'}</Text><Text style={s.small}>{Platform.OS==='android'?'Connect an HM1 camera, then start preview':'Android native build required'}</Text></View>;
+ const finderBadge=demo?'DEMO · LOCAL IMAGE':previewState==='live'?(rotation%180===0?'CAMERA PREVIEW · 160 × 120':'CAMERA PREVIEW · 120 × 160'):previewActive?'EXPERIMENTAL SESSION':device?.connected?'CAMERA CONNECTED':'CAMERA OFFLINE';
  const split=layout.mode!=='stacked';
  const pos=(r:Rect)=>({position:'absolute' as const,left:r.x,top:r.y,width:r.width,height:r.height});
  return <View style={{flex:1,backgroundColor:C.dark}}>
   {split&&<View style={[pos(layout.preview),{padding:8}]} accessibilityLabel="Remote preview">
-  <View style={[s.finder,split&&{flex:1,aspectRatio:undefined,borderRadius:16}]}>
+  <View onLayout={measureFinder} style={[s.finder,{flex:1,aspectRatio:undefined,borderRadius:16}]}>
    {finderImage}
    <View style={s.badge}><Text style={s.badgeText}>{finderBadge}</Text></View>
    {remaining!==null&&<View style={s.count}><Text style={{fontSize:50,color:C.white,fontWeight:'800'}}>{remaining}</Text></View>}
@@ -70,7 +77,7 @@ export default function RemoteShooting({layout,scrollMemory,device,deviceBusy,on
   <Text style={s.title}>Frame the{'\n'}moment.</Text>
   <View style={s.status}><Ionicons name="bluetooth-outline" color={C.neon} size={22}/><View style={{flex:1}}><Text style={s.label}>{device?.name||'No camera selected'}</Text><Text style={s.small}>{device?.connected?'RFCOMM connected; experimental HM1 preview available':'Camera not connected'}</Text></View><Pressable accessibilityRole="button" onPress={onDevices}><Text style={s.link}>Devices</Text></Pressable></View>
 
-  {!split&&<View style={s.finder}>
+  {!split&&<View onLayout={measureFinder} style={[s.finder,{aspectRatio:displayRatio}]}>
    {finderImage}
    <View style={s.badge}><Text style={s.badgeText}>{finderBadge}</Text></View>
    {remaining!==null&&<View style={s.count}><Text style={{fontSize:50,color:C.white,fontWeight:'800'}}>{remaining}</Text></View>}
@@ -78,6 +85,7 @@ export default function RemoteShooting({layout,scrollMemory,device,deviceBusy,on
   {Platform.OS==='android'&&!demo&&<>{previewActive?
     <Pressable accessibilityRole="button" disabled={previewState==='stopping'} onPress={stopPreview} style={s.secondary}><Text style={s.label}>{previewState==='stopping'?'Stopping camera…':'Stop live preview'}</Text></Pressable>:
     <Pressable accessibilityRole="button" disabled={!device?.connected||deviceBusy} onPress={()=>void startPreview()} style={[s.primary,(!device?.connected||deviceBusy)&&{opacity:.45}]}><Text style={s.primaryText}>Start live preview</Text></Pressable>}
+    <Pressable accessibilityRole="button" accessibilityLabel="Rotate preview" onPress={()=>setRotation(rotatePreview)} style={s.secondary}><View style={{flexDirection:'row',alignItems:'center',gap:8}}><Ionicons name="refresh-outline" size={20} color={C.neon}/><Text style={s.label}>Rotate preview · {rotation}°</Text></View></Pressable>
     <Text style={s.small}>HM1 firmware 3.09 only. Preview stops after 60 seconds or when leaving this screen. No photo is taken or saved.</Text>
   </>}
   <Text style={s.label}>Flash {demo?'(demo only)':'(hardware disabled)'}</Text>

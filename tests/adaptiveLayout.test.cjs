@@ -24,6 +24,9 @@ test('swap target is 48 units and outside hinge',()=>{for(const a of [getEditorL
 // React DOM alone accepts raw JSX strings inside views, whereas React Native
 // throws even when the string is only inline whitespace. Render the actual
 // screen with native-like host shims to enforce that invariant in both layouts.
+const orientationModule={exports:{}};
+new Function('module','exports',ts.transpileModule(fs.readFileSync(path.join(root,'src/previewOrientation.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText)(orientationModule,orientationModule.exports);
+const orientation=orientationModule.exports;
 const React=require('react');
 const {renderToStaticMarkup}=require('react-dom/server');
 function rejectRawNativeText(children){
@@ -47,7 +50,8 @@ function loadRemoteShooting(){
   './printAnnotations':{localStampNow:()=>''},
   './RememberedScroll':MockView,
   './protocol/remoteShootingCodec':{remoteRequest:Object.fromEntries(['start','settings','shutter','stop'].map(k=>[k,()=>new Uint8Array(0)]))},
-  './protocol/hm1Preview':{previewDataUri:()=>''}
+  './protocol/hm1Preview':{previewDataUri:()=>''},
+  './previewOrientation':orientation
  };
  const mod={exports:{}};
  const source=fs.readFileSync(path.join(root,'src/RemoteShooting.tsx'),'utf8');
@@ -65,5 +69,29 @@ for(const [width,height,mode] of [[390,820,'stacked'],[820,1000,'side-by-side']]
   }));
   assert.match(html,/Start live preview/);
   assert.match(html,/Camera shutter disabled/);
+  assert.match(html,/Rotate preview/);
+  assert.match(html,/90°/);
  });
 }
+
+test('portrait camera finder default and rotation cycle preserve all four orientations',()=>{
+ const {DEFAULT_PREVIEW_ROTATION,rotatePreview,previewAspectRatio}=orientation;
+ assert.equal(DEFAULT_PREVIEW_ROTATION,90);assert.equal(previewAspectRatio(90),3/4);
+ assert.deepEqual([0,90,180,270].map(rotatePreview),[90,180,270,0]);
+ assert.deepEqual([0,90,180,270].map(previewAspectRatio),[4/3,3/4,4/3,3/4]);
+});
+test('rotated HM1 preview fits centered in narrow, wide and folded viewfinders without distorting JPEG aspect',()=>{
+ for(const [w,h] of [[300,400],[300,225],[780,480],[330,350],[480,180]]){
+  for(const angle of [0,90,180,270]){
+   const g=orientation.previewImageGeometry(w,h,angle);assert.ok(g);
+   const rotated=angle%180!==0,screenW=rotated?g.height:g.width,screenH=rotated?g.width:g.height;
+   assert.ok(screenW<=w+1e-6&&screenH<=h+1e-6);
+   assert.ok(Math.abs(g.width/g.height-4/3)<1e-6);
+   assert.ok(Math.abs(g.left+g.width/2-w/2)<1e-6);
+   assert.ok(Math.abs(g.top+g.height/2-h/2)<1e-6);
+   assert.equal(g.rotate,angle+'deg');
+  }
+ }
+ assert.equal(orientation.previewImageGeometry(0,400,90),null);
+ assert.equal(orientation.previewImageGeometry(400,NaN,90),null);
+});
