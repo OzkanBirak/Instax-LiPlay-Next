@@ -12,7 +12,9 @@ const cache=new Map();
 let writeFail=false,renderFail=false;
 const viewCalls=[],renderedFiles=new Map();
 const testPostview={width:800,height:600,shutterTimeMs:123456};
-const testReceived={width:600,height:800,bytes:6,slot:0};
+const testReceived={width:800,height:600,bytes:6,slot:0};
+const testReceivedPortrait={width:600,height:800,bytes:6,slot:0};
+const portraitBytes=Uint8Array.from([255,216,255,72,255,217]);
 const receivedBytes=Uint8Array.from([255,216,255,71,255,217]);
 const testPrint={filmBefore:5,filmAfter:4};
 const printBytes=Uint8Array.from([255,216,255,24,255,217]);
@@ -26,14 +28,15 @@ function load(name){
    if(n==='fflate')return require('fflate');
    if(n==='@react-native-async-storage/async-storage')return asyncStorage;
    if(n==='../soundArchive')return {hash,readExifCapture:()=>null};
-   if(n==='../previewOrientation')return {DEFAULT_PREVIEW_ROTATION:90,rotatePreview:v=>(v+90)%360};
    if(n==='expo-image-manipulator')return {SaveFormat:{PNG:'png'},ImageManipulator:{manipulate:uri=>{
      let rotation=0;
      return {rotate:r=>{rotation=r;},release(){},async renderAsync(){
        if(renderFail)throw Error('Image decode failed');
        assert.ok(files.has(uri.slice('file://'.length)),'must render persisted original');
        viewCalls.push({uri,rotation});
-       const width=rotation%180?600:800,height=rotation%180?800:600;
+       const original=files.get(uri.slice('file://'.length));
+       const portrait=original[3]===72;
+       const width=rotation%180?(portrait?800:600):(portrait?600:800),height=rotation%180?(portrait?600:800):(portrait?800:600);
        return {width,height,release(){},async saveAsync({format}){
          assert.equal(format,'png');
          const pixels=new Uint8Array(width*height*4);for(let i=0;i<pixels.length;i+=4){pixels[i]=rotation%256;pixels[i+3]=255;}
@@ -42,7 +45,7 @@ function load(name){
        }};
      }};
    }}};
-   if(n==='../protocol/hm1PrintedPhoto')return {copyReceivedHm1Photo:photo=>{if(photo!==testReceived)throw Error('Not a completed HM1 printed-photo transfer.');return receivedBytes.slice();}};
+   if(n==='../protocol/hm1PrintedPhoto')return {copyReceivedHm1Photo:photo=>{if(photo===testReceivedPortrait)return portraitBytes.slice();if(photo!==testReceived)throw Error('Not a completed HM1 printed-photo transfer.');return receivedBytes.slice();}};
    if(n==='../protocol/hm1Print')return {copyCompletedHm1Print:result=>{if(result!==testPrint)throw Error('Not a completed HM1 print.');return printBytes.slice();}};
    if(n==='../protocol/hm1Preview')return {copyCompletedHm1Postview:photo=>{if(photo!==testPostview)throw Error('Not a completed HM1 shutter post-view.');return postviewBytes.slice();}};
    if(n==='../protocol/capabilities')return {requireVerified:()=>{throw Error('Hardware operation blocked: not verified');}};
@@ -167,4 +170,35 @@ test('printed-photo transfer saves exact camera bytes with both Gallery categori
  assert.deepEqual(item.kinds,['printed','transferred']);assert.deepEqual(item.sources,['hm1-printed-transfer']);
  assert.deepEqual(files.get(item.id),Buffer.from(receivedBytes));assert.ok(isGalleryRecord(item));
  assert.equal((await saveHm1PrintedTransfer(testReceived)).id,item.id);
+ assert.equal(item.postviewRotation,90);assert.equal(localPhoto(item).uri,item.displayUri);
+ const png=files.get(item.displayPhoto.hash);assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)],[600,800]);
+ assert.deepEqual(viewCalls.at(-1),{uri:item.uri,rotation:90});
+ await assert.rejects(saveHm1PrintedTransfer(testReceived,45),/Invalid printed-photo rotation/);
+ const manual=await saveHm1PrintedTransfer(testReceived,270);assert.equal(manual.postviewRotation,270);
+ assert.equal((await saveHm1PrintedTransfer(testReceived)).postviewRotation,270,'default save preserves existing selected rotation');
+ assert.equal((await rotateGalleryPostview(item.id)).postviewRotation,0);
+ assert.equal((await rotateGalleryPostview(item.id)).postviewRotation,90);
+ assert.deepEqual(files.get(item.id),Buffer.from(receivedBytes));
+});
+
+test('previously received landscape JPEG migrates without another transfer, portrait JPEG is not rotated automatically',async()=>{
+ const key='instax-gallery-index-v1',rows=JSON.parse(kv.get(key));
+ const old=rows.find(r=>r.sources.includes('hm1-printed-transfer')),others=rows.filter(r=>r.id!==old.id);
+ delete old.postviewRotation;delete old.displayPhoto;kv.set(key,JSON.stringify([old,...others]));assert.ok(isGalleryRecord(old));
+ renderFail=true;
+ const fallback=(await listGallery()).items.find(r=>r.id===old.id);
+ assert.equal(fallback.orientationUnavailable,true);assert.equal(localPhoto(fallback).uri,fallback.uri);
+ assert.deepEqual(files.get(old.id),Buffer.from(receivedBytes));
+ renderFail=false;
+ const migrated=(await listGallery()).items.find(r=>r.id===old.id);
+ assert.equal(migrated.postviewRotation,90);assert.equal(migrated.orientationUnavailable,false);
+ assert.deepEqual(files.get(old.id),Buffer.from(receivedBytes));
+ assert.deepEqual(JSON.parse(kv.get(key)).filter(x=>x.id!==old.id),others);
+ const before=viewCalls.length;
+ const portrait=await saveHm1PrintedTransfer(testReceivedPortrait);
+ assert.equal(portrait.postviewRotation,0);assert.equal(portrait.displayUri,undefined);assert.equal(viewCalls.length,before);
+ assert.deepEqual(files.get(portrait.id),Buffer.from(portraitBytes));
+ const rotated=await rotateGalleryPostview(portrait.id);
+ assert.equal(rotated.postviewRotation,90);const png=files.get(rotated.displayPhoto.hash);
+ assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)],[800,600]);
 });

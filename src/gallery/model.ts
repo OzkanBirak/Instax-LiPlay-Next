@@ -1,4 +1,4 @@
-import type {PreviewRotation} from '../previewOrientation';
+import {orientedImageDimensions,type PreviewRotation} from '../previewOrientation';
 // Gallery entries are content-addressed. Categories are independent, not mutually exclusive.
 export const GALLERY_KINDS = ['printed', 'sound', 'transferred', 'edited'] as const;
 export type GalleryKind = typeof GALLERY_KINDS[number];
@@ -15,7 +15,9 @@ export type DevicePhoto = { id: string; uri: string; name: string; width: number
 export type GalleryPhoto = { id: string; uri: string; name: string; kinds: GalleryKind[]; date?: number; local?: GalleryItem; device?: DevicePhoto };
 export type MediaInput = { uri: string; name: string; mime?: string | null; size?: number | null };
 export function isPostviewRotation(value:unknown):value is PreviewRotation{return value===0||value===90||value===180||value===270;}
-export function postviewDimensions(rotation:PreviewRotation){return rotation%180===0?{width:800,height:600}:{width:600,height:800};}
+// Keep the existing on-disk postviewRotation key for both scoped camera sources.
+export const hasCameraOrientation=(sources:readonly GallerySource[])=>sources.includes('remote-postview')||sources.includes('hm1-printed-transfer');
+export function postviewDimensions(rotation:PreviewRotation,width=800,height=600){return orientedImageDimensions(width,height,rotation);}
 export const MAX_MEDIA_BYTES = 64 * 1024 * 1024;
 const images: Record<string, string> = {jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',heic:'image/heic',heif:'image/heif',gif:'image/gif',bmp:'image/bmp',avif:'image/avif',tif:'image/tiff',tiff:'image/tiff'};
 const sounds: Record<string, string> = {wav:'audio/wav',m4a:'audio/mp4',mp3:'audio/mpeg',aac:'audio/aac',ogg:'audio/ogg',opus:'audio/opus',flac:'audio/flac',amr:'audio/amr','3gp':'audio/3gpp',mp4:'audio/mp4'};
@@ -70,7 +72,7 @@ export function isGalleryRecord(value: unknown): value is GalleryRecord {
     r.kinds.includes('sound') === !!r.audio && Array.isArray(r.sources) &&
     r.sources.every(s => ['camera-export','device-import','studio-export','sound-archive','camera-session','remote-postview','hm1-print','hm1-printed-transfer'].includes(s)) &&
     (r.postviewRotation===undefined? r.displayPhoto===undefined :
-      isPostviewRotation(r.postviewRotation)&&r.sources.includes('remote-postview')&&r.photo.extension==='jpg'&&
+      isPostviewRotation(r.postviewRotation)&&hasCameraOrientation(r.sources)&&r.photo.extension==='jpg'&&
       (r.postviewRotation===0?r.displayPhoto===undefined:!!r.displayPhoto&&r.displayPhoto.extension==='png'&&file(r.displayPhoto,'photo'))) &&
     Number.isFinite(r.addedAt) && (r.archiveManifest===undefined||(typeof r.archiveManifest==='string'&&r.archiveManifest.length<=65536)) && (!r.capture || (typeof r.capture.local === 'string' &&
       (r.capture.offset === null || typeof r.capture.offset === 'string') &&

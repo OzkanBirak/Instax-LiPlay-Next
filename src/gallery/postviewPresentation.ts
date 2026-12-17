@@ -5,8 +5,8 @@ import type {PreviewRotation} from '../previewOrientation';
 
 /** Decode and physically rotate the received original into a separate lossless
  * PNG. No resizing, cropping, JPEG re-encoding, or original-file modifications. */
-export async function renderPostview(uri:string,rotation:PreviewRotation):Promise<Uint8Array>{
- const expected=postviewDimensions(rotation);
+export async function renderPostview(uri:string,rotation:PreviewRotation,width=800,height=600):Promise<Uint8Array>{
+ const expected=postviewDimensions(rotation,width,height);
  const context=ImageManipulator.manipulate(uri);
  try{
   context.rotate(rotation);

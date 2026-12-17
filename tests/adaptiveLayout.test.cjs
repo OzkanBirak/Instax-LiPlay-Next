@@ -111,3 +111,30 @@ test('Print review renders on phone and tablet without bare native text or an im
   assert.match(renderToStaticMarkup(React.createElement(mod.exports.default,{...props,connected:false})),/<button disabled="">.*Reconnect camera first/);
  }
 });
+
+test('printed JPEG default orientation follows its native geometry rather than always rotating',()=>{
+ const {defaultPrintedTransferRotation,orientedImageDimensions}=orientation;
+ assert.equal(defaultPrintedTransferRotation(800,600),90);
+ assert.equal(defaultPrintedTransferRotation(600,800),0);
+ assert.equal(defaultPrintedTransferRotation(480,480),0);
+ assert.deepEqual(orientedImageDimensions(800,600,90),{width:600,height:800});
+ assert.deepEqual(orientedImageDimensions(600,800,270),{width:800,height:600});
+ assert.deepEqual(orientedImageDimensions(600,800,180),{width:600,height:800});
+});
+
+test('printed transfer rotation fits compact and tablet review boxes without clipping or stretching',()=>{
+ for(const [w,h] of [[244,200],[314,350],[340,420]]){
+  for(const [iw,ih] of [[800,600],[600,800],[320,240]]){
+   for(const rotation of [0,90,180,270]){
+    const g=orientation.printedReviewGeometry(iw,ih,rotation,w,h);
+    const quarter=rotation%180!==0;
+    assert.ok(g.displayWidth<=w+1e-6&&g.displayHeight<=h+1e-6);
+    assert.ok(Math.abs(g.imageWidth/g.imageHeight-iw/ih)<1e-6);
+    assert.equal(quarter?g.imageHeight:g.imageWidth,g.displayWidth);
+    assert.equal(quarter?g.imageWidth:g.imageHeight,g.displayHeight);
+    assert.ok(Math.abs(g.left+g.imageWidth/2-g.displayWidth/2)<1e-6);
+    assert.ok(Math.abs(g.top+g.imageHeight/2-g.displayHeight/2)<1e-6);
+   }
+  }
+ }
+});

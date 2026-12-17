@@ -4,16 +4,20 @@ import {C,type DeviceProfile} from './theme';
 import {useKeepAwake} from 'expo-keep-awake';
 import {copyReceivedHm1Photo,type ReceiveOptions,type ReceiveProgress,type ReceivedHm1Photo} from './protocol/hm1PrintedPhoto';
 import {previewDataUri} from './protocol/hm1Preview';
+import {defaultPrintedTransferRotation,rotatePreview,orientedImageDimensions,printedReviewGeometry,type PreviewRotation} from './previewOrientation';
 
-type Props={device:DeviceProfile;connected:boolean;onReceive:(device:DeviceProfile,options:ReceiveOptions)=>Promise<ReceivedHm1Photo>;onSave:(photo:ReceivedHm1Photo)=>Promise<unknown>;onClose:()=>void;onGallery:()=>void};
+type Props={device:DeviceProfile;connected:boolean;onReceive:(device:DeviceProfile,options:ReceiveOptions)=>Promise<ReceivedHm1Photo>;onSave:(photo:ReceivedHm1Photo,rotation:PreviewRotation)=>Promise<unknown>;onClose:()=>void;onGallery:()=>void};
 export default function PrintedPhotoReview({device,connected,onReceive,onSave,onClose,onGallery}:Props){
  useKeepAwake('hm1-printed-photo-review');
  const [progress,setProgress]=useState<ReceiveProgress|null>(null),[photo,setPhoto]=useState<ReceivedHm1Photo|null>(null);
+ const [rotation,setRotation]=useState<PreviewRotation>(0);
  const [error,setError]=useState(''),[cancelled,setCancelled]=useState(false),[decoded,setDecoded]=useState(false),[saving,setSaving]=useState(false),[saved,setSaved]=useState(false);
  const started=useRef(false),active=useRef(false),saveLock=useRef(false),controller=useRef<AbortController|null>(null);
  const uri=useMemo(()=>photo?previewDataUri(copyReceivedHm1Photo(photo)):null,[photo]);
  const {height,width}=useWindowDimensions();
- const photoWidth=photo?Math.max(1,Math.min(340,width-76,height*.42*photo.width/photo.height)):0;
+ const dims=photo?orientedImageDimensions(photo.width,photo.height,rotation):{width:1,height:1};
+ const geometry=printedReviewGeometry(photo?.width??1,photo?.height??1,rotation,Math.max(1,Math.min(340,width-76)),Math.max(1,height*.42));
+ const {displayWidth:photoWidth,displayHeight:photoHeight,imageWidth,imageHeight,left,top}=geometry;
  useEffect(()=>{
   const sub=AppState.addEventListener('change',state=>{if(state!=='active')controller.current?.abort();});
   return()=>{sub.remove();controller.current?.abort();};
@@ -21,7 +25,7 @@ export default function PrintedPhotoReview({device,connected,onReceive,onSave,on
  const start=async()=>{
   if(started.current||!connected||AppState.currentState!=='active')return;
   started.current=true;active.current=true;const abort=new AbortController();controller.current=abort;setProgress({stage:'checking'});
-  try{const received=await onReceive(device,{signal:abort.signal,onProgress:setProgress});if(!abort.signal.aborted)setPhoto(received);else setCancelled(true);}
+  try{const received=await onReceive(device,{signal:abort.signal,onProgress:setProgress});if(!abort.signal.aborted){setRotation(defaultPrintedTransferRotation(received.width,received.height));setPhoto(received);}else setCancelled(true);}
   catch(e){setError(String(e));}
   finally{active.current=false;controller.current=null;setProgress(null);}
  };
@@ -30,7 +34,7 @@ export default function PrintedPhotoReview({device,connected,onReceive,onSave,on
  const save=async()=>{
   if(!photo||!decoded||saveLock.current||saved)return;
   saveLock.current=true;setSaving(true);setError('');
-  try{await onSave(photo);setSaved(true);}
+  try{await onSave(photo,rotation);setSaved(true);}
   catch(e){setError('Could not save the photograph: '+String(e));}
   finally{saveLock.current=false;setSaving(false);}
  };
@@ -49,8 +53,12 @@ export default function PrintedPhotoReview({device,connected,onReceive,onSave,on
    {progress.stage==='receiving'&&<View style={s.track}><View style={[s.fill,{width:`${100*progress.received/progress.total}%` as `${number}%`}]}/></View>}
   </View>}
   {photo&&uri&&<View style={{gap:12}}>
-   <Image accessibilityLabel="Received printed photograph" source={{uri}} resizeMode="contain" style={{width:photoWidth,height:photoWidth*photo.height/photo.width,alignSelf:'center',backgroundColor:'#111'}} onLoad={()=>setDecoded(true)} onError={()=>{setDecoded(false);setError('The photograph could not be decoded. Nothing was saved.');}}/>
-   <Text style={s.muted}>{photo.width} × {photo.height} JPEG · {Math.ceil(photo.bytes/1024)} KiB. Exact camera bytes, not an SD card original.</Text>
+   <View style={{width:photoWidth,height:photoHeight,alignSelf:'center',overflow:'hidden',backgroundColor:'#111'}}>
+    <Image accessibilityLabel="Received printed photograph" source={{uri}} resizeMode="contain" style={{position:'absolute',width:imageWidth,height:imageHeight,left,top,transform:[{rotate:`${rotation}deg`}]}} onLoad={()=>setDecoded(true)} onError={()=>{setDecoded(false);setError('The photograph could not be decoded. Nothing was saved.');}}/>
+   </View>
+   <Text style={s.muted}>View: {dims.width} × {dims.height} · Original JPEG: {photo.width} × {photo.height} · {Math.ceil(photo.bytes/1024)} KiB</Text>
+   <Pressable accessibilityRole="button" accessibilityLabel="Rotate photo" disabled={saving||saved} onPress={()=>setRotation(rotatePreview)} style={[s.secondary,(saving||saved)&&{opacity:.45}]}><Text style={s.white}>Rotate photo · {rotation}°</Text></Pressable>
+   <Text style={s.muted}>The selected orientation is saved as a separate view. The original camera JPEG is preserved.</Text>
   </View>}
   {!!error&&<Text style={s.warning}>{error}</Text>}
   {!started.current&&<Pressable accessibilityRole="button" disabled={!connected} style={[s.primary,!connected&&{opacity:.45}]} onPress={()=>void start()}><Text style={s.primaryText}>{connected?'Start waiting for camera':'Connect camera first'}</Text></Pressable>}

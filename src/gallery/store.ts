@@ -4,11 +4,11 @@ import {hash,readExifCapture,type Archive} from '../soundArchive';
 import {copyReceivedHm1Photo,type ReceivedHm1Photo} from '../protocol/hm1PrintedPhoto';
 import {copyCompletedHm1Print,type PrintResult} from '../protocol/hm1Print';
 import {copyCompletedHm1Postview,type CompletedHm1Postview} from '../protocol/hm1Preview';
-import {DEFAULT_PREVIEW_ROTATION,rotatePreview,type PreviewRotation} from '../previewOrientation';
+import {DEFAULT_PREVIEW_ROTATION,defaultPrintedTransferRotation,rotatePreview,type PreviewRotation} from '../previewOrientation';
 import {renderPostview} from './postviewPresentation';
 import {requireVerified} from '../protocol/capabilities';
 import {originalBytes,persistFile,fileUri} from './files';
-import {assertMediaSize,assertPhotoHeader,mediaFormat,isGalleryRecord,isPostviewRotation,mergeRecord,type GalleryKind,type GallerySource,type GalleryRecord,type GalleryItem,type GalleryCapture,type MediaFile,type MediaInput} from './model';
+import {assertMediaSize,assertPhotoHeader,mediaFormat,isGalleryRecord,isPostviewRotation,hasCameraOrientation,mergeRecord,type GalleryKind,type GallerySource,type GalleryRecord,type GalleryItem,type GalleryCapture,type MediaFile,type MediaInput} from './model';
 const INDEX = 'instax-gallery-index-v1';
 type ImportOptions = {source:GallerySource;kinds:GalleryKind[];sourceDate?:number;capture?:GalleryCapture;archiveManifest?:string;width?:number;height?:number;postviewRotation?:PreviewRotation};
 type ByteInput = { name:string; mime?:string|null; bytes:Uint8Array };
@@ -29,20 +29,32 @@ function describe(input:ByteInput,role:'photo'|'audio'):MediaFile {
 }
 async function hydrate(r:GalleryRecord):Promise<GalleryItem> {
   const uri=await fileUri(r.photo);
-  let displayUri:string|undefined,orientationUnavailable=r.sources.includes('remote-postview')&&r.postviewRotation===undefined;
+  let displayUri:string|undefined,orientationUnavailable=hasCameraOrientation(r.sources)&&r.postviewRotation===undefined;
   if(r.displayPhoto){try{displayUri=await fileUri(r.displayPhoto);}catch{orientationUnavailable=true;}}
   let audioUri:string|undefined,audioUnavailable=false;
   if(r.audio){try{audioUri=await fileUri(r.audio);}catch{audioUnavailable=true;}}
   return {...r,uri,displayUri,orientationUnavailable,audioUri,audioUnavailable};
 }
+function cameraDimensions(r:GalleryRecord):{width:number;height:number}{
+  if(r.sources.includes('remote-postview'))return {width:800,height:600};
+  const {width,height}=r;
+  if(width===undefined||height===undefined||!Number.isInteger(width)||!Number.isInteger(height)||width<1||height<1||width>1600||height>1600||width*height>1280000)throw Error('Invalid received camera dimensions.');
+  return {width,height};
+}
+function defaultCameraRotation(r:GalleryRecord):PreviewRotation{
+  if(r.sources.includes('remote-postview'))return DEFAULT_PREVIEW_ROTATION;
+  const {width,height}=cameraDimensions(r);
+  return defaultPrintedTransferRotation(width,height);
+}
 /** Always rotate the original, never rotate or recompress an earlier derivative. */
 async function orientPostview(r:GalleryRecord,rotation:PreviewRotation):Promise<GalleryRecord>{
-  if(!r.sources.includes('remote-postview')||r.photo.extension!=='jpg'||!isPostviewRotation(rotation))throw Error('Unsupported camera post-view orientation.');
+  if(!hasCameraOrientation(r.sources)||r.photo.extension!=='jpg'||!isPostviewRotation(rotation))throw Error('Unsupported camera photo orientation.');
   if(rotation===0)return r.postviewRotation===0&&!r.displayPhoto?r:{...r,postviewRotation:0,displayPhoto:undefined};
   if(r.postviewRotation===rotation&&r.displayPhoto){
     try{await fileUri(r.displayPhoto);return r;}catch{/* Rebuild missing presentation from original. */}
   }
-  const bytes=await renderPostview(await fileUri(r.photo),rotation);
+  const {width,height}=cameraDimensions(r);
+  const bytes=await renderPostview(await fileUri(r.photo),rotation,width,height);
   const displayPhoto=describe({bytes,name:r.photo.name.replace(/\.jpe?g$/i,'')+'-oriented.png',mime:'image/png'},'photo');
   await persistFile(displayPhoto,bytes);
   return {...r,postviewRotation:rotation,displayPhoto};
@@ -55,6 +67,11 @@ async function save(photo:ByteInput,options:ImportOptions,audio?:ByteInput):Prom
       addedAt:Date.now(),sourceDate:options.sourceDate,capture:options.capture||readExifCapture(photo.bytes)||undefined,archiveManifest:options.archiveManifest,width:options.width,height:options.height});
     await persistFile(p,photo.bytes);if(audio&&a)await persistFile(a,audio.bytes);
     if(options.source==='remote-postview'&&options.postviewRotation!==undefined)r=await orientPostview(r,options.postviewRotation);
+    if(options.source==='hm1-printed-transfer'){
+      // The scoped result has validated the actual JPEG's raw dimensions.
+      r={...r,width:options.width,height:options.height};
+      r=await orientPostview(r,options.postviewRotation??r.postviewRotation??defaultCameraRotation(r));
+    }
     const item=await hydrate(r);
     await AsyncStorage.setItem(INDEX,JSON.stringify([r,...rows.filter(x=>x.id!==r.id)]));
     return item;
@@ -76,15 +93,16 @@ export async function saveHm1PrintedCopy(result:PrintResult):Promise<GalleryItem
   return save({bytes,name:'HM1-print-'+new Date().toISOString().replace(/[:.]/g,'-')+'.jpg',mime:'image/jpeg'},{source:'hm1-print',kinds:['edited','printed'],width:600,height:800});
 }
 /** Preserve exact received JPEG bytes; never call this for an uploaded print or an arbitrary file. */
-export async function saveHm1PrintedTransfer(photo:ReceivedHm1Photo):Promise<GalleryItem>{
+export async function saveHm1PrintedTransfer(photo:ReceivedHm1Photo,rotation?:PreviewRotation):Promise<GalleryItem>{
  const bytes=copyReceivedHm1Photo(photo);
- return save({bytes,name:'HM1-printed-transfer-'+new Date().toISOString().replace(/[:.]/g,'-')+'.jpg',mime:'image/jpeg'},{source:'hm1-printed-transfer',kinds:['printed','transferred'],width:photo.width,height:photo.height});
+ if(rotation!==undefined&&!isPostviewRotation(rotation))throw Error('Invalid printed-photo rotation.');
+ return save({bytes,name:'HM1-printed-transfer-'+new Date().toISOString().replace(/[:.]/g,'-')+'.jpg',mime:'image/jpeg'},{source:'hm1-printed-transfer',kinds:['printed','transferred'],width:photo.width,height:photo.height,postviewRotation:rotation});
 }
 export async function rotateGalleryPostview(id:string):Promise<GalleryItem>{
   return serialize(async()=>{
     const rows=await index(),old=rows.find(r=>r.id===id);
-    if(!old||!old.sources.includes('remote-postview'))throw Error('Camera post-view not found.');
-    const r=await orientPostview(old,rotatePreview(old.postviewRotation??0));
+    if(!old||!hasCameraOrientation(old.sources))throw Error('Camera photo not found.');
+    const r=await orientPostview(old,old.postviewRotation===undefined?defaultCameraRotation(old):rotatePreview(old.postviewRotation));
     const item=await hydrate(r);
     if(item.orientationUnavailable)throw Error('Could not read rotated view. Original preserved.');
     await AsyncStorage.setItem(INDEX,JSON.stringify(rows.map(row=>row.id===id?r:row)));
@@ -121,12 +139,12 @@ export async function listGallery():Promise<{items:GalleryItem[];unavailable:num
   return serialize(async()=>{
     const rows=await index();
     // Pre-rotation camera saves have no orientation metadata. Migrate these
-    // only, using the owner-confirmed HM1 default. Other originals never change.
+    // only, using the confirmed post-view default and landscape-only printed-transfer default. Other originals never change.
     let changed=false;
     for(let i=0;i<rows.length;i++){
-      const r=rows[i];if(!r.sources.includes('remote-postview'))continue;
+      const r=rows[i];if(!hasCameraOrientation(r.sources))continue;
       try{
-        const oriented=await orientPostview(r,r.postviewRotation??DEFAULT_PREVIEW_ROTATION);
+        const oriented=await orientPostview(r,r.postviewRotation??defaultCameraRotation(r));
         if(oriented!==r){rows[i]=oriented;changed=true;}
       }catch{/* Keep the original accessible; viewer offers a manual retry. */}
     }

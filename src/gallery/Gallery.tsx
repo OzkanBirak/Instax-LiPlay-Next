@@ -8,7 +8,7 @@ import {restoreArchive,MAX_ZIP_BYTES} from '../soundArchive';
 import {gridColumns} from '../adaptiveLayout';
 import {attachGalleryAudio,importGalleryArchive,importGalleryPhoto,listGallery,rotateGalleryPostview} from './store';
 import {devicePermission,devicePage,deviceOriginal,manageDeviceSelection,subscribeDevicePhotos,type DevicePermission} from './device';
-import {GALLERY_KINDS,devicePhoto,localPhoto,type GalleryKind,type GalleryPhoto,type GalleryItem,type DevicePhoto,type MediaInput} from './model';
+import {GALLERY_KINDS,devicePhoto,localPhoto,hasCameraOrientation,type GalleryKind,type GalleryPhoto,type GalleryItem,type DevicePhoto,type MediaInput} from './model';
 import {exportOriginal} from './export';
 import {useGalleryPalette,type GalleryPalette} from './palette';
 import GalleryViewer,{feedback,IconButton,Indicators,KIND_ICON,KIND_LABEL} from './GalleryViewer';
@@ -205,7 +205,7 @@ export default function Gallery({onBack,onEdit,onCameraTransfer}:Props){
     </Modal>
     {selected&&<GalleryViewer photo={selected} index={viewerIndex} total={viewerPhotos.length} onClose={closeViewer} onPrevious={()=>nextPhoto(-1)} onNext={()=>nextPhoto(1)}
       busy={busy||!!pendingAudio} message={viewerStatus} onEdit={()=>editPhoto(selected)} onImport={selected.device?()=>importDevicePhoto(selected):undefined} onAttach={selected.local&&(!selected.local.audio||selected.local.audioUnavailable)?pickSound:undefined}
-      onRotate={selected.local?.sources.includes('remote-postview')?()=>rotatePostview(selected):undefined} onExportOriented={selected.local?.displayUri?()=>exportOriented(selected):undefined}
+      onRotate={selected.local&&hasCameraOrientation(selected.local.sources)?()=>rotatePostview(selected):undefined} onExportOriented={selected.local?.displayUri?()=>exportOriented(selected):undefined}
       onExportPhoto={selected.local?()=>exportMedia(selected,'photo'):undefined} onExportSound={selected.local?.audio?()=>exportMedia(selected,'audio'):undefined} onConfirmAudio={pendingAudio?confirmSound:undefined} onCancelAudio={pendingAudio?()=>{setPendingAudio(null);setViewerStatus('');}:undefined}/>}
   </View>;
 }
