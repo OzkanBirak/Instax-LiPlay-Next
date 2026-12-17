@@ -372,8 +372,18 @@ export const CREDIT_GROUPS: CreditGroup[] = [
       },
       {
         "name": "@noble/hashes",
-        "detail": "^1.8.0 - npm package; upstream license and package metadata.",
+        "detail": "2.5.0 - npm package; upstream license and package metadata.",
         "url": "https://www.npmjs.com/package/@noble/hashes"
+      },
+      {
+        "name": "exifreader",
+        "detail": "4.58.0 - MPL-2.0; reads original photo metadata locally.",
+        "url": "https://www.npmjs.com/package/exifreader"
+      },
+      {
+        "name": "expo-location",
+        "detail": "19.0.8 - MIT; foreground photo geotag permission.",
+        "url": "https://www.npmjs.com/package/expo-location"
       },
       {
         "name": "fflate",

@@ -1,3 +1,5 @@
+import {readPhotoMetadata,validCoordinates,type PhotoMetadata,type Coordinates} from './metadata';
+import {copyToDevice} from './deviceCopy';
 import {strFromU8} from 'fflate';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {hash,readExifCapture,type Archive} from '../soundArchive';
@@ -10,7 +12,7 @@ import {requireVerified} from '../protocol/capabilities';
 import {originalBytes,persistFile,fileUri} from './files';
 import {assertMediaSize,assertPhotoHeader,mediaFormat,isGalleryRecord,isPostviewRotation,hasCameraOrientation,mergeRecord,type GalleryKind,type GallerySource,type GalleryRecord,type GalleryItem,type GalleryCapture,type MediaFile,type MediaInput} from './model';
 const INDEX = 'instax-gallery-index-v1';
-type ImportOptions = {source:GallerySource;kinds:GalleryKind[];sourceDate?:number;capture?:GalleryCapture;archiveManifest?:string;width?:number;height?:number;postviewRotation?:PreviewRotation};
+type ImportOptions = {alreadyOnDevice?:boolean;sourceMetadata?:PhotoMetadata;source:GallerySource;kinds:GalleryKind[];sourceDate?:number;capture?:GalleryCapture;archiveManifest?:string;width?:number;height?:number;postviewRotation?:PreviewRotation};
 type ByteInput = { name:string; mime?:string|null; bytes:Uint8Array };
 let tail:Promise<unknown> = Promise.resolve();
 function serialize<T>(operation:()=>Promise<T>):Promise<T> {
@@ -64,7 +66,7 @@ async function save(photo:ByteInput,options:ImportOptions,audio?:ByteInput):Prom
     const p=describe(photo,'photo'), a=audio?describe(audio,'audio'):undefined;
     const rows=await index();
     let r=mergeRecord(rows.find(x=>x.id===p.hash),{id:p.hash,photo:p,audio:a,kinds:options.kinds,sources:[options.source],
-      addedAt:Date.now(),sourceDate:options.sourceDate,capture:options.capture||readExifCapture(photo.bytes)||undefined,archiveManifest:options.archiveManifest,width:options.width,height:options.height});
+      addedAt:Date.now(),metadata:readPhotoMetadata(photo.bytes),sourceMetadata:options.sourceMetadata,sourceDate:options.sourceDate,capture:options.capture||readExifCapture(photo.bytes)||undefined,archiveManifest:options.archiveManifest,width:options.width,height:options.height});
     await persistFile(p,photo.bytes);if(audio&&a)await persistFile(a,audio.bytes);
     if(options.source==='remote-postview'&&options.postviewRotation!==undefined)r=await orientPostview(r,options.postviewRotation);
     if(options.source==='hm1-printed-transfer'){
@@ -72,9 +74,15 @@ async function save(photo:ByteInput,options:ImportOptions,audio?:ByteInput):Prom
       r={...r,width:options.width,height:options.height};
       r=await orientPostview(r,options.postviewRotation??r.postviewRotation??defaultCameraRotation(r));
     }
-    const item=await hydrate(r);
-    await AsyncStorage.setItem(INDEX,JSON.stringify([r,...rows.filter(x=>x.id!==r.id)]));
-    return item;
+    // Commit the app original first. A failed device export never loses it.
+    const others=rows.filter(x=>x.id!==r.id);
+    await AsyncStorage.setItem(INDEX,JSON.stringify([r,...others]));
+    if(r.deviceCopy!=='saved'&&r.deviceCopy!=='already-device'){
+      if(options.alreadyOnDevice)r={...r,deviceCopy:'already-device'};
+      else{try{r={...r,deviceCopy:await copyToDevice(r,photo.bytes)};}catch{r={...r,deviceCopy:'failed'};}}
+      await AsyncStorage.setItem(INDEX,JSON.stringify([r,...others]));
+    }
+    return hydrate(r);
   });
 }
 export async function importGalleryPhoto(input:MediaInput,options:Omit<ImportOptions,'source'>&{source:Exclude<GallerySource,'camera-session'|'remote-postview'|'hm1-print'|'hm1-printed-transfer'>}):Promise<GalleryItem> {
@@ -88,9 +96,9 @@ export async function saveHm1Postview(photo:CompletedHm1Postview,rotation:Previe
   return save({name,mime:'image/jpeg',bytes},{source:'remote-postview',kinds:['transferred'],width:photo.width,height:photo.height,sourceDate:photo.shutterTimeMs,postviewRotation:rotation});
 }
 /** Called only after the owner confirms the physical ejected print. */
-export async function saveHm1PrintedCopy(result:PrintResult):Promise<GalleryItem>{
+export async function saveHm1PrintedCopy(result:PrintResult,sourceMetadata?:PhotoMetadata):Promise<GalleryItem>{
   const bytes=copyCompletedHm1Print(result);
-  return save({bytes,name:'HM1-print-'+new Date().toISOString().replace(/[:.]/g,'-')+'.jpg',mime:'image/jpeg'},{source:'hm1-print',kinds:['edited','printed'],width:600,height:800});
+  return save({bytes,name:'HM1-print-'+new Date().toISOString().replace(/[:.]/g,'-')+'.jpg',mime:'image/jpeg'},{source:'hm1-print',sourceMetadata,kinds:['edited','printed'],width:600,height:800});
 }
 /** Preserve exact received JPEG bytes; never call this for an uploaded print or an arbitrary file. */
 export async function saveHm1PrintedTransfer(photo:ReceivedHm1Photo,rotation?:PreviewRotation):Promise<GalleryItem>{
@@ -153,4 +161,23 @@ export async function listGallery():Promise<{items:GalleryItem[];unavailable:num
     const items=results.flatMap(r=>r.status==='fulfilled'?[r.value]:[]).sort((a,b)=>b.addedAt-a.addedAt);
     return {items,unavailable:results.length-items.length+items.filter(x=>x.audioUnavailable).length,orientationUnavailable:items.filter(x=>x.orientationUnavailable).length};
   });
+}
+
+export async function retryDeviceCopy(id:string):Promise<GalleryItem>{
+ return serialize(async()=>{
+  const rows=await index();let r=rows.find(r=>r.id===id);if(!r)throw Error('Photo not found.');
+  if(r.deviceCopy==='saved'||r.deviceCopy==='already-device')return hydrate(r);
+  const bytes=await originalBytes({uri:await fileUri(r.photo),name:r.photo.name,size:r.photo.size});
+  if(hash(bytes)!==r.photo.hash)throw Error('Original failed integrity check.');
+  try{r={...r,deviceCopy:await copyToDevice(r,bytes)};}catch{r={...r,deviceCopy:'failed'};}
+  const record=r;await AsyncStorage.setItem(INDEX,JSON.stringify(rows.map(row=>row.id===id?record:row)));return hydrate(record);
+ });
+}
+export async function tagGalleryLocation(id:string,coordinates:Coordinates|null):Promise<GalleryItem>{
+ if(coordinates&&!validCoordinates(coordinates))throw Error('Invalid latitude or longitude.');
+ return serialize(async()=>{
+  const rows=await index(),old=rows.find(r=>r.id===id);if(!old)throw Error('Photo not found.');
+  const r={...old,location:coordinates?{...coordinates,taggedAt:Date.now()}:undefined};
+  await AsyncStorage.setItem(INDEX,JSON.stringify(rows.map(row=>row.id===id?r:row)));return hydrate(r);
+ });
 }

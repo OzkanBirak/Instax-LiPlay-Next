@@ -1,3 +1,4 @@
+import {deviceCopyMessage,type GalleryItem} from './gallery/model';
 import {useAppTheme,type ThemePalette} from './AppTheme';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {AppState,Image,Modal,ScrollView,StyleSheet,View,useWindowDimensions} from 'react-native';
@@ -8,13 +9,14 @@ import {copyReceivedHm1Photo,type ReceiveOptions,type ReceiveProgress,type Recei
 import {previewDataUri} from './protocol/hm1Preview';
 import {defaultPrintedTransferRotation,rotatePreview,orientedImageDimensions,printedReviewGeometry,type PreviewRotation} from './previewOrientation';
 
-type Props={device:DeviceProfile;connected:boolean;onReceive:(device:DeviceProfile,options:ReceiveOptions)=>Promise<ReceivedHm1Photo>;onSave:(photo:ReceivedHm1Photo,rotation:PreviewRotation)=>Promise<unknown>;onClose:()=>void;onGallery:()=>void};
+type Props={device:DeviceProfile;connected:boolean;onReceive:(device:DeviceProfile,options:ReceiveOptions)=>Promise<ReceivedHm1Photo>;onSave:(photo:ReceivedHm1Photo,rotation:PreviewRotation)=>Promise<GalleryItem>;onClose:()=>void;onGallery:()=>void};
 export default function PrintedPhotoReview({device,connected,onReceive,onSave,onClose,onGallery}:Props){
  const {palette:p,reducedMotion}=useAppTheme();
  const s=React.useMemo(()=>makeS(p),[p]);
  useKeepAwake('hm1-printed-photo-review');
  const [progress,setProgress]=useState<ReceiveProgress|null>(null),[photo,setPhoto]=useState<ReceivedHm1Photo|null>(null);
  const [rotation,setRotation]=useState<PreviewRotation>(0);
+ const [saveMessage,setSaveMessage]=useState('');
  const [error,setError]=useState(''),[cancelled,setCancelled]=useState(false),[decoded,setDecoded]=useState(false),[saving,setSaving]=useState(false),[saved,setSaved]=useState(false);
  const started=useRef(false),active=useRef(false),saveLock=useRef(false),controller=useRef<AbortController|null>(null);
  const uri=useMemo(()=>photo?previewDataUri(copyReceivedHm1Photo(photo)):null,[photo]);
@@ -38,7 +40,7 @@ export default function PrintedPhotoReview({device,connected,onReceive,onSave,on
  const save=async()=>{
   if(!photo||!decoded||saveLock.current||saved)return;
   saveLock.current=true;setSaving(true);setError('');
-  try{await onSave(photo,rotation);setSaved(true);}
+  try{const item=await onSave(photo,rotation);setSaveMessage(deviceCopyMessage(item));setSaved(true);}
   catch(e){setError('Could not save the photograph: '+String(e));}
   finally{saveLock.current=false;setSaving(false);}
  };
@@ -68,7 +70,7 @@ export default function PrintedPhotoReview({device,connected,onReceive,onSave,on
   {!started.current&&<Pressable accessibilityRole="button" disabled={!connected} style={[s.primary,!connected&&{opacity:.45}]} onPress={()=>void start()}><Text style={s.primaryText}>{connected?'Start waiting for camera':'Connect camera first'}</Text></Pressable>}
   {busy&&<Pressable accessibilityRole="button" disabled={cancelled} onPress={cancel} style={[s.secondary,cancelled&&{opacity:.45}]}><Text style={s.white}>Cancel transfer</Text></Pressable>}
   {photo&&!saved&&<Pressable accessibilityRole="button" disabled={!decoded||saving} onPress={()=>void save()} style={[s.primary,(!decoded||saving)&&{opacity:.45}]}><Text style={s.primaryText}>{saving?'Saving…':decoded?'Save to Gallery':'Checking image…'}</Text></Pressable>}
-  {saved&&<><Text style={s.white}>Saved to Gallery as Printed and Transferred.</Text><Pressable accessibilityRole="button" style={s.primary} onPress={onGallery}><Text style={s.primaryText}>Open Gallery</Text></Pressable></>}
+  {saved&&<><Text style={s.white}>{saveMessage}</Text><Pressable accessibilityRole="button" style={s.primary} onPress={onGallery}><Text style={s.primaryText}>Open Gallery</Text></Pressable></>}
   {!busy&&<Pressable accessibilityRole="button" disabled={saving} onPress={close} style={s.secondary}><Text style={s.white}>{photo&&!saved?'Discard unsaved photo':started.current?'Close':'Cancel'}</Text></Pressable>}
  </ScrollView></View></View></Modal>;
 }

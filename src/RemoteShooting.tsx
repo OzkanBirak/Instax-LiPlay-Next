@@ -1,3 +1,4 @@
+import {deviceCopyMessage,type GalleryItem} from './gallery/model';
 import {useAppTheme,type ThemePalette} from './AppTheme';
 import React,{useEffect,useRef,useState} from 'react';
 import {AppState,Image,Platform,StyleSheet,View,type LayoutChangeEvent} from 'react-native';
@@ -13,7 +14,7 @@ import {remoteRequest,type Flash,type Timer} from './protocol/remoteShootingCode
 import {previewDataUri,copyCompletedHm1Postview,type CompletedHm1Postview,type PreviewOptions,type PreviewResult} from './protocol/hm1Preview';
 import {DEFAULT_PREVIEW_ROTATION,rotatePreview,previewAspectRatio,previewImageGeometry,type PreviewRotation} from './previewOrientation';
 
-type Props={layout:EditorLayout;scrollMemory:ScrollMemory;device?:DeviceProfile;deviceBusy:boolean;onPreview:(device:DeviceProfile,options:PreviewOptions)=>Promise<PreviewResult>;onSavePostview:(photo:CompletedHm1Postview,rotation:PreviewRotation)=>Promise<unknown>;onGallery:()=>void;onBack:()=>void;onDevices:()=>void;onEdit:(uri:string,shutterTime:string)=>void};
+type Props={layout:EditorLayout;scrollMemory:ScrollMemory;device?:DeviceProfile;deviceBusy:boolean;onPreview:(device:DeviceProfile,options:PreviewOptions)=>Promise<PreviewResult>;onSavePostview:(photo:CompletedHm1Postview,rotation:PreviewRotation)=>Promise<GalleryItem>;onGallery:()=>void;onBack:()=>void;onDevices:()=>void;onEdit:(uri:string,shutterTime:string)=>void};
 const hex=(bytes:Uint8Array)=>Array.from(bytes,b=>b.toString(16).padStart(2,'0').toUpperCase()).join(' ');
 export default function RemoteShooting({layout,scrollMemory,device,deviceBusy,onPreview,onSavePostview,onGallery,onBack,onDevices,onEdit}:Props){
  const p=useAppTheme().palette;
@@ -73,7 +74,7 @@ export default function RemoteShooting({layout,scrollMemory,device,deviceBusy,on
          if(uri!==lastUri){last=Date.now();lastUri=uri;setLiveUri(uri);}
        }
      });
-     if(active())setMessage(renderFailed.current?'Could not display a preview JPEG; connection closed. Reconnect before retrying.':result.reason==='captured'?'Photo received. Camera disconnected; save the post-view to Gallery.':result.reason==='time-limit'?'60-second preview test finished. Reconnect to start another.':'Preview stopped; camera connection closed. Reconnect to start another.');
+     if(active())setMessage(renderFailed.current?'Could not display a preview JPEG. Preview stopped.':result.reason==='captured'?'Photo received. Save the post-view to Gallery.':result.reason==='time-limit'?'60-second preview finished. Start another when ready.':'Preview stopped. Camera stays connected if the session is healthy.');
    }catch(e){if(active())setMessage('Camera session: '+String(e)+' Return to Devices and reconnect.');}
    finally{queued.current=null;flashQueue.current=null;flashBusy.current=false;requested.current=false;cancelRequested.current=false;captureStarted.current=false;if(active()){setPreviewState('idle');setRemaining(null);setCancelPending(false);setLiveUri(null);setPendingFlash(null);setAppliedFlash(null);}if(preview.current===controller)preview.current=null;}
  };
@@ -96,7 +97,7 @@ export default function RemoteShooting({layout,scrollMemory,device,deviceBusy,on
  };
  const saveReview=async()=>{if(!review||saved||saveLock.current||previewActive)return;
    saveLock.current=true;setSaving(true);
-   try{await onSavePostview(review.photo,rotation);if(mounted.current){setSaved(true);setMessage('Camera post-view saved to Gallery. No print requested.');}}
+   try{const item=await onSavePostview(review.photo,rotation);if(mounted.current){setSaved(true);setMessage(deviceCopyMessage(item)+' No print requested.');}}
    catch(e){if(mounted.current)setMessage('Could not save the post-view. Try saving again: '+String(e));}
    finally{saveLock.current=false;if(mounted.current)setSaving(false);}
  };
@@ -142,7 +143,7 @@ export default function RemoteShooting({layout,scrollMemory,device,deviceBusy,on
     {review&&<View style={s.info}><Text style={s.label}>Captured photograph</Text><Text style={s.small}>Camera post-view: {rotation%180===0?'800 × 600':'600 × 800'}. Gallery keeps this orientation and preserves the original JPEG separately. No film print requested.</Text>
      {!saved&&<Pressable accessibilityRole="button" disabled={saving||previewActive} onPress={()=>void saveReview()} style={[s.primary,(saving||previewActive)&&{opacity:.45}]}><Text style={s.primaryText}>{saving?'Saving…':'Save post-view to Gallery'}</Text></Pressable>}
      {saved&&<Pressable accessibilityRole="button" onPress={onGallery} style={s.primary}><Text style={s.primaryText}>Open Gallery</Text></Pressable>}
-     <Pressable accessibilityRole="button" disabled={saving||previewActive} onPress={()=>{setReview(null);setSaved(false);setMessage('Review cleared. Reconnect before taking another photo.');}} style={s.secondary}><Text style={s.label}>{saved?'Close review':'Discard unsaved review'}</Text></Pressable>
+     <Pressable accessibilityRole="button" disabled={saving||previewActive} onPress={()=>{setReview(null);setSaved(false);setMessage('Review cleared. Start another preview when ready.');}} style={s.secondary}><Text style={s.label}>{saved?'Close review':'Discard unsaved review'}</Text></Pressable>
     </View>}
     <Text style={s.small}>HM1 firmware 3.09 only. Preview runs for up to 60 seconds. One explicit digital shutter per session; no print command. Flash changes are sent only when you select a mode. The self-timer runs on your phone, never sends a nonzero hardware timer. Leaving interrupts the session and discards any unsaved review.</Text>
   </>}

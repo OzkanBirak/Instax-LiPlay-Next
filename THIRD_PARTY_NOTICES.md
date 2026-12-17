@@ -43,3 +43,7 @@ under the SIL Open Font License 1.1; the package is MIT-licensed.
 The original license files are included in [docs/licenses](docs/licenses/).
 Upstream: https://github.com/googlefonts/googlesans-flex and
 https://github.com/expo/google-fonts.
+
+## Photo metadata and location
+
+ExifReader 4.58.0 ([MPL-2.0 license and source](https://github.com/mattiasw/ExifReader)) reads metadata locally. Expo Location 19.0.8 ([MIT license and source](https://github.com/expo/expo/tree/main/packages/expo-location)) requests foreground location only after explicit user action. @noble/hashes 2.5.0 ([MIT license and source](https://github.com/paulmillr/noble-hashes)) uses public SHA-2 and hex entrypoints.

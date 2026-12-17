@@ -7,9 +7,9 @@ import * as DocumentPicker from 'expo-document-picker';
 import {readArchiveMedia} from '../archiveStorage';
 import {restoreArchive,MAX_ZIP_BYTES} from '../soundArchive';
 import {gridColumns} from '../adaptiveLayout';
-import {attachGalleryAudio,importGalleryArchive,importGalleryPhoto,listGallery,rotateGalleryPostview} from './store';
+import {attachGalleryAudio,importGalleryArchive,importGalleryPhoto,listGallery,rotateGalleryPostview,retryDeviceCopy,tagGalleryLocation} from './store';
 import {devicePermission,devicePage,deviceOriginal,manageDeviceSelection,subscribeDevicePhotos,type DevicePermission} from './device';
-import {GALLERY_KINDS,devicePhoto,localPhoto,hasCameraOrientation,type GalleryKind,type GalleryPhoto,type GalleryItem,type DevicePhoto,type MediaInput} from './model';
+import {GALLERY_KINDS,deviceCopyMessage,devicePhoto,localPhoto,hasCameraOrientation,type GalleryKind,type GalleryPhoto,type GalleryItem,type DevicePhoto,type MediaInput} from './model';
 import {exportOriginal} from './export';
 import {useGalleryPalette,type GalleryPalette} from './palette';
 import GalleryViewer,{feedback,IconButton,Indicators,KIND_ICON,KIND_LABEL} from './GalleryViewer';
@@ -121,22 +121,22 @@ export default function Gallery({onBack,onEdit,onCameraTransfer}:Props){
       if(res.canceled)return;
       if(mode==='archive'){
         setStatus('Checking archive and saving the original photo and sound…');
-        await importGalleryArchive(restoreArchive(await readArchiveMedia(res.assets[0].uri,MAX_ZIP_BYTES)));
-        setStatus('Sound photo and recording saved.');
+        const item=await importGalleryArchive(restoreArchive(await readArchiveMedia(res.assets[0].uri,MAX_ZIP_BYTES)));
+        setStatus(deviceCopyMessage(item)+' Recording saved in Gallery.');
       }else{
-        let saved=0;const errors:string[]=[];
+        let saved=0,copyFailed=0;const errors:string[]=[];
         for(const asset of res.assets){
           setStatus('Saving original '+(saved+errors.length+1)+' of '+res.assets.length+'…');
-          try{await importGalleryPhoto({...asset,mime:asset.mimeType},{source:mode==='camera'?'camera-export':'device-import',kinds:mode==='camera'?['printed','transferred']:mode==='edited'?['edited']:[],sourceDate:asset.lastModified});saved++;}
+          try{const item=await importGalleryPhoto({...asset,mime:asset.mimeType},{source:mode==='camera'?'camera-export':'device-import',kinds:mode==='camera'?['printed','transferred']:mode==='edited'?['edited']:[],sourceDate:asset.lastModified});saved++;if(item.deviceCopy==='failed')copyFailed++;}
           catch(e){errors.push(asset.name+': '+String(e));}
         }
-        setStatus((saved?plural(saved)+' saved to Gallery. ':'')+(errors.length?errors.length+' failed: '+errors[0]:''));
+        setStatus((saved?plural(saved)+' saved to Gallery. ':'')+(errors.length?errors.length+' failed: '+errors[0]:'')+(copyFailed?' '+copyFailed+' device copies failed; retry in photo details.':''));
       }
       setFilter('all');await loadLocal();changePage(0);feedback();
     });
   }
   function importDevicePhoto(photo:GalleryPhoto){
-    void run(async()=>{if(!photo.device)return;setViewerStatus('Saving original…');await importGalleryPhoto(await deviceOriginal(photo.device),{source:'device-import',kinds:['edited'],sourceDate:photo.device.date,width:photo.device.width,height:photo.device.height});await loadLocal();setViewerStatus('Edited photo saved to your Instax Gallery.');feedback();},true);
+    void run(async()=>{if(!photo.device)return;setViewerStatus('Saving original…');const item=await importGalleryPhoto(await deviceOriginal(photo.device),{source:'device-import',alreadyOnDevice:true,kinds:[],sourceDate:photo.device.date,width:photo.device.width,height:photo.device.height});await loadLocal();setViewer({id:item.id,source:0});setViewerStatus(deviceCopyMessage(item));feedback();},true);
   }
   function pickSound(){
     void run(async()=>{const res=await DocumentPicker.getDocumentAsync({type:['audio/*','video/mp4','video/3gpp'],copyToCacheDirectory:true,multiple:false});
@@ -201,12 +201,14 @@ export default function Gallery({onBack,onEdit,onCameraTransfer}:Props){
             {mode:'edited',icon:'create-outline',title:'Edited device photos',detail:'Keep a full-quality copy of already edited photos.'},
             {mode:'archive',icon:'pulse-outline',title:'Sound Archive ZIP',detail:'Restore a confirmed photo and recording pair.'},
             {mode:'original',icon:'folder-open-outline',title:'Original image files',detail:'Keep images without assigning a printed or edited status.'}] as {mode:ImportMode;icon:Icon;title:string;detail:string}[]).map(option=><Pressable key={option.mode} accessibilityRole="button" onPress={()=>pick(option.mode)} style={({pressed})=>[styles.option,{backgroundColor:p.surface},pressed&&{opacity:.7}]}><View style={[styles.optionIcon,{backgroundColor:p.container}]}><Ionicons name={option.icon} color={p.onContainer} size={24}/></View><View style={{flex:1,minWidth:0}}><Text style={{color:p.text,fontSize:16,fontWeight:'700'}}>{option.title}</Text><Text style={[styles.body,{color:p.muted}]}>{option.detail}</Text></View><Ionicons name="chevron-forward" color={p.muted} size={20}/></Pressable>)}
-          <Text style={[styles.body,{color:p.muted}]}>Direct LiPlay image and sound transfer is not yet hardware-verified.</Text></ScrollView>
+          <Text style={[styles.body,{color:p.muted}]}>Printed-photo transfer is available on HM1 3.09; sound transfer requires an imported archive.</Text></ScrollView>
         </View></View>
     </Modal>
     {selected&&<GalleryViewer photo={selected} index={viewerIndex} total={viewerPhotos.length} onClose={closeViewer} onPrevious={()=>nextPhoto(-1)} onNext={()=>nextPhoto(1)}
       busy={busy||!!pendingAudio} message={viewerStatus} onEdit={()=>editPhoto(selected)} onImport={selected.device?()=>importDevicePhoto(selected):undefined} onAttach={selected.local&&(!selected.local.audio||selected.local.audioUnavailable)?pickSound:undefined}
       onRotate={selected.local&&hasCameraOrientation(selected.local.sources)?()=>rotatePostview(selected):undefined} onExportOriented={selected.local?.displayUri?()=>exportOriented(selected):undefined}
+      onTag={selected.local?coordinates=>void run(async()=>{await tagGalleryLocation(selected.local!.id,coordinates);await loadLocal();setViewerStatus(coordinates?'Geolocation tag saved in Gallery.':'Geolocation tag removed.');},true):undefined}
+      onRetry={Platform.OS!=='web'&&selected.local&&selected.local.deviceCopy!=='saved'&&selected.local.deviceCopy!=='already-device'?()=>void run(async()=>{const item=await retryDeviceCopy(selected.local!.id);await loadLocal();setViewerStatus(deviceCopyMessage(item));},true):undefined}
       onExportPhoto={selected.local?()=>exportMedia(selected,'photo'):undefined} onExportSound={selected.local?.audio?()=>exportMedia(selected,'audio'):undefined} onConfirmAudio={pendingAudio?confirmSound:undefined} onCancelAudio={pendingAudio?()=>{setPendingAudio(null);setViewerStatus('');}:undefined}/>}
   </View>;
 }

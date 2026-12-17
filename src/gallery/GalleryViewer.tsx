@@ -9,6 +9,8 @@ import {useAudioPlayer,useAudioPlayerStatus} from 'expo-audio';
 import * as Haptics from 'expo-haptics';
 import Slider from '../AnnotationSlider';
 import type {GalleryPhoto,GalleryKind} from './model';
+import PhotoDetails from './PhotoDetails';
+import type {Coordinates} from './metadata';
 import type {GalleryPalette} from './palette';
 export const KIND_ICON:Record<GalleryKind,React.ComponentProps<typeof Ionicons>['name']>={printed:'print-outline',sound:'pulse-outline',transferred:'swap-horizontal-outline',edited:'create-outline'};
 export const KIND_LABEL:Record<GalleryKind,string>={printed:'Printed image',sound:'Sound-recorded image',transferred:'Transferred image',edited:'Edited image'};
@@ -50,7 +52,7 @@ function AudioControls({uri,onExport}:{uri:string;onExport?:()=>void}){
   </View>;
 }
 const distance=(e:GestureResponderEvent)=>{const t=e.nativeEvent.touches;return t.length>=2?Math.hypot(t[0].pageX-t[1].pageX,t[0].pageY-t[1].pageY):0;};
-function ZoomPhoto({photo,onPrevious,onNext}:{photo:GalleryPhoto;onPrevious:()=>void;onNext:()=>void}){
+function ZoomPhoto({photo,onPrevious,onNext,busy:operationBusy,canPrevious,canNext}:{photo:GalleryPhoto;onPrevious:()=>void;onNext:()=>void;busy:boolean;canPrevious:boolean;canNext:boolean}){
  const p=useAppTheme().palette;
  const s=React.useMemo(()=>makeS(p),[p]);
   const [busy,setBusy]=useState(true),[error,setError]=useState(false),[zoom,setZoom]=useState(1);
@@ -58,7 +60,7 @@ function ZoomPhoto({photo,onPrevious,onNext}:{photo:GalleryPhoto;onPrevious:()=>
   const current=useRef({scale:1,x:0,y:0}),start=useRef({scale:1,x:0,y:0,d:0}),size=useRef({width:0,height:0});
   const reduced=useRef(false);
   useEffect(()=>{let mounted=true;void AccessibilityInfo.isReduceMotionEnabled().then(v=>{if(mounted)reduced.current=v;});const sub=AccessibilityInfo.addEventListener('reduceMotionChanged',v=>{reduced.current=v;});return()=>{mounted=false;sub.remove();};},[]);
-  const callbacks=useRef({onPrevious,onNext});callbacks.current={onPrevious,onNext};
+  const callbacks=useRef({onPrevious,onNext,operationBusy,canPrevious,canNext});callbacks.current={onPrevious,onNext,operationBusy,canPrevious,canNext};
   function apply(z:number,dx:number,dy:number,animate=false){
     const clamp=(v:number,b:number)=>Math.max(-b,Math.min(b,v));
     dx=clamp(dx,size.current.width*(z-1)/2);dy=clamp(dy,size.current.height*(z-1)/2);
@@ -79,13 +81,13 @@ function ZoomPhoto({photo,onPrevious,onNext}:{photo:GalleryPhoto;onPrevious:()=>
     onPanResponderRelease:(_e,g)=>{
       const wasPinch=start.current.d>0;
       if(current.current.scale<=1){
-        if(!wasPinch&&Math.abs(g.dx)>62&&Math.abs(g.dx)>Math.abs(g.dy)*1.2){if(g.dx>0)callbacks.current.onPrevious();else callbacks.current.onNext();}
+        if(!wasPinch&&Math.abs(g.dx)>62&&Math.abs(g.dx)>Math.abs(g.dy)*1.2){if(!callbacks.current.operationBusy){if(g.dx>0&&callbacks.current.canPrevious)callbacks.current.onPrevious();else if(g.dx<0&&callbacks.current.canNext)callbacks.current.onNext();}}
         apply(1,0,0,true);
       }
     },
     onPanResponderTerminate:()=>{const a=current.current;apply(a.scale,a.x,a.y,true);},
   })).current;
-  return <View style={s.imageArea} onLayout={e=>{size.current=e.nativeEvent.layout;}} {...gesture.panHandlers}>
+  return <View style={s.imageArea} testID="gallery-swipe-image" accessible accessibilityLabel={photo.name+', swipe to navigate'} accessibilityActions={[...(canPrevious?[{name:'previous',label:'Previous photo'}]:[]),...(canNext?[{name:'next',label:'Next photo'}]:[])]} onAccessibilityAction={e=>{if(operationBusy)return;if(e.nativeEvent.actionName==='previous'&&canPrevious)onPrevious();if(e.nativeEvent.actionName==='next'&&canNext)onNext();}} onLayout={e=>{size.current=e.nativeEvent.layout;}} {...gesture.panHandlers}>
     <Animated.View style={[StyleSheet.absoluteFillObject,{transform:[{translateX:x},{translateY:y},{scale}]}]} pointerEvents="none">
       <Image source={{uri:photo.uri}} style={StyleSheet.absoluteFillObject} contentFit="contain" cachePolicy="disk" transition={0} onLoadStart={()=>{setBusy(true);setError(false);}} onLoadEnd={()=>setBusy(false)} onError={()=>{setBusy(false);setError(true);}} accessibilityLabel={photo.name}/>
     </Animated.View>
@@ -94,8 +96,10 @@ function ZoomPhoto({photo,onPrevious,onNext}:{photo:GalleryPhoto;onPrevious:()=>
     <View style={s.zoomTools}><IconButton icon="remove" label="Zoom out" disabled={zoom<=1} onPress={()=>apply(Math.max(1,current.current.scale-.5),0,0,true)}/><IconButton icon="add" label="Zoom in" disabled={zoom>=4} onPress={()=>apply(Math.min(4,current.current.scale+.5),0,0,true)}/></View>
   </View>;
 }
-export default function GalleryViewer({photo,index,total,onClose,onPrevious,onNext,onImport,onAttach,onEdit,busy,message,onConfirmAudio,onCancelAudio,onExportPhoto,onExportSound,onRotate,onExportOriented}:{photo:GalleryPhoto;index:number;total:number;onClose:()=>void;onPrevious:()=>void;onNext:()=>void;onImport?:()=>void;onAttach?:()=>void;onEdit:()=>void;busy:boolean;message:string;onConfirmAudio?:()=>void;onCancelAudio?:()=>void;onExportPhoto?:()=>void;onExportSound?:()=>void;onRotate?:()=>void;onExportOriented?:()=>void}){
+export default function GalleryViewer({photo,index,total,onClose,onPrevious,onNext,onImport,onAttach,onEdit,busy,message,onConfirmAudio,onCancelAudio,onExportPhoto,onExportSound,onRotate,onExportOriented,onTag,onRetry}:{photo:GalleryPhoto;index:number;total:number;onClose:()=>void;onPrevious:()=>void;onNext:()=>void;onImport?:()=>void;onAttach?:()=>void;onEdit:()=>void;busy:boolean;message:string;onConfirmAudio?:()=>void;onCancelAudio?:()=>void;onExportPhoto?:()=>void;onExportSound?:()=>void;onRotate?:()=>void;onExportOriented?:()=>void;onTag?:(coordinates:Coordinates|null)=>void;onRetry?:()=>void}){
  const {palette:p,reducedMotion}=useAppTheme();
+ const [details,setDetails]=useState(false);
+ useEffect(()=>{if(Platform.OS!=='web')return;const key=(e:KeyboardEvent)=>{if(busy||e.altKey||e.metaKey||e.ctrlKey||/^(INPUT|TEXTAREA|SELECT)$/.test((e.target as HTMLElement)?.tagName||''))return;if(e.key==='ArrowLeft'&&index>0){e.preventDefault();onPrevious();}if(e.key==='ArrowRight'&&index<total-1){e.preventDefault();onNext();}};window.addEventListener('keydown',key);return ()=>window.removeEventListener('keydown',key);},[busy,index,total,onPrevious,onNext]);
  const s=React.useMemo(()=>makeS(p),[p]);
   return <Modal visible animationType={reducedMotion?"none":"fade"} onRequestClose={onClose} presentationStyle="fullScreen" statusBarTranslucent={false}>
     <StatusBar barStyle={p.dark?'light-content':'dark-content'}/><SafeAreaView style={s.viewer} edges={['top','bottom','left','right']}>
@@ -103,7 +107,7 @@ export default function GalleryViewer({photo,index,total,onClose,onPrevious,onNe
         {onExportPhoto&&<IconButton icon="download-outline" label="Export original photo" onPress={onExportPhoto} disabled={busy}/>}
         {photo.kinds.length>0&&<View style={{flexDirection:'row',gap:6}}>{photo.kinds.map(k=><Ionicons accessibilityLabel={KIND_LABEL[k]} key={k} name={KIND_ICON[k]} size={18} color={p.primary}/>)}</View>}
       </View>
-      <ZoomPhoto key={photo.id+photo.uri} photo={photo} onPrevious={onPrevious} onNext={onNext}/>
+      <ZoomPhoto key={photo.id+photo.uri} photo={photo} onPrevious={onPrevious} onNext={onNext} busy={busy} canPrevious={index>0} canNext={index<total-1}/>
       <ScrollView style={s.viewerFooterScroll} contentContainerStyle={s.viewerFooter} keyboardShouldPersistTaps="handled">
         {onRotate&&<View style={{flexDirection:'row',gap:8,flexWrap:'wrap',justifyContent:'center'}}>
           <Pressable disabled={busy} accessibilityRole="button" onPress={onRotate} style={s.viewerAction}><Ionicons name="refresh-outline" size={18} color={p.onContainer}/><Text style={s.actionText}>Rotate photo</Text></Pressable>
@@ -115,13 +119,15 @@ export default function GalleryViewer({photo,index,total,onClose,onPrevious,onNe
         {photo.local?.audioUri&&<AudioControls key={photo.local.audioUri} uri={photo.local.audioUri} onExport={onExportSound}/>}
         {!!message&&<Text accessibilityLiveRegion="polite" style={s.secondary}>{message}</Text>}
         {onConfirmAudio&&<View style={{flexDirection:'row',gap:10,flexWrap:'wrap',justifyContent:'center'}}><Pressable accessibilityRole="button" onPress={onCancelAudio} style={[s.viewerAction,{backgroundColor:p.container}]}><Text style={s.actionText}>Cancel</Text></Pressable><Pressable accessibilityRole="button" onPress={onConfirmAudio} style={s.viewerAction}><Text style={s.actionText}>Confirm matching sound</Text></Pressable></View>}
-        <View style={s.footerRow}><IconButton icon="chevron-back" label="Previous photo" disabled={index<=0||busy} onPress={onPrevious}/>
+        <Text style={[s.secondary,{textAlign:'center'}]}>{total>1?'Swipe image left or right · Pinch to zoom':'Pinch to zoom'}{Platform.OS==='web'&&total>1?' · Arrow keys':''}</Text>
+        <View style={s.footerRow}>
           <View style={{flex:1,flexDirection:'row',gap:8,flexWrap:'wrap',justifyContent:'center'}}>
             <Pressable disabled={busy} accessibilityRole="button" accessibilityLabel="Edit photo" onPress={onEdit} style={s.viewerAction}><Ionicons name="create-outline" size={18} color={p.onContainer}/><Text style={s.actionText}>Edit</Text></Pressable>
             {onImport&&<Pressable disabled={busy} accessibilityRole="button" accessibilityLabel="Import edited" onPress={onImport} style={s.viewerAction}><Ionicons name="download-outline" size={18} color={p.onContainer}/><Text style={s.actionText}>Import edited</Text></Pressable>}
             {onAttach&&<Pressable disabled={busy} accessibilityRole="button" accessibilityLabel="Add sound" onPress={onAttach} style={s.viewerAction}><Ionicons name="musical-notes-outline" size={18} color={p.onContainer}/><Text style={s.actionText}>Add sound</Text></Pressable>}
-          </View><IconButton icon="chevron-forward" label="Next photo" disabled={index>=total-1||busy} onPress={onNext}/>
+          <Pressable accessibilityRole="button" accessibilityLabel={details?'Hide details':'Details'} accessibilityState={{expanded:details}} onPress={()=>setDetails(v=>!v)} style={s.viewerAction}><Ionicons name="information-circle-outline" size={18} color={p.onContainer}/><Text style={s.actionText}>{details?'Hide details':'Details'}</Text></Pressable></View>
         </View>
+        {details&&<PhotoDetails key={photo.id} photo={photo} busy={busy} onTag={onTag} onRetry={onRetry} onImport={onImport}/>}
       </ScrollView>
     </SafeAreaView>
   </Modal>;

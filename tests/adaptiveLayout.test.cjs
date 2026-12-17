@@ -46,7 +46,7 @@ function loadRemoteShooting(){
   'expo-image':{Image:MockImage},
   '@expo/vector-icons':{Ionicons:()=>null},
   'expo-document-picker':{},
-  './theme':{C:{}},'./AppTheme':{useAppTheme:()=>({palette:{}})},'./ui':{Text:MockText,Pressable:MockPressable,TouchableOpacity:MockPressable,TextInput:MockText},
+  './gallery/model':{deviceCopyMessage:()=>''},'./theme':{C:{}},'./AppTheme':{useAppTheme:()=>({palette:{}})},'./ui':{Text:MockText,Pressable:MockPressable,TouchableOpacity:MockPressable,TextInput:MockText},
   './printAnnotations':{localStampNow:()=>''},
   './RememberedScroll':MockView,
   './protocol/remoteShootingCodec':{remoteRequest:Object.fromEntries(['start','settings','shutter','stop'].map(k=>[k,()=>new Uint8Array(0)]))},
@@ -101,7 +101,7 @@ test('rotated HM1 preview fits centered in narrow, wide and folded viewfinders w
 
 test('Print review renders on phone and tablet without bare native text or an implicit print',()=>{
  for(const [width,height] of [[320,480],[390,820],[820,1000]]){
-  const imports={react:React,'react-native':{View:MockView,Text:MockText,Pressable:MockPressable,Image:MockImage,Modal:MockView,ScrollView:MockView,AppState:{currentState:'active'},StyleSheet:{create:s=>s},useWindowDimensions:()=>({width,height})},'@expo/vector-icons':{Ionicons:()=>null},'./theme':{C:{}},'./AppTheme':{useAppTheme:()=>({palette:{}})},'./ui':{Text:MockText,Pressable:MockPressable,TouchableOpacity:MockPressable,TextInput:MockText},'./protocol/hm1Preview':{previewDataUri:()=>''}};
+  const imports={react:React,'react-native':{View:MockView,Text:MockText,Pressable:MockPressable,Image:MockImage,Modal:MockView,ScrollView:MockView,AppState:{currentState:'active'},StyleSheet:{create:s=>s},useWindowDimensions:()=>({width,height})},'@expo/vector-icons':{Ionicons:()=>null},'./gallery/model':{deviceCopyMessage:()=>''},'./theme':{C:{}},'./AppTheme':{useAppTheme:()=>({palette:{}})},'./ui':{Text:MockText,Pressable:MockPressable,TouchableOpacity:MockPressable,TextInput:MockText},'./protocol/hm1Preview':{previewDataUri:()=>''}};
   const mod={exports:{}};
   const js=ts.transpileModule(fs.readFileSync(path.join(root,'src/PrintReview.tsx'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.React,esModuleInterop:true}}).outputText;
   new Function('module','exports','require',js)(mod,mod.exports,name=>{assert.ok(Object.hasOwn(imports,name),'Unexpected import '+name);return imports[name];});

@@ -1,3 +1,4 @@
+import type {PhotoMetadata,LocationTag} from './metadata';
 import {orientedImageDimensions,type PreviewRotation} from '../previewOrientation';
 // Gallery entries are content-addressed. Categories are independent, not mutually exclusive.
 export const GALLERY_KINDS = ['printed', 'sound', 'transferred', 'edited'] as const;
@@ -7,6 +8,7 @@ export type MediaFile = { hash: string; name: string; mime: string; extension: s
 export type GalleryCapture = { local: string; offset: string | null; source: 'exif' | 'user-confirmed' };
 export type GalleryRecord = {
   id: string; photo: MediaFile; audio?: MediaFile; kinds: GalleryKind[]; sources: GallerySource[];
+  deviceCopy?:'saved'|'already-device'|'failed'|'unsupported'; metadata?:PhotoMetadata; sourceMetadata?:PhotoMetadata; location?:LocationTag;
   postviewRotation?: PreviewRotation; displayPhoto?: MediaFile;
   addedAt: number; sourceDate?: number; capture?: GalleryCapture; archiveManifest?: string; width?: number; height?: number;
 };
@@ -51,6 +53,7 @@ export function mergeRecord(old: GalleryRecord | undefined, next: GalleryRecord)
   const audio = old?.audio || next.audio;
   const kinds = GALLERY_KINDS.filter(k => k === 'sound' ? !!audio : old?.kinds.includes(k) || next.kinds.includes(k));
   return {...next, ...old, audio, kinds, sources:[...new Set([...(old?.sources || []), ...next.sources])],
+    metadata:old?.metadata??next.metadata, sourceMetadata:old?.sourceMetadata??next.sourceMetadata,
     capture:old?.capture || next.capture, archiveManifest:old?.archiveManifest || next.archiveManifest, sourceDate:old?.sourceDate ?? next.sourceDate,
     width:old?.width ?? next.width, height:old?.height ?? next.height};
 }
@@ -83,4 +86,11 @@ export function localPhoto(item: GalleryItem): GalleryPhoto {
 }
 export function devicePhoto(item: DevicePhoto): GalleryPhoto {
   return {id:'device:'+item.id, uri:item.uri, name:item.name, kinds:[], date:item.date, device:item};
+}
+
+export function deviceCopyMessage(item:GalleryItem):string {
+ if(item.deviceCopy==='saved')return 'Saved to Gallery and device photos.';
+ if(item.deviceCopy==='already-device')return 'Saved to Gallery. Original is already in device photos.';
+ if(item.deviceCopy==='failed')return 'Saved to Gallery. Device copy failed — retry in photo details.';
+ return 'Saved to Gallery. Use Export original to download or share.';
 }

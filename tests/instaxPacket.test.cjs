@@ -650,3 +650,38 @@ test('printed-photo waiting cancellation and malformed response stop without aut
  await assert.rejects(runHm1PrintedPhoto(bad,receiveOpts(),100,4,500),/Unexpected or refused/);
  assert.deepEqual(opList(bad).slice(hm1.length),[0x8100,0x8100]);assert.equal(bad.released,2);
 });
+
+test('Android transport keeps one acknowledged socket across operations and fails closed on idle data or errors',async()=>{
+ const state={connected:false,connects:0,disconnects:0,receiver:null,disconnected:null,disabled:null,fail:false};
+ const removable={remove(){}};
+ const device={address:'mock-hm1',name:'INSTAX mock',isConnected:async()=>state.connected,
+  connect:async()=>{state.connects++;state.connected=true;return true;},
+  disconnect:async()=>{state.disconnects++;state.connected=false;state.disconnected?.({device});return true;},
+  onDataReceived:listener=>{state.receiver=listener;return {remove:()=>{state.receiver=null;}};},
+  write:async()=>true};
+ const native={getBondedDevices:async()=>[device],getConnectedDevices:async()=>state.connected?[device]:[],isBluetoothEnabled:async()=>true,onDeviceDisconnected:fn=>{state.disconnected=fn;return removable;},onBluetoothDisabled:fn=>{state.disabled=fn;return removable;}};
+ const clean=async link=>{
+  const release=link.subscribe(()=>{},()=>{});
+  try{assert.equal(await link.write(bytes(1)),true);if(state.fail)throw Error('mock uncertain outcome');return {filmBefore:5,filmAfter:4};}finally{release();}
+ };
+ const file=path.join(root,'../deviceTransport.android.ts'),m={exports:{}};
+ const js=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText;
+ new Function('module','exports','require',js)(m,m.exports,n=>{
+  if(n==='react-native')return {Platform:{Version:35},PermissionsAndroid:{PERMISSIONS:{BLUETOOTH_CONNECT:'c',BLUETOOTH_SCAN:'s'},RESULTS:{GRANTED:'granted'},requestMultiple:async()=>({c:'granted',s:'granted'})}};
+  if(n==='react-native-bluetooth-classic')return native;
+  if(n.endsWith('liplayStatusSession'))return {...load('liplayStatusSession'),readLiPlayStatus:clean};
+  if(n.endsWith('hm1Preview'))return {runHm1Preview:clean};
+  if(n.endsWith('hm1Print'))return {runHm1Print:clean};
+  if(n.endsWith('hm1PrintedPhoto'))return {runHm1PrintedPhoto:clean};
+  if(n.endsWith('capabilities'))return load('capabilities');
+  throw Error(n);
+ });
+ const t=m.exports,profile={id:device.address,address:device.address,name:device.name,connected:false};
+ const closed=[];const unsubscribe=t.subscribeDisconnected(a=>closed.push(a));
+ await t.connectDevice(profile);await t.readCameraStatus(profile);await t.runCameraPreview(profile,{});await t.runCameraPrint(profile,bytes(1),{});await t.receiveCameraPrintedPhoto(profile,{});
+ assert.equal(state.connects,1);assert.equal(state.disconnects,0);assert.equal((await t.discoverPaired())[0].connected,true);
+ state.receiver({data:'QQ=='});await new Promise(r=>setImmediate(r));assert.equal(state.disconnects,1);assert.equal((await t.discoverPaired())[0].connected,false);assert.ok(closed.includes(profile.address));
+ await t.connectDevice(profile);state.fail=true;
+ await assert.rejects(()=>t.runCameraPrint(profile,bytes(1),{}),/mock uncertain/);assert.equal(state.disconnects,2);
+ unsubscribe();
+});

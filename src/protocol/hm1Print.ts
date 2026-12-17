@@ -34,7 +34,7 @@ function printerStatus(p:Packet){
  return film;
 }
 /** One explicitly confirmed image, one 1080 at most. Native caller owns and
- * closes the exclusive socket. A failed/ambiguous commit is NEVER retried. */
+ * retains only a successfully completed exclusive socket. A failed/ambiguous commit is NEVER retried. */
 export async function runHm1Print(link:ReadOnlyLink,input:Uint8Array,options:PrintOptions,timeoutMs=5000,pollMs=1000,pollLimitMs=45000):Promise<PrintResult>{
  const jpeg=input.slice(),dims=baselineDimensions(jpeg);
  if(dims.width!==600||dims.height!==800||jpeg.length>HM1_PRINT_LIMIT)throw Error('Expected a bounded 600 x 800 baseline JPEG.');

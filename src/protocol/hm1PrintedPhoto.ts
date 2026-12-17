@@ -22,7 +22,7 @@ function successful(p:Packet,n:number){if(p.payload.length!==n||p.payload[0]!==0
 
 /** Explicit single-slot trial. No print, shutter, delete, or 8108 acknowledgement.
  * Do not interpret the rest of the slot table or assume stable record identity.
- * Transport owner closes the socket after every outcome. */
+ * Transport owner retains only acknowledged successful sessions and closes on faults. */
 export async function runHm1PrintedPhoto(link:ReadOnlyLink,options:ReceiveOptions,timeoutMs=5000,pollMs=HM1_RECEIVE_POLL_MS,waitMs=HM1_RECEIVE_WAIT_MS):Promise<ReceivedHm1Photo>{
  const {signal,onProgress}=options;
  const check=()=>{if(signal.aborted)throw Error('Printed-photo transfer cancelled.');};

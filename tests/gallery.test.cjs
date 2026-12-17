@@ -9,7 +9,8 @@ const files=new Map(), kv=new Map();
 const hash=bytes=>crypto.createHash('sha256').update(bytes).digest('hex');
 const asyncStorage={getItem:async k=>kv.get(k)||null,setItem:async(k,v)=>{kv.set(k,v);}};
 const cache=new Map();
-let writeFail=false,renderFail=false;
+let writeFail=false,renderFail=false,copyFail=false;
+const copies=[];
 const viewCalls=[],renderedFiles=new Map();
 const testPostview={width:800,height:600,shutterTimeMs:123456};
 const testReceived={width:800,height:600,bytes:6,slot:0};
@@ -25,7 +26,7 @@ function load(name){
  const module={exports:{}};cache.set(file,module);
  const js=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText;
  const req=n=>{
-   if(n==='fflate')return require('fflate');
+   if(n==='fflate'||n==='exifreader')return require(n);
    if(n==='@react-native-async-storage/async-storage')return asyncStorage;
    if(n==='../soundArchive')return {hash,readExifCapture:()=>null};
    if(n==='expo-image-manipulator')return {SaveFormat:{PNG:'png'},ImageManipulator:{manipulate:uri=>{
@@ -49,8 +50,9 @@ function load(name){
    if(n==='../protocol/hm1Print')return {copyCompletedHm1Print:result=>{if(result!==testPrint)throw Error('Not a completed HM1 print.');return printBytes.slice();}};
    if(n==='../protocol/hm1Preview')return {copyCompletedHm1Postview:photo=>{if(photo!==testPostview)throw Error('Not a completed HM1 shutter post-view.');return postviewBytes.slice();}};
    if(n==='../protocol/capabilities')return {requireVerified:()=>{throw Error('Hardware operation blocked: not verified');}};
+   if(n==='./deviceCopy')return {copyToDevice:async(record,bytes)=>{copies.push({id:record.id,bytes});if(copyFail)throw Error('Permission denied');return 'saved';}};
    if(n==='./files')return {
-     originalBytes:async input=>Uint8Array.from(input.bytes||renderedFiles.get(input.uri)),
+     originalBytes:async input=>Uint8Array.from(input.bytes||renderedFiles.get(input.uri)||files.get(input.uri.replace('file://',''))),
      persistFile:async(file,bytes)=>{if(writeFail)throw Error('Disk full');files.set(file.hash,Buffer.from(bytes));},
      fileUri:async file=>{if(!files.has(file.hash))throw Error('Missing media');return 'file://'+file.hash;}
    };
@@ -201,4 +203,28 @@ test('previously received landscape JPEG migrates without another transfer, port
  const rotated=await rotateGalleryPostview(portrait.id);
  assert.equal(rotated.postviewRotation,90);const png=files.get(rotated.displayPhoto.hash);
  assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)],[800,600]);
+});
+
+test('device copy happens once per original, failure leaves Gallery and allows explicit retry',async()=>{
+ const {retryDeviceCopy,tagGalleryLocation}=load('store');
+ const input={name:'mirror.jpg',uri:'file://mirror',bytes:Uint8Array.of(255,216,255,200,255,217)};
+ copyFail=true;
+ const first=await importGalleryPhoto(input,{source:'camera-export',kinds:['transferred']});assert.equal(first.deviceCopy,'failed');assert.ok(files.has(first.id));
+ copyFail=false;
+ const retry=await retryDeviceCopy(first.id);assert.equal(retry.deviceCopy,'saved');
+ const count=copies.length;
+ const again=await importGalleryPhoto(input,{source:'camera-export',kinds:['printed']});assert.equal(again.deviceCopy,'saved');assert.equal(copies.length,count);
+ const tagged=await tagGalleryLocation(first.id,{latitude:41,longitude:29});assert.equal(tagged.location.latitude,41);assert.deepEqual(files.get(first.id),Buffer.from(input.bytes));
+ await assert.rejects(()=>tagGalleryLocation(first.id,{latitude:91,longitude:29}),/Invalid/);
+ assert.equal((await tagGalleryLocation(first.id,null)).location,undefined);
+});
+test('JPEG orientation copy changes EXIF without altering original scan data',()=>{
+ const {jpegWithOrientation,readPhotoMetadata}=load('metadata');
+ const original=Uint8Array.from([255,216,255,224,0,4,0,0,255,218,0,2,42,255,217]);
+ const rotated=jpegWithOrientation(original,90);
+ assert.deepEqual(rotated.slice(-original.length+2),original.slice(2));
+ assert.equal(require('exifreader').load(rotated).Orientation.value,6);
+ assert.equal(require('exifreader').load(jpegWithOrientation(rotated,270)).Orientation.value,8);
+ assert.equal(readPhotoMetadata(rotated).exifPresent,true);
+ assert.equal(original[2],255);assert.equal(original.length,15);
 });

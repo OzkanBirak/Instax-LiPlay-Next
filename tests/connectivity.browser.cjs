@@ -10,7 +10,7 @@ async function main(){
    await page.goto('http://127.0.0.1:4173/',{waitUntil:'domcontentloaded'});
    const noOverflow=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'Document overflow at '+width);
    const home=async()=>{const nav=page.getByRole('button',{name:/^home$/i});if(await nav.count())await nav.first().click();else await page.getByRole('button',{name:'chevron back'}).click();};
-   await page.getByText(/Printer\s*Module/).first().waitFor();
+   await page.getByText(/Camera\s*Hub/).first().waitFor();
    await page.getByRole('button',{name:/^devices$/i}).first().click();
    await page.getByText('Camera feature status',{exact:true}).scrollIntoViewIfNeeded();
    await page.getByText('Unknown / blocked',{exact:true}).waitFor();

@@ -2,8 +2,9 @@ import {Text as PrintText} from 'react-native';
 import ThemeSettings from './ThemeSettings';
 import {AppThemeProvider,useAppTheme,type ThemePalette} from './AppTheme';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import {Animated,Alert,BackHandler,Image,Linking,Platform,ScrollView,StatusBar,StyleSheet,View,useWindowDimensions} from 'react-native';
+import {Animated,Alert,AppState,BackHandler,Image,Linking,Platform,ScrollView,StatusBar,StyleSheet,View,useWindowDimensions} from 'react-native';
 import {Text,TextInput,TouchableOpacity,useEntrance} from './ui';
+import Svg,{G,Rect,Circle} from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as DocumentPicker from 'expo-document-picker';
@@ -23,6 +24,8 @@ import CameraSpecifications from './CameraSpecifications';
 import MiniFilms from './MiniFilms';
 import SoundArchive from './SoundArchive';
 import Gallery from './gallery/Gallery';
+import {readPhotoMetadata,type PhotoMetadata} from './gallery/metadata';
+import {deviceCopyMessage} from './gallery/model';
 import {importGalleryPhoto,saveHm1Postview,saveHm1PrintedCopy,saveHm1PrintedTransfer} from './gallery/store';
 import ArchiveQr from './ArchiveQr';
 import { qrRuns, verifyPrintQr, type QrLayout } from './soundArchive';
@@ -36,7 +39,7 @@ import PrintedPhotoReview from './PrintedPhotoReview';
 import type {ReceiveOptions,ReceivedHm1Photo} from './protocol/hm1PrintedPhoto';
 import type {PrintOptions,PrintResult} from './protocol/hm1Print';
 import {automaticStamp,editedPhotoName,type PhotoTiming,type AutomaticStamp,type StampSource} from './photoTiming';
-import {saveEditedPhoto,readLibraryPhotoDate} from './photoSave';
+import {readLibraryPhotoDate} from './photoSave';
 import AnnotationOverlay from './AnnotationOverlay';
 import InkSurface from './InkSurface';
 import AnnotationControls from './AnnotationControls';
@@ -91,13 +94,20 @@ function Chip({ children, active, onPress }: {children:string;active:boolean;onP
  const styles=React.useMemo(()=>makeStyles(p),[p]);
   return <TouchableOpacity accessibilityRole="button" accessibilityState={{selected:active}} onPress={onPress} style={[styles.chip,active && {backgroundColor:p.container,borderColor:p.primary}]}><Text style={{fontSize:13,color:p.text,fontWeight:active?'700':'500'}}>{children}</Text></TouchableOpacity>;
 }
-function PrinterShape() {
+function CameraArtwork() {
  const p=useAppTheme().palette;
- const styles=React.useMemo(()=>makeStyles(p),[p]);
-  return <View style={styles.printerShape}>
-    <View style={styles.printerGlow}><View style={styles.printerLED}/><View style={styles.printerLED}/></View>
-    <View style={styles.printerLine}/>
-  </View>;
+ // Original project-supplied LiPlay silhouette, recolored with the active theme.
+ return <Svg width={118} height={155} viewBox="0 0 320 420" accessibilityLabel="Instax mini LiPlay camera">
+  <G fill="none" stroke={p.onContainer}><Rect x={21} y={21} width={278} height={378} rx={57} strokeWidth={26}/><Rect x={117.5} y={134} width={151} height={151} rx={51} strokeWidth={18}/></G>
+  <G fill={p.onContainer}><Rect x={51} y={75.5} width={49} height={49} rx={14}/><Circle cx={193} cy={209.5} r={37}/><Circle cx={239.5} cy={330} r={29}/></G>
+ </Svg>;
+}
+function FilmRemaining({count}:{count:number|null}){
+ const p=useAppTheme().palette;
+ return <View style={{width:'100%',gap:8}} accessible accessibilityLabel={count===null?'Film remaining unknown':count+' of 10 film sheets remaining'}>
+  <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center',gap:8}}><Text style={{color:p.onContainer,fontWeight:'600'}}>Film remaining</Text><Text style={{color:p.onContainer,fontWeight:'700'}}>{count===null?'—':count+' / 10'}</Text></View>
+  <View style={{flexDirection:'row',gap:4}}>{Array.from({length:10},(_,i)=><View key={i} style={{flex:1,height:12,borderRadius:4,backgroundColor:count!==null&&i<count?p.onContainer:p.surfaceHigh,borderWidth:1,borderColor:p.outline}}/>)}</View>
+ </View>;
 }
 function FilmPreview({ photo, border, color, caption, filter, stickers, layout=DEFAULT_PRINT_LAYOUT, qr=null, full=false, previewWidth=246, shotRef, ink=[], stamp=null, drawing=false, penOnly=false, onInk }: {
   photo:string|null; border:BorderName; color:string; caption:string;filter:FilterName;stickers:Sticker[];layout?:PrintLayout;qr?:QrLayout|null;full?:boolean;previewWidth?:number;shotRef?:React.Ref<View>;ink?:InkStroke[];stamp?:StampLayout|null;drawing?:boolean;penOnly?:boolean;onInk?:(e:InkEvent)=>void;
@@ -153,11 +163,13 @@ function Workspace() {
   const timingRevision=useRef(0);
   const [metadataPending,setMetadataPending]=useState(false);
   const [saving,setSaving]=useState(false);
-  const [printReview,setPrintReview]=useState<{jpeg:Uint8Array;device:DeviceProfile;layout:PrintLayout}|null>(null);
+  const [printReview,setPrintReview]=useState<{jpeg:Uint8Array;device:DeviceProfile;layout:PrintLayout;sourceMetadata?:PhotoMetadata}|null>(null);
   const [printedPhotoReview,setPrintedPhotoReview]=useState<DeviceProfile|null>(null);
   const savingRef=useRef(false);
   // Keep metadata associated with the selected original, never the filtered copy.
+  const sourceMetadataRef=useRef<{uri:string;originalUri?:string;metadata?:PhotoMetadata}|null>(null);
   const loadPhoto=useCallback((uri:string,timing:PhotoTiming)=>{
+    sourceMetadataRef.current=null;
     editorReturn.current='home';stampTouched.current=false;timingRevision.current++;
     setMetadataPending(!['archive','remote-demo','remote-camera'].includes(timing.origin));
     const initial=automaticStamp(timing);
@@ -330,6 +342,7 @@ function Workspace() {
   const wideHome=ordinaryArea.width>=760;
   const activeDevice=devices.find(d=>d.id===activeId);
   const show=(m:string)=>setMessage(m);
+  const filmCount=activeDevice?.connected&&cameraStatus?.id===activeId&&cameraStatus.data.model==='HM1'&&cameraStatus.data.firmware==='3.09'&&(cameraStatus.data.printerFlags&0xf0)===0x30&&cameraStatus.data.filmRemainingCandidate<=10?cameraStatus.data.filmRemainingCandidate:null;
 
   useEffect(()=>{ AsyncStorage.getItem(STORE_KEY).then(value=>{
     if(value) { const saved=JSON.parse(value); if(Array.isArray(saved.devices))setDevices(saved.devices.map((d:DeviceProfile)=>({...d,connected:false})));
@@ -364,12 +377,12 @@ function Workspace() {
   },[loadPhoto]);
   const syncDevices=useCallback(async()=>{
     if(Platform.OS!=='android'||deviceBusyRef.current)return;
-    deviceBusyRef.current=true;setDeviceBusy(true);setCameraStatus(null);
+    deviceBusyRef.current=true;setDeviceBusy(true);
     try{
       const found=await discoverPaired();
       const connected=found.find(d=>d.connected);
       setDevices(old=>{const table=new Map<string,DeviceProfile>(old.map(d=>[d.address,{...d,connected:false}]));found.forEach(d=>table.set(d.address,d));return Array.from(table.values());});
-      setActiveId(connected?.id||null);
+      setActiveId(connected?.id||null);if(!connected)setCameraStatus(null);
       show(found.length?found.length+' paired Instax devices found.':'No paired LiPlay found. Follow the camera pairing guide first.');
     }catch(e){show('Bluetooth: '+String(e));}
     finally{deviceBusyRef.current=false;setDeviceBusy(false);}
@@ -383,54 +396,58 @@ function Workspace() {
         // One experimental socket at a time; never replace an existing session silently.
         if(activeId&&activeId!==d.id)throw Error('Disconnect the active camera first.');
         await connectDevice(d);setDevices(list=>list.map(x=>({...x,connected:x.id===d.id})));setActiveId(d.id);
-        show('Binary RFCOMM socket connected. Read camera status to test the capture-backed queries.');
+        show('Camera connected. Checking camera status.');
       }
     }catch(e){show('Connection: '+String(e));}
     finally{deviceBusyRef.current=false;setDeviceBusy(false);}
   },[activeId]);
-  const refreshCameraStatus=async()=>{
+  const refreshCameraStatus=async(quiet=false)=>{
     if(Platform.OS!=='android'||deviceBusyRef.current||!activeDevice?.connected)return;
     const device=activeDevice,epoch=disconnectedEpoch.current;
-    deviceBusyRef.current=true;setDeviceBusy(true);setCameraStatus(null);
+    deviceBusyRef.current=true;setDeviceBusy(true);
     try{
       const data=await readCameraStatus(device);
       if(epoch!==disconnectedEpoch.current)throw Error('Camera disconnected during status read.');
-      setCameraStatus({id:device.id,data});show('Camera replied to the read-only status queries.');
+      setCameraStatus({id:device.id,data});if(!quiet)show('Camera replied to the read-only status queries.');
     }catch(e){
       setDevices(list=>list.map(d=>d.id===device.id?{...d,connected:false}:d));setActiveId(id=>id===device.id?null:id);
-      show('Camera status: '+String(e));
+      setCameraStatus(null);show('Camera status: '+String(e));
     }finally{deviceBusyRef.current=false;setDeviceBusy(false);}
   };
+  // Read-only foreground refresh, never during another camera operation.
+  const refreshRef=useRef(refreshCameraStatus);refreshRef.current=refreshCameraStatus;
+  useEffect(()=>{
+    if(Platform.OS!=='android'||!activeDevice?.connected)return;
+    const poll=()=>{if((AppState.currentState==='active'||AppState.currentState===null)&&!deviceBusyRef.current)void refreshRef.current(true);};
+    const first=setTimeout(poll,300),timer=setInterval(poll,45000);
+    return ()=>{clearTimeout(first);clearInterval(timer);};
+  },[activeId,activeDevice?.connected]);
+  const cameraFailed=(device:DeviceProfile)=>{
+    setCameraStatus(null);setDevices(list=>list.map(d=>d.id===device.id?{...d,connected:false}:d));setActiveId(id=>id===device.id?null:id);
+  };
   const startCameraPreview=async(device:DeviceProfile,options:PreviewOptions):Promise<PreviewResult>=>{
-    if(Platform.OS!=='android'||deviceBusyRef.current)throw Error('Finish the active camera operation first.');
-    deviceBusyRef.current=true;setDeviceBusy(true);setCameraStatus(null);
+    if(Platform.OS!=='android'||deviceBusyRef.current||activeId!==device.id||!activeDevice?.connected)throw Error('Connect the camera and finish any active operation first.');
+    deviceBusyRef.current=true;setDeviceBusy(true);
     try{return await runCameraPreview(device,options);}
-    catch(e){show('Camera preview: '+String(e));throw e;}
-    finally{
-      // Preview transport always disconnects. UI must not retain a stale open socket
-      // even if the native library does not emit an explicit disconnect event.
-      setDevices(list=>list.map(d=>d.id===device.id?{...d,connected:false}:d));
-      setActiveId(id=>id===device.id?null:id);
-      deviceBusyRef.current=false;setDeviceBusy(false);
-    }
+    catch(e){cameraFailed(device);show('Camera preview: '+String(e));throw e;}
+    finally{deviceBusyRef.current=false;setDeviceBusy(false);}
   };
   const startCameraPrint=async(device:DeviceProfile,jpeg:Uint8Array,options:PrintOptions):Promise<PrintResult>=>{
     if(Platform.OS!=='android'||deviceBusyRef.current||activeId!==device.id||!activeDevice?.connected)throw Error('Connect the selected camera before printing.');
-    deviceBusyRef.current=true;setDeviceBusy(true);setCameraStatus(null);
-    try{return await runCameraPrint(device,jpeg,options);}
-    finally{
-      setDevices(list=>list.map(d=>d.id===device.id?{...d,connected:false}:d));
-      setActiveId(id=>id===device.id?null:id);deviceBusyRef.current=false;setDeviceBusy(false);
-    }
+    deviceBusyRef.current=true;setDeviceBusy(true);
+    try{
+      const result=await runCameraPrint(device,jpeg,options);
+      setCameraStatus(old=>old?.id===device.id?{id:device.id,data:{...old.data,filmRemainingCandidate:result.filmAfter,printerFlags:0x30|result.filmAfter}}:old);
+      return result;
+    }catch(e){cameraFailed(device);throw e;}
+    finally{deviceBusyRef.current=false;setDeviceBusy(false);}
   };
   const startPrintedPhotoReceive=async(device:DeviceProfile,options:ReceiveOptions):Promise<ReceivedHm1Photo>=>{
     if(Platform.OS!=='android'||deviceBusyRef.current||activeId!==device.id||!activeDevice?.connected)throw Error('Connect the selected camera before receiving a photo.');
-    deviceBusyRef.current=true;setDeviceBusy(true);setCameraStatus(null);
+    deviceBusyRef.current=true;setDeviceBusy(true);
     try{return await receiveCameraPrintedPhoto(device,options);}
-    finally{
-      setDevices(list=>list.map(d=>d.id===device.id?{...d,connected:false}:d));
-      setActiveId(id=>id===device.id?null:id);deviceBusyRef.current=false;setDeviceBusy(false);
-    }
+    catch(e){cameraFailed(device);throw e;}
+    finally{deviceBusyRef.current=false;setDeviceBusy(false);}
   };
   const applyPreset=(p:FramePreset)=>{const layers:Sticker[]=[];for(const layer of p.stickers||[]){const asset=library.find(x=>x.id===layer.assetId);if(!asset){show('A sticker used by this frame is missing. Restore the sticker library first.');return;}layers.push({...layer,uri:asset.uri,name:asset.name});}setStickers(layers);setSelectedSticker(null);setBorder(p.border);setPrintLayout(p.layout==='full-bleed'?'full-bleed':LEGACY_FRAME_LAYOUT);setBorderColor(p.color);setCaption(p.caption);setFilter(p.filter);setScreen('editor');show(p.name+' applied.');};
   const saveFrame=()=>{
@@ -444,6 +461,7 @@ function Workspace() {
     savingRef.current=true;setSaving(true);
     try {
       const name=editedPhotoName(new Date(),uid());
+      const sourceMetadata=sourceMetadataRef.current?.uri===photo&&sourceMetadataRef.current.metadata?sourceMetadataRef.current.metadata:photo?await readArchiveMedia(sourceMetadataRef.current?.uri===photo?sourceMetadataRef.current.originalUri||photo:photo).then(readPhotoMetadata).catch(()=>undefined):undefined;
       if(draftRef.current)throw Error('Finish the current handwriting stroke before exporting.');
       if(stampOptions.enabled&&stampSource==='auto'&&metadataPending)throw Error('Photo date metadata is still being checked. Choose Manual or Current time to override.');
       if(stampOptions.enabled&&!stampLayout)throw Error('Enter a valid date and time before exporting.');
@@ -477,15 +495,15 @@ function Workspace() {
           show('Prepared baseline JPEG ('+result.bytes+' bytes, quality '+result.quality+'). Camera size limit not verified. No transfer sent.');return;
         }
         const a=document.createElement('a');a.download=name;a.href=cv.toDataURL('image/png');a.click();
-        try{await importGalleryPhoto({uri:a.href,name,mime:'image/png'},{source:'studio-export',kinds:['edited'],width:WIDTH,height:HEIGHT});show('Edited PNG download requested and saved to Gallery. No camera print command was sent.');}
+        try{await importGalleryPhoto({uri:a.href,name,mime:'image/png'},{source:'studio-export',sourceMetadata,kinds:['edited'],width:WIDTH,height:HEIGHT});show('Edited PNG download requested and saved to Gallery. No camera print command was sent.');}
         catch{show('Edited PNG download requested, but Gallery could not save its copy.');}
       } else {
         if(!previewRef.current)throw new Error('The image is not ready yet.');
         for(const st of stickers)await new Promise<void>((resolve,reject)=>Image.getSize(st.uri,()=>resolve(),()=>reject(Error('A sticker file is missing or unreadable.'))));
         const uri=await captureRef(previewRef,{format:'png',quality:1,result:'tmpfile',width:WIDTH,height:HEIGHT});
         const finished=ink.length||stampLayout||archiveQr?await finalizeNativeAnnotations(uri,ink,stampLayout,archiveQr):uri;
-        if(destination==='print'){const jpeg=await prepareNativePrint(finished,archiveQr);setPrintReview({jpeg,device:activeDevice!,layout:printLayout});return;}
-        if(destination==='save'){await saveEditedPhoto(finished,name);try{await importGalleryPhoto({uri:finished,name,mime:'image/png'},{source:'studio-export',kinds:['edited'],width:WIDTH,height:HEIGHT});show('Edited photo saved to your photo library and Gallery (600 × 800 PNG).');}catch{show('Edited photo saved to your photo library, but Gallery could not save its copy.');}}
+        if(destination==='print'){const jpeg=await prepareNativePrint(finished,archiveQr);setPrintReview({jpeg,device:activeDevice!,layout:printLayout,sourceMetadata});return;}
+        if(destination==='save'){const item=await importGalleryPhoto({uri:finished,name,mime:'image/png'},{source:'studio-export',sourceMetadata,kinds:['edited'],width:WIDTH,height:HEIGHT});show(deviceCopyMessage(item));}
         else{if(!await Sharing.isAvailableAsync())throw Error('Sharing is unavailable on this device.');await Sharing.shareAsync(finished,{mimeType:'image/png',dialogTitle:'Share the 600 × 800 Instax design'});show('The edited image is ready in the share sheet.');}
       }
     }catch(e){show('Export error: '+String(e));}finally{savingRef.current=false;setSaving(false);}
@@ -565,14 +583,14 @@ function Workspace() {
       <Animated.View style={[(screen==='editor'||screen==='remote')?{flex:1}:{position:'absolute',left:ordinaryArea.x,top:ordinaryArea.y,width:ordinaryArea.width,height:ordinaryArea.height},entrance]}>
       {screen==='home'&&<RememberedScroll key="home" memory={scrollMemory} slot="home" contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={styles.topRow}><Round name="menu-outline" onPress={()=>selectNav('settings')} size={56}/><Round name="notifications-outline" inverted onPress={()=>show('No notifications.')} size={56}/></View>
-        <Text style={styles.heroTitle}>Printer{'\n'}Module</Text>
+        <Text style={styles.heroTitle}>Camera{'\n'}Hub</Text>
         <PhotographyTipCard controller={photographyTips}/>
         <View style={wideHome?{flexDirection:'row',gap:16}:{gap:8}}><View style={wideHome?{flex:1,minWidth:0}:undefined}>
         <TouchableOpacity onPress={()=>selectNav('devices')} style={styles.heroCard}>
-          <View style={styles.connectionBadge}><Text style={{fontSize:15,fontWeight:'700',color:p.text}}>{activeDevice?.name||'Dual Portable'}</Text><Text style={{fontSize:13,color:p.primary}}>● {activeDevice?.connected?'Connected':'Not connected'}</Text></View>
-          <PrinterShape/>
-          <View style={styles.inkRow}>{['#00ACEC','#F6267D','#FFFF1E','#212121'].map(col=><View key={col} style={[styles.ink,{backgroundColor:col}]}/>)}</View>
-          <Round name="ellipsis-horizontal-circle-outline" onPress={()=>selectNav('devices')} size={50}/>
+          <View style={styles.connectionBadge}><Text style={{fontSize:15,fontWeight:'700',color:p.text}}>{activeDevice?.name||'Instax mini LiPlay'}</Text><Text style={{fontSize:13,color:p.primary}}>● {activeDevice?.connected?'Connected':'Not connected'}</Text></View>
+          <View style={{alignSelf:'center',paddingVertical:8}}><CameraArtwork/></View>
+          <FilmRemaining count={filmCount}/>
+          <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',width:'100%'}}><Text style={{fontWeight:'600',color:p.onContainer}}>Manage camera</Text><Ionicons name="chevron-forward" size={22} color={p.onContainer}/></View>
         </TouchableOpacity>
         </View><View style={wideHome?{flex:1,minWidth:0}:undefined}>
         <View style={styles.actionRow}><TouchableOpacity onPress={()=>openFile('photo')} style={styles.actionCard}><Ionicons name="document-text-outline" size={23} color={p.text}/><Text style={styles.actionText}>Print{'\n'}Documents</Text><View style={styles.actionArrow}><Ionicons name="arrow-up-outline" size={22} style={{transform:[{rotate:'45deg'}]}} color={p.text}/></View></TouchableOpacity>
@@ -610,15 +628,15 @@ function Workspace() {
         {Platform.OS==='web'&&hasDesktopStatus()&&<DesktopStatusPanel/>}
         {Platform.OS==='android'&&<View style={{backgroundColor:p.surface,borderRadius:20,padding:16,gap:10,marginTop:16}}>
           <Text style={{color:p.text,fontSize:18,fontWeight:'700'}}>Camera status</Text>
-          <Text style={{color:p.muted,lineHeight:20}}>Experimental read-only HM1 session. Connect first, then read identity and status. No print or shutter command is sent.</Text>
+          <Text style={{color:p.muted,lineHeight:20}}>Read-only HM1 status. Refreshes while connected and idle in the foreground. No print or shutter command is sent.</Text>
           <Pill icon="refresh-outline" disabled={deviceBusy||!activeDevice?.connected} onPress={()=>void refreshCameraStatus()}>Read camera status</Pill>
           {cameraStatus&&cameraStatus.id===activeId&&activeDevice?.connected&&<View accessibilityLiveRegion="polite" style={{gap:7}}>
             <Text style={{color:p.text,fontWeight:'700'}}>{cameraStatus.data.manufacturer} {cameraStatus.data.model} · firmware {cameraStatus.data.firmware}</Text>
             <Text style={{color:p.text}}>Reported image size: {cameraStatus.data.imageWidth} × {cameraStatus.data.imageHeight}</Text>
             <Text style={{color:p.text}}>Reported image limit: {cameraStatus.data.reportedImageLimit} bytes</Text>
-            <Text style={{color:p.text}}>Possible film remaining: {cameraStatus.data.filmRemainingCandidate} (verify on camera)</Text>
+            <Text style={{color:p.text}}>Film remaining: {filmCount===null?'Unknown — check camera':filmCount}</Text>
             <Text style={{color:p.text}}>Battery codes: {cameraStatus.data.batteryStateCode} / {cameraStatus.data.batteryLevelCode} (not a percentage)</Text>
-            <Text style={{color:p.muted}}>Printer flags: 0x{cameraStatus.data.printerFlags.toString(16).padStart(2,'0')}. One read, not continuous telemetry.</Text>
+            <Text style={{color:p.muted}}>Printer flags: 0x{cameraStatus.data.printerFlags.toString(16).padStart(2,'0')}. Last status read.</Text>
           </View>}
         </View>}
         {Platform.OS==='android'&&<View style={{backgroundColor:p.surface,borderRadius:20,padding:16,gap:10,marginTop:16}}>
@@ -639,6 +657,7 @@ function Workspace() {
         const capture=item.local?.capture;
         loadPhoto(uri,capture?{origin:'archive',eventTime:localStampNow(),confirmedCapture:capture.local,confirmedOffset:capture.offset}:
           {origin:item.local?.sources.includes('camera-export')?'instax':item.device?'gallery':'file',eventTime:localStampNow(),libraryDate:item.device?.date,fileModified:item.local?.sourceDate});
+        if(item.local){const known=item.local.metadata?.exifPresent?item.local.metadata:item.local.sourceMetadata;sourceMetadataRef.current={uri,originalUri:item.local.uri,metadata:known??(item.local.sources.includes('remote-postview')?{exifPresent:false,make:'FUJIFILM',model:'Instax mini LiPlay (remote capture)'}:undefined)};}
         editorReturn.current='gallery';selectNav('editor');show('Photo opened from Gallery. The stored original is unchanged.');
       }}/>}
       {screen==='remote'&&<RemoteShooting layout={remoteLayout} scrollMemory={scrollMemory} device={activeDevice} deviceBusy={deviceBusy} onPreview={startCameraPreview} onSavePostview={saveHm1Postview} onGallery={()=>selectNav('gallery')} onBack={()=>selectNav('home')} onDevices={()=>selectNav('devices')} onEdit={(uri,shutterTime)=>{setArchiveQr(null);setStickers([]);setSelectedSticker(null);setCaption('');setFilter('normal');loadPhoto(uri,{origin:'remote-demo',eventTime:shutterTime});selectNav('editor');show('Local demo image loaded. No remote camera capture occurred.');}}/>}
@@ -761,7 +780,7 @@ function Workspace() {
       {Boolean(message)&&<TouchableOpacity onPress={()=>setMessage('')} style={[styles.message,screen==='editor'&&{backgroundColor:p.surfaceHigh},screen==='editor'&&{left:editorLayout.tools.x+8,right:mainWidth-editorLayout.tools.x-editorLayout.tools.width+8,bottom:Math.max(8,viewportHeight-editorLayout.tools.y-editorLayout.tools.height+8)}]}><Ionicons name="information-circle-outline" color={p.primary} size={21}/><Text style={{fontSize:12,color:p.text,flex:1}}>{message}</Text><Ionicons name="close" color={p.text} size={16}/></TouchableOpacity>}
       </Animated.View>
       {printedPhotoReview&&<PrintedPhotoReview device={printedPhotoReview} connected={activeId===printedPhotoReview.id&&!!activeDevice?.connected&&!deviceBusy} onReceive={startPrintedPhotoReceive} onSave={saveHm1PrintedTransfer} onClose={()=>setPrintedPhotoReview(null)} onGallery={()=>{setPrintedPhotoReview(null);selectNav('gallery');}}/>}
-      {printReview&&<PrintReview layout={printReview.layout} jpeg={printReview.jpeg} device={printReview.device} connected={activeId===printReview.device.id&&!!activeDevice?.connected&&!deviceBusy} onPrint={startCameraPrint} onSave={saveHm1PrintedCopy} onClose={()=>setPrintReview(null)}/>}
+      {printReview&&<PrintReview layout={printReview.layout} jpeg={printReview.jpeg} device={printReview.device} connected={activeId===printReview.device.id&&!!activeDevice?.connected&&!deviceBusy} onPrint={startCameraPrint} onSave={result=>saveHm1PrintedCopy(result,printReview.sourceMetadata)} onClose={()=>setPrintReview(null)}/>}
       <Onboarding visible={tourVisible} onFinish={finishTour}/>
       <StickerLibrary visible={libraryOpen} ready={libraryReady} library={library} onChange={setLibrary} onClose={()=>setLibraryOpen(false)} onAdd={addLibrarySticker} inUse={stickerInUse} incoming={incomingStickers} onGalleryImported={()=>{setLibraryOpen(false);selectNav('gallery');}}/>
     </View>
@@ -778,14 +797,8 @@ const makeStyles=(p:ThemePalette)=>StyleSheet.create({
   roundDark:{backgroundColor:p.surfaceHigh,borderColor:p.outline},
   roundSelected:{backgroundColor:p.container},
   heroTitle:{fontSize:47,lineHeight:52,fontWeight:'800',letterSpacing:-2,marginTop:20,marginBottom:24,color:p.text},
-  heroCard:{height:315,borderRadius:38,backgroundColor:p.container,padding:16,overflow:'hidden',justifyContent:'space-between',alignItems:'flex-start'},
+  heroCard:{minHeight:315,gap:14,borderRadius:38,backgroundColor:p.container,padding:16,overflow:'hidden',justifyContent:'space-between',alignItems:'flex-start'},
   connectionBadge:{backgroundColor:p.surfaceHigh,paddingVertical:11,paddingHorizontal:16,borderRadius:30,zIndex:2},
-  printerShape:{width:'100%',height:126,borderRadius:85,backgroundColor:'#F4F4F4',borderWidth:1,borderColor:'#E4E4E4',alignItems:'center',justifyContent:'center',shadowColor:'#000',shadowOpacity:.15,shadowRadius:13,elevation:4},
-  printerGlow:{width:'72%',height:43,backgroundColor:'#E8E8E8',borderRadius:60,flexDirection:'row',justifyContent:'space-between',alignItems:'center',paddingHorizontal:28},
-  printerLED:{width:11,height:11,borderRadius:6,backgroundColor:'#FFFFFF',borderWidth:1,borderColor:'#DFDFDF'},
-  printerLine:{position:'absolute',bottom:10,width:'54%',height:2,backgroundColor:'#E9E9E9',borderRadius:2},
-  inkRow:{position:'absolute',bottom:20,left:18,flexDirection:'row',gap:7},
-  ink:{height:43,width:18,borderRadius:9,borderTopWidth:12,borderTopColor:'#F3F3F3'},
   actionRow:{flexDirection:'row',gap:6,marginTop:8},
   actionCard:{flex:1,minWidth:0,height:151,backgroundColor:p.surface,borderRadius:34,padding:20,justifyContent:'space-between'},
   actionText:{fontWeight:'700',fontSize:18,lineHeight:21,color:p.text},

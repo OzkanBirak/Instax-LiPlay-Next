@@ -36,7 +36,7 @@ const OBSERVED_POSTVIEW_CHUNK=9880;
  * Only explicit, observed flash settings with zero timer/reserved bytes.
  * No nonzero hardware timer, printing, generic writes or ambiguous-command retries.
  * Only the observed explicit 02 busy responses are polled.
- * The native caller owns the socket exclusively and always closes it. */
+ * The native caller owns the socket exclusively and closes it on uncertain outcomes. */
 export function parseHm1Preview(p:Packet):Uint8Array|null {
  if(p.direction!=='response'||p.opcode!==O.LIVE_VIEW_RECEIVE)throw Error('Unexpected preview response.');
  const v=p.payload;

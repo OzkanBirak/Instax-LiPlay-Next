@@ -1,3 +1,4 @@
+import {deviceCopyMessage,type GalleryItem} from './gallery/model';
 import {useAppTheme,type ThemePalette} from './AppTheme';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {AppState,Image,Modal,ScrollView,StyleSheet,View,useWindowDimensions} from 'react-native';
@@ -7,11 +8,12 @@ import {C,type DeviceProfile,type PrintLayout} from './theme';
 import {previewDataUri} from './protocol/hm1Preview';
 import type {PrintOptions,PrintProgress,PrintResult} from './protocol/hm1Print';
 
-type Props={layout?:PrintLayout;jpeg:Uint8Array;device:DeviceProfile;connected:boolean;onPrint:(device:DeviceProfile,jpeg:Uint8Array,options:PrintOptions)=>Promise<PrintResult>;onSave:(result:PrintResult)=>Promise<unknown>;onClose:()=>void};
+type Props={layout?:PrintLayout;jpeg:Uint8Array;device:DeviceProfile;connected:boolean;onPrint:(device:DeviceProfile,jpeg:Uint8Array,options:PrintOptions)=>Promise<PrintResult>;onSave:(result:PrintResult)=>Promise<GalleryItem>;onClose:()=>void};
 export default function PrintReview({layout='full-bleed',jpeg,device,connected,onPrint,onSave,onClose}:Props){
  const {palette:p,reducedMotion}=useAppTheme();
  const s=React.useMemo(()=>makeS(p),[p]);
  const [progress,setProgress]=useState<PrintProgress|null>(null),[result,setResult]=useState<PrintResult|null>(null);
+ const [saveMessage,setSaveMessage]=useState('');
  const [error,setError]=useState(''),[cancelled,setCancelled]=useState(false),[saved,setSaved]=useState(false),[saving,setSaving]=useState(false);
  const started=useRef(false),active=useRef(false),controller=useRef<AbortController|null>(null),committed=useRef(false),saveLock=useRef(false);
  const uri=useMemo(()=>previewDataUri(jpeg),[jpeg]);
@@ -31,7 +33,7 @@ export default function PrintReview({layout='full-bleed',jpeg,device,connected,o
  };
  const cancel=()=>{if(active.current&&!committed.current){controller.current?.abort();setCancelled(true);}};
  const close=()=>{if(!active.current&&!saveLock.current)onClose();};
- const save=async()=>{if(!result||saveLock.current||saved)return;saveLock.current=true;setSaving(true);try{await onSave(result);setSaved(true);}catch(e){setError('Printed copy could not be saved: '+String(e));}finally{saveLock.current=false;setSaving(false);}};
+ const save=async()=>{if(!result||saveLock.current||saved)return;saveLock.current=true;setSaving(true);try{const item=await onSave(result);setSaveMessage(deviceCopyMessage(item));setSaved(true);}catch(e){setError('Printed copy could not be saved: '+String(e));}finally{saveLock.current=false;setSaving(false);}};
  const busy=progress!==null;
  const label=progress?.stage==='checking'?'Checking camera and film…':progress?.stage==='uploading'?'Uploading image · '+progress.sent+' / '+progress.total:progress?.stage==='committing'?'Sending single print request…':progress?.stage==='printing'?'Waiting for film count confirmation…':'';
  return <Modal visible animationType={reducedMotion?"none":"fade"} transparent onRequestClose={close}>
@@ -52,7 +54,7 @@ export default function PrintReview({layout='full-bleed',jpeg,device,connected,o
     {!busy&&!result&&!error&&<Pressable accessibilityRole="button" disabled={!connected||started.current} onPress={()=>void initiate()} style={[s.primary,(!connected||started.current)&&{opacity:.45}]}><Text style={s.primaryText}>{connected?'Confirm and print 1 sheet':'Reconnect camera first'}</Text></Pressable>}
     {busy&&!committed.current&&<Pressable accessibilityRole="button" disabled={cancelled} onPress={cancel} style={s.secondary}><Text style={s.white}>Cancel before print</Text></Pressable>}
     {result&&!saved&&<Pressable accessibilityRole="button" disabled={saving} onPress={()=>void save()} style={s.primary}><Text style={s.primaryText}>{saving?'Saving…':'Photo ejected correctly — save printed copy'}</Text></Pressable>}
-    {saved&&<Text style={s.white}>Exact uploaded JPEG saved to Gallery as Printed.</Text>}
+    {saved&&<Text style={s.white}>{saveMessage}</Text>}
     {!busy&&<Pressable accessibilityRole="button" disabled={saving} onPress={close} style={s.secondary}><Text style={s.white}>{started.current?'Close':'Cancel'}</Text></Pressable>}
    </ScrollView>
   </View></View>
