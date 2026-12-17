@@ -7,7 +7,7 @@ import * as ImagePicker from 'expo-image-picker';
 import * as Sharing from 'expo-sharing';
 import { captureRef } from 'react-native-view-shot';
 import { C, DEFAULT_PRESETS, HEIGHT, WIDTH, uid, type BorderName, type DeviceProfile, type FilterName, type FramePreset, type Sticker } from './theme';
-import { connectDevice, disconnectDevice, discoverPaired, subscribeDisconnected, readCameraStatus, runCameraPreview } from './deviceTransport';
+import { connectDevice, disconnectDevice, discoverPaired, subscribeDisconnected, readCameraStatus, runCameraPreview, runCameraPrint } from './deviceTransport';
 import BleResearchPanel from './BleResearchPanel';
 import DesktopStatusPanel,{hasDesktopStatus} from './DesktopStatusPanel';
 import type {LiPlayStatus} from './protocol/liplayStatusSession';
@@ -20,12 +20,15 @@ import MiniFilms from './MiniFilms';
 import SoundArchive from './SoundArchive';
 import Gallery from './gallery/Gallery';
 import {useGalleryPalette} from './gallery/palette';
-import {importGalleryPhoto,saveHm1Postview} from './gallery/store';
+import {importGalleryPhoto,saveHm1Postview,saveHm1PrintedCopy} from './gallery/store';
 import ArchiveQr from './ArchiveQr';
 import { qrRuns, verifyPrintQr, type QrLayout } from './soundArchive';
 import { finalizeNativeAnnotations, readArchiveMedia } from './archiveStorage';
 import { readExifCapture } from './soundArchive';
 import {preparePrintJpeg} from './printJpeg';
+import {prepareNativePrint} from './printImage';
+import PrintReview from './PrintReview';
+import type {PrintOptions,PrintResult} from './protocol/hm1Print';
 import {automaticStamp,editedPhotoName,type PhotoTiming,type AutomaticStamp,type StampSource} from './photoTiming';
 import {saveEditedPhoto,readLibraryPhotoDate} from './photoSave';
 import AnnotationOverlay from './AnnotationOverlay';
@@ -126,6 +129,7 @@ function Workspace() {
   const timingRevision=useRef(0);
   const [metadataPending,setMetadataPending]=useState(false);
   const [saving,setSaving]=useState(false);
+  const [printReview,setPrintReview]=useState<{jpeg:Uint8Array;device:DeviceProfile}|null>(null);
   const savingRef=useRef(false);
   // Keep metadata associated with the selected original, never the filtered copy.
   const loadPhoto=useCallback((uri:string,timing:PhotoTiming)=>{
@@ -382,14 +386,24 @@ function Workspace() {
       deviceBusyRef.current=false;setDeviceBusy(false);
     }
   };
+  const startCameraPrint=async(device:DeviceProfile,jpeg:Uint8Array,options:PrintOptions):Promise<PrintResult>=>{
+    if(Platform.OS!=='android'||deviceBusyRef.current||activeId!==device.id||!activeDevice?.connected)throw Error('Connect the selected camera before printing.');
+    deviceBusyRef.current=true;setDeviceBusy(true);setCameraStatus(null);
+    try{return await runCameraPrint(device,jpeg,options);}
+    finally{
+      setDevices(list=>list.map(d=>d.id===device.id?{...d,connected:false}:d));
+      setActiveId(id=>id===device.id?null:id);deviceBusyRef.current=false;setDeviceBusy(false);
+    }
+  };
   const applyPreset=(p:FramePreset)=>{const layers:Sticker[]=[];for(const layer of p.stickers||[]){const asset=library.find(x=>x.id===layer.assetId);if(!asset){show('A sticker used by this frame is missing. Restore the sticker library first.');return;}layers.push({...layer,uri:asset.uri,name:asset.name});}setStickers(layers);setSelectedSticker(null);setBorder(p.border);setBorderColor(p.color);setCaption(p.caption);setFilter(p.filter);setScreen('editor');show(p.name+' applied.');};
   const saveFrame=()=>{
     const preset:FramePreset={id:uid(),name:frameName.trim()||'New frame',border,color:borderColor,caption,filter,stickers:stickers.map(st=>({...st,uri:''}))};
     setPresets(list=>[...list,preset]);show('Frame saved. Assign it on the Shortcuts screen.');
   };
   const updateShortcut=(slot:number,p:FramePreset)=>setShortcuts(old=>old.map((v,i)=>i===slot?{frameId:p.id,filter:p.filter}:v));
-  const exportImage=async(destination:'save'|'share'|'jpeg'='save')=>{
-    if(savingRef.current)return;
+  const exportImage=async(destination:'save'|'share'|'jpeg'|'print'='save')=>{
+    if(savingRef.current||printReview)return;
+    if(destination==='print'&&(Platform.OS!=='android'||!activeDevice?.connected||deviceBusyRef.current||!photo)){show('Connect your HM1 camera in Devices and select a photo first.');return;}
     savingRef.current=true;setSaving(true);
     try {
       const name=editedPhotoName(new Date(),uid());
@@ -434,6 +448,7 @@ function Workspace() {
         for(const st of stickers)await new Promise<void>((resolve,reject)=>Image.getSize(st.uri,()=>resolve(),()=>reject(Error('A sticker file is missing or unreadable.'))));
         const uri=await captureRef(previewRef,{format:'png',quality:1,result:'tmpfile',width:WIDTH,height:HEIGHT});
         const finished=ink.length||stampLayout||archiveQr?await finalizeNativeAnnotations(uri,ink,stampLayout,archiveQr):uri;
+        if(destination==='print'){const jpeg=await prepareNativePrint(finished,archiveQr);setPrintReview({jpeg,device:activeDevice!});return;}
         if(destination==='save'){await saveEditedPhoto(finished,name);try{await importGalleryPhoto({uri:finished,name,mime:'image/png'},{source:'studio-export',kinds:['edited'],width:WIDTH,height:HEIGHT});show('Edited photo saved to your photo library and Gallery (600 × 800 PNG).');}catch{show('Edited photo saved to your photo library, but Gallery could not save its copy.');}}
         else{if(!await Sharing.isAvailableAsync())throw Error('Sharing is unavailable on this device.');await Sharing.shareAsync(finished,{mimeType:'image/png',dialogTitle:'Share the 600 × 800 Instax design'});show('The edited image is ready in the share sheet.');}
       }
@@ -572,10 +587,10 @@ function Workspace() {
         <SectionHeading title="Camera feature status" caption="Capture evidence is not live hardware verification."/>
         {([['Connection and framing',['transport','framing']],['Battery and film count',['statusRead']],['Direct print',['imageUpload','printCommit']],['Live camera preview',['liveView']],['Remote shutter and photo retrieval',['remoteCapture']],['Physical shortcuts',['customFrameWrite','physicalShortcuts']],['Printed image transfer',['mediaDatabase','imageReceive']],['Sound and camera QR',['audioRead','nativeQr']]] as [string,Capability[]][]).map(([label,keys])=>{
           const states=keys.map(key=>LIPLAY_CAPABILITIES[key]);const verified=states.every(state=>state==='verified');
-          return <View key={label} style={[styles.settingRow,{flexWrap:'wrap',gap:8}]}><Text style={{fontSize:14,color:C.ink,fontWeight:'600',flexShrink:1}}>{label}</Text><Text style={{fontSize:12,color:C.muted}}>{verified?'Verified evidence':keys.includes('statusRead')?'Capture-backed read-only test':keys.includes('framing')?'SPP framing observed':keys.includes('liveView')?'HM1 3.09 demonstrated':keys.includes('remoteCapture')?'HM1 3.09 demonstrated':states.includes('unknown')?'Unknown / blocked':'Research only / blocked'}</Text></View>;
+          return <View key={label} style={[styles.settingRow,{flexWrap:'wrap',gap:8}]}><Text style={{fontSize:14,color:C.ink,fontWeight:'600',flexShrink:1}}>{label}</Text><Text style={{fontSize:12,color:C.muted}}>{verified?'Verified evidence':keys.includes('statusRead')?'Capture-backed read-only test':keys.includes('framing')?'SPP framing observed':keys.includes('liveView')?'HM1 3.09 demonstrated':keys.includes('remoteCapture')?'HM1 3.09 demonstrated':keys.includes('printCommit')?'HM1 3.09 experimental print':states.includes('unknown')?'Unknown / blocked':'Research only / blocked'}</Text></View>;
         })}
         <BleResearchPanel/>
-        <Text style={styles.notice}>Android enables read-only status and experimental preview, digital shutter and post-view retrieval on HM1 3.09. Linux Electron has a read-only status test. Flash and a phone-side self-timer are available during HM1 preview; hardware timer writes, printing and camera archive transfer remain disabled.</Text>
+        <Text style={styles.notice}>Android enables read-only status and experimental preview, digital shutter and post-view retrieval on HM1 3.09. Linux Electron has a read-only status test. Flash and a phone-side self-timer are available during HM1 preview; experimental Direct Printing is available in Print Studio. Hardware timer writes and camera archive transfer remain disabled.</Text>
       </RememberedScroll>}
       {screen==='gallery'&&<Gallery onBack={()=>selectNav('home')} onEdit={(uri,item)=>{
         setArchiveQr(null);setStickers([]);setSelectedSticker(null);setCaption('');setFilter('normal');setLookStack([]);setLookHistory([]);
@@ -655,7 +670,7 @@ function Workspace() {
         {archiveQr&&<View style={{gap:8}}><Text style={{color:C.neon,fontWeight:'700'}}>Sound Archive QR · Drive folder</Text><Pill outline onPress={()=>setArchiveQr(null)}>Remove QR</Pill></View>}
         <Text style={styles.editorLabel}>PHOTO AREA · 600 × 800</Text>
         <TextInput placeholder="Print caption..." placeholderTextColor="#888888" value={caption} onChangeText={setCaption} style={styles.darkInput}/>
-        <View style={{flexDirection:'row',flexWrap:'wrap',gap:10,marginTop:14}}><Pill onPress={()=>void exportImage('save')} icon="download-outline">{saving?'Saving photo...':'Save Photo'}</Pill>{Platform.OS==='web'&&<Pill dark outline onPress={()=>void exportImage('jpeg')} icon="download-outline">Prepare Print JPEG</Pill>}{Platform.OS!=='web'&&<Pill dark outline onPress={()=>void exportImage('share')} icon="share-outline">Share PNG</Pill>}<Pill dark outline onPress={()=>show('Camera print commands are not verified; printing is safely disabled.')} icon="print-outline">Print</Pill></View>
+        <View style={{flexDirection:'row',flexWrap:'wrap',gap:10,marginTop:14}}><Pill onPress={()=>void exportImage('save')} icon="download-outline">{saving?'Saving photo...':'Save Photo'}</Pill>{Platform.OS==='web'&&<Pill dark outline onPress={()=>void exportImage('jpeg')} icon="download-outline">Prepare Print JPEG</Pill>}{Platform.OS!=='web'&&<Pill dark outline onPress={()=>void exportImage('share')} icon="share-outline">Share PNG</Pill>}<Pill dark outline disabled={saving||deviceBusy||Platform.OS!=='android'||!photo} onPress={()=>void exportImage('print')} icon="print-outline">Print</Pill></View>
         <View style={{height:30}}/>
       </>}/>}
       {screen==='frames'&&<RememberedScroll key="frames" memory={scrollMemory} slot="frames" contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
@@ -698,6 +713,7 @@ function Workspace() {
       {!railWidth&&screen!=='connect'&&screen!=='editor'&&screen!=='remote'&&screen!=='gallery'&&Navigation}
       {Boolean(message)&&<TouchableOpacity onPress={()=>setMessage('')} style={[styles.message,screen==='editor'&&{backgroundColor:'#4B4B4B'},screen==='editor'&&{left:editorLayout.tools.x+8,right:mainWidth-editorLayout.tools.x-editorLayout.tools.width+8,bottom:Math.max(8,viewportHeight-editorLayout.tools.y-editorLayout.tools.height+8)}]}><Ionicons name="information-circle-outline" color={C.neon} size={21}/><Text style={{fontSize:12,color:C.white,flex:1}}>{message}</Text><Ionicons name="close" color={C.white} size={16}/></TouchableOpacity>}
       </View>
+      {printReview&&<PrintReview jpeg={printReview.jpeg} device={printReview.device} connected={activeId===printReview.device.id&&!!activeDevice?.connected&&!deviceBusy} onPrint={startCameraPrint} onSave={saveHm1PrintedCopy} onClose={()=>setPrintReview(null)}/>}
       <Onboarding visible={tourVisible} onFinish={finishTour}/>
       <StickerLibrary visible={libraryOpen} ready={libraryReady} library={library} onChange={setLibrary} onClose={()=>setLibraryOpen(false)} onAdd={addLibrarySticker} inUse={stickerInUse} incoming={incomingStickers} onGalleryImported={()=>{setLibraryOpen(false);selectNav('gallery');}}/>
     </View>

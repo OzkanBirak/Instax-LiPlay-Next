@@ -71,7 +71,7 @@ export const TOUR_PAGES:TourPage[]=[
     "tag": "GET STARTED",
     "title": "Your next\ninstant starts here.",
     "body": "Explore freely or open the pairing guide from Devices. Android Bluetooth Classic is experimental; desktop has no native Bluetooth bridge.",
-    "note": "Direct camera printing and hardware shortcut writes are disabled. No permissions or account required for this tour.",
+    "note": "Direct camera printing is an experimental Android HM1 3.09 trial. Hardware shortcut writes remain disabled. No permissions or account required for this tour.",
     "color": "#FFFF1E",
     "hero": "Ready to explore",
     "items": [

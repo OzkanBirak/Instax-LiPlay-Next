@@ -19,7 +19,7 @@
 | Nobara desktop | Electron one-shot Classic status via paired BlueZ device; regular-browser GATT property probe | Physical validation, persistent transport and operation-specific sessions |
 | Native iOS | Generic fallback for some modules | Separate build, Bluetooth/accessory restrictions and native photo library integration |
 
-These are intentionally separate capabilities. Even an open SPP socket or discovered BLE service does not prove that commands work; only the narrow capture-backed status and Android preview/shutter/post-view and explicit zero-timer flash paths are enabled; a local phone-side self-timer schedules the existing shutter without an additional camera command. Raw, nonzero hardware timer writes, print and generic archive media operations remain blocked. The protocol state lives in `src/protocol/capabilities.ts`. Never simply change flags to `verified`.
+These are intentionally separate capabilities. Even an open SPP socket or discovered BLE service does not prove that commands work; only the narrow capture-backed status and Android preview/shutter/post-view and explicit zero-timer flash paths are enabled; a local phone-side self-timer schedules the existing shutter without an additional camera command. The separate Android HM1 3.09 direct-print trial uses captured Classic SPP commands; physical Next print acceptance is pending. Raw, nonzero hardware timer writes, generic print and archive media operations remain blocked. The protocol state lives in `src/protocol/capabilities.ts`. Never simply change flags to `verified`.
 
 ## 2. Prepare your devices
 
@@ -129,7 +129,7 @@ The exact folder varies by One UI. If no raw log is included, extract the report
 | --- | --- | --- |
 | 01 | Pair once and verify registration | SDP/service UUID, channel or ATT service/characteristics, direction, transport, pairing outcome (not keys/code) |
 | 02 | Reconnect, view status | Exact handshake, status requests/replies and battery/film compared to camera UI |
-| 03 | Direct print one known chart | Source/JPEG properties, actual negotiated limits, chunks/index/ACK, commit/result, film before/after; never repeat ambiguous commit |
+| 03 | Direct print one known chart | Official-app capture and physical print confirmed; Next trial ready for acceptance, never repeat ambiguous commit |
 | 04A | Start remote live view, stop | Preflight, frame type, response timing, frame assembly and stop |
 | 04B | Flash then timer independently; shutter once | Settings semantics, post-view length and sequence, no accidental print |
 | 05 | Change each physical shortcut separately | Slot selection and frame/image/mask data; actual physical button effect |
@@ -159,7 +159,7 @@ Wireshark: open the private snoop. Display filters `btsdp`, `btrfcomm`, `btl2cap
 
 - Official app > export/transfer a printed image > Android share to LiPlay Next (review and choose printed transfer), or Gallery > Import > Printed camera transfers. For untouched SD photos use Original image files instead. Gallery's labels indicate selected provenance, not live receipt.
 - Use Gallery > Device (Android photo permission or selected-photo access); other platforms use file picker. Open viewer > Export original photo; select Add sound, confirm matching recording, play/seek/export. Use Sound Archive ZIP backups; do not delete original media.
-- Print Studio > import original, edit, Save Photo (PNG, also Gallery), or on web Prepare Print JPEG. Move the exported file to the phone and use official direct print. The Next Print action is blocked.
+- Print Studio > import original, edit, Save Photo (PNG, also Gallery), or on web Prepare Print JPEG. Move the exported file to the phone and use official direct print. On Android HM1 3.09, Print Studio > Print opens a separate one-sheet review and experimental printing flow; see [Direct Printing](DIRECT_PRINT.md).
 - Test Drive QR with a new synthetic file and an intended recipient, following docs/SOUND_ARCHIVE.md; native camera QR and native OAuth are not available. Old QR targets remain the manufacturer's URLs.
 
 ## 7. Interface and theme validation
@@ -224,3 +224,5 @@ Start with 01/02 and 09; these cost no film. Next, one direct print and remote c
 - Chrome Web Bluetooth: https://developer.chrome.com/docs/capabilities/bluetooth
 - Expo local app development: https://docs.expo.dev/guides/local-app-development/
 - In-repo: HARDWARE_VALIDATION.md, PROTOCOL.md, REMOTE_SHOOTING.md, FIRMWARE_3_09_RESEARCH.md, COMMUNITY_REPOSITORY_REVIEW.md, GALLERY.md and SOUND_ARCHIVE.md.
+
+**Direct-print update:** the official-app HM1 3.09 trace now establishes the complete Classic SPP image upload/print sequence. See [the restricted trial and owner test](DIRECT_PRINT.md). The generic capability flags remain unchanged.

@@ -85,7 +85,7 @@ export default function SoundArchive({onApply}:{onApply:(photoUri:string,qr:QrLa
       <Check label="I have verified that both original files and the manifest are in this Drive folder and that the intended viewers can access it." checked={confirmed} disabled={busy||!archive||!saved||!link.trim()} onChange={setConfirmed}/>
       <Action label="Add Drive QR to Print Editor" disabled={busy||!photo||!archive||!saved||!confirmed||!link.trim()} onPress={()=>{try{onApply(photo!.uri,buildQr(driveFolderLink(link)),archive!.capture);}catch(e){setMessage(String(e));}}}/>
       <LegacySoundLookup key={(archive?.id||'none')+'|'+(confirmed?link:'')} disabled={busy} verifiedDriveLink={confirmed&&saved&&archive?link:null} captureId={archive?.id||null}/>
-      <Text style={s.body}>New QR only. Existing Fujifilm QR codes cannot be redirected. Hardware printing remains disabled; export a 600 × 800 PNG for the official app.</Text>
+      <Text style={s.body}>New QR only. Existing Fujifilm QR codes cannot be redirected. Experimental Android HM1 printing verifies the new QR in the prepared JPEG; you can also export a 600 × 800 PNG for the official app.</Text>
       {!!message&&<Text accessibilityLiveRegion="polite" style={s.status}>{message}</Text>}
     </View>}
   </View>;

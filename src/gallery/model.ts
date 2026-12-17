@@ -2,7 +2,7 @@ import type {PreviewRotation} from '../previewOrientation';
 // Gallery entries are content-addressed. Categories are independent, not mutually exclusive.
 export const GALLERY_KINDS = ['printed', 'sound', 'transferred', 'edited'] as const;
 export type GalleryKind = typeof GALLERY_KINDS[number];
-export type GallerySource = 'camera-export' | 'device-import' | 'studio-export' | 'sound-archive' | 'camera-session' | 'remote-postview';
+export type GallerySource = 'camera-export' | 'device-import' | 'studio-export' | 'sound-archive' | 'camera-session' | 'remote-postview' | 'hm1-print';
 export type MediaFile = { hash: string; name: string; mime: string; extension: string; size: number };
 export type GalleryCapture = { local: string; offset: string | null; source: 'exif' | 'user-confirmed' };
 export type GalleryRecord = {
@@ -68,7 +68,7 @@ export function isGalleryRecord(value: unknown): value is GalleryRecord {
   return isHash(r.id) && r.photo?.hash === r.id && file(r.photo,'photo') &&
     (!r.audio || file(r.audio,'audio')) && Array.isArray(r.kinds) && r.kinds.every(k => GALLERY_KINDS.includes(k)) &&
     r.kinds.includes('sound') === !!r.audio && Array.isArray(r.sources) &&
-    r.sources.every(s => ['camera-export','device-import','studio-export','sound-archive','camera-session','remote-postview'].includes(s)) &&
+    r.sources.every(s => ['camera-export','device-import','studio-export','sound-archive','camera-session','remote-postview','hm1-print'].includes(s)) &&
     (r.postviewRotation===undefined? r.displayPhoto===undefined :
       isPostviewRotation(r.postviewRotation)&&r.sources.includes('remote-postview')&&r.photo.extension==='jpg'&&
       (r.postviewRotation===0?r.displayPhoto===undefined:!!r.displayPhoto&&r.displayPhoto.extension==='png'&&file(r.displayPhoto,'photo'))) &&

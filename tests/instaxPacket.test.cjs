@@ -468,3 +468,85 @@ test('cancel before countdown consumption, background abort, timeout, and discon
  await assert.rejects(runHm1Preview(bad,{signal:new AbortController().signal,onFrame:()=>{},takeCapture:()=>3,onCaptured:()=>assert.fail('No shot')},100),/Unsupported phone self-timer/);
  assert.ok(!bad.requests.includes(shutterFixture.pairs[0].request));
 });
+
+const {runHm1Print,hm1PrintChunk,copyCompletedHm1Print,HM1_PRINT_CHUNK,HM1_PRINT_LIMIT}=load('hm1Print');
+const printFixture=JSON.parse(fs.readFileSync(path.join(root,'fixtures/hm1-print.json'),'utf8'));
+// Structural JPEG test bytes, not a valid decoded image or private capture.
+// Android separately decodes its prepared JPEG before submitting it.
+const printJpeg=new Uint8Array(printFixture.image.bytes);
+printJpeg.set(jpegHeader.slice(0,-2));printJpeg.set([255,217],printJpeg.length-2);
+function printLink(change=(reply)=>reply,{film=5,flags=0x30,busy=2,firmware='3.09'}={}){
+ let receive,fail,subscribed=0,released=0,polls=0,commit=false;
+ const requests=[];
+ return {requests,get released(){return released;},subscribe(r,f){assert.equal(subscribed,released);subscribed++;receive=r;fail=f;return ()=>{released++;};},
+ async write(frame){
+  const i=requests.length;requests.push(frame.slice());const packet=decodeInstaxPacket(frame);let reply;
+  const status=film=>createInstaxPacket(2,bytes(0,2,flags|film,0,0,12,0,0,0,6),'response');
+  if(i<hm1.length){
+   assert.equal(packetHex(frame),hm1[i].request);reply=fromHex(hm1[i].response);
+   if(packet.opcode===2&&packet.payload[0]===2)reply=status(film);
+   if(packet.opcode===1&&packet.payload[0]===5&&firmware!=='3.09')reply=R(1,5,4,...Buffer.from(firmware));
+  }else if(packet.opcode===0x1000){assert.equal(packetHex(frame),printFixture.start.request);reply=fromHex(printFixture.start.response);}
+  else if(packet.opcode===0x1001){const index=new DataView(packet.payload.buffer,packet.payload.byteOffset).getUint32(0);assert.equal(packet.payload.length,9884);reply=fromHex(printFixture.chunkAcks[index]);}
+  else if(packet.opcode===0x1002){assert.equal(packetHex(frame),printFixture.end.request);reply=fromHex(printFixture.end.response);}
+  else if(packet.opcode===0x1080){assert.equal(packetHex(frame),printFixture.commit.request);assert.equal(commit,false);commit=true;reply=fromHex(printFixture.commit.response);}
+  else if(packet.opcode===2&&packet.payload[0]===2)reply=commit?(polls++<busy?fromHex(printFixture.busy.response):status(film-1)):status(film);
+  else assert.fail('Unexpected print opcode '+packet.opcode);
+  reply=change(reply,packet,i,fail);
+  if(reply)for(let j=0;j<reply.length;j+=3)receive(reply.slice(j,j+3));
+  return true;
+ }};
+}
+const opList=link=>link.requests.map(r=>decodeInstaxPacket(r).opcode);
+test('HM1 print fixture control checksums, six indexed 9880-byte chunks and final zero padding',()=>{
+ for(const p of [printFixture.start,printFixture.end,printFixture.before,printFixture.commit,printFixture.busy,printFixture.after])for(const hex of Object.values(p))assert.ok(validatePacket(fromHex(hex)));
+ for(const a of printFixture.chunkAcks)assert.ok(validatePacket(fromHex(a)));
+ const chunks=Array.from({length:6},(_,i)=>hm1PrintChunk(printJpeg,i));
+ const data=Buffer.concat(chunks.map(c=>Buffer.from(decodeInstaxPacket(c).payload.slice(4))));
+ assert.deepEqual(data.subarray(0,printJpeg.length),Buffer.from(printJpeg));assert.ok(data.subarray(printJpeg.length).every(x=>x===0));
+ assert.equal(data.length-printJpeg.length,2143);assert.ok(chunks.every(c=>c.length===9891));assert.throws(()=>hm1PrintChunk(printJpeg,6));
+});
+test('one confirmed HM1 print, exact upload order, observed busy polling, immutable completed image',async()=>{
+ const link=printLink(),progress=[];
+ const result=await runHm1Print(link,printJpeg,{signal:new AbortController().signal,onProgress:p=>progress.push(p)},200,1,1000);
+ assert.deepEqual(result,{filmBefore:5,filmAfter:4});
+ assert.equal(opList(link).filter(x=>x===0x1080).length,1);assert.equal(opList(link).filter(x=>x===0x1001).length,6);
+ assert.deepEqual(opList(link).slice(hm1.length),[0x1000,...Array(6).fill(0x1001),0x1002,2,0x1080,2,2,2]);
+ assert.equal(link.released,2);assert.deepEqual(copyCompletedHm1Print(result),printJpeg);
+ const copy=copyCompletedHm1Print(result);copy[0]=0;assert.equal(copyCompletedHm1Print(result)[0],255);
+ assert.throws(()=>copyCompletedHm1Print({...result}));assert.equal(progress.at(-1).stage,'printing');
+});
+test('print refuses wrong firmware, zero film, unknown flags or excess JPEG without upload',async()=>{
+ for(const args of [{firmware:'3.08'},{film:0},{flags:0x20}]){
+  const link=printLink(undefined,args);
+  await assert.rejects(runHm1Print(link,printJpeg,{signal:new AbortController().signal},40,1,100));
+  assert.ok(opList(link).every(x=>x<3));
+ }
+ const link=printLink();const large=new Uint8Array(HM1_PRINT_LIMIT+1);large.set(jpegHeader.slice(0,-2));large.set([255,217],large.length-2);
+ await assert.rejects(runHm1Print(link,large,{signal:new AbortController().signal}));assert.equal(link.requests.length,0);
+});
+test('refused chunk size, wrong index, corrupt ACK, pre-commit count change and cancellation never initiate print',async()=>{
+ const cases=[
+  (r,p)=>p.opcode===0x1000?R(0x1000,0,0,7,16):r,
+  (r,p)=>p.opcode===0x1001?R(0x1001,0,0,0,9):r,
+  (r,p)=>p.opcode===0x1002?bytes(...r.slice(0,-1),0):r,
+  (r,p,i)=>i>=hm1.length&&p.opcode===2?fromHex(printFixture.after.response):r
+ ];
+ for(const change of cases){const link=printLink(change);await assert.rejects(runHm1Print(link,printJpeg,{signal:new AbortController().signal},40,1,100));assert.ok(!opList(link).includes(0x1080));}
+ const abort=new AbortController(),link=printLink();
+ await assert.rejects(runHm1Print(link,printJpeg,{signal:abort.signal,onProgress:p=>{if(p.stage==='uploading'&&p.sent===1)abort.abort();}},40,1,100),/No print command sent/);
+ assert.equal(opList(link).filter(x=>x===0x1001).length,1);assert.ok(!opList(link).includes(0x1080));
+});
+test('ambiguous print acknowledgement, disconnect or busy deadline never resends commit',async()=>{
+ for(const change of [
+  (r,p)=>p.opcode===0x1080?null:r,
+  (r,p,i,fail)=>{if(p.opcode===0x1080){fail(Error('disconnect'));return null;}return r;},
+  (r,p)=>p.opcode===0x1080?R(0x1080,0xff):r
+ ]){
+  const link=printLink(change);
+  await assert.rejects(runHm1Print(link,printJpeg,{signal:new AbortController().signal},25,1,100),/Print may have occurred/);
+  assert.equal(opList(link).filter(x=>x===0x1080).length,1);
+ }
+ const link=printLink(undefined,{busy:999});await assert.rejects(runHm1Print(link,printJpeg,{signal:new AbortController().signal},25,2,20),/Print may have occurred/);
+ assert.equal(opList(link).filter(x=>x===0x1080).length,1);
+});

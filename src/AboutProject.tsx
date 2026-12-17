@@ -31,7 +31,7 @@ export default function AboutProject() {
       <Text style={styles.heading}>Platform support</Text>
       <Text style={styles.body}>Android uses React Native and Expo, with paired-device discovery and experimental binary Bluetooth Classic status reads. Linux Electron has a read-only RFCOMM diagnostic for an SDP-confirmed paired camera; Windows remains UI-only.</Text>
       <Text style={styles.heading}>Current limitations</Text>
-      <Text style={styles.body}>Remote shooting is available as an offline demo; live camera controls need hardware verification. Camera printing, hardware shortcut uploads, live status and USB/MTP file transfers are not enabled. Bluetooth command formats are not verified on a real LiPlay. The filter recipes are independent approximations, not original Snapseed algorithms. Physical Instax print calibration and Android device testing are pending.</Text>
+      <Text style={styles.body}>Android HM1 firmware 3.09 supports owner-tested status, remote shooting, flash and phone self-timer. Camera printing is an experimental, capture-backed Android trial awaiting physical Next validation. Hardware shortcut uploads, camera archive downloads and USB/MTP file transfers remain disabled. The filter recipes are independent approximations, not original Snapseed algorithms. Physical Instax print calibration is pending.</Text>
       <Text style={styles.heading}>Open source and community</Text>
       <Text style={styles.body}>Research sources, licenses, software dependencies and contributors are listed in Acknowledgements & Sources. You can report bugs and suggest features through Feedback & Bug Reports.</Text>
       <TouchableOpacity accessibilityRole="link" onPress={()=>void open(REPO)}>

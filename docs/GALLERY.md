@@ -28,3 +28,7 @@ Gallery uses Android 12+ system tonal colors when available and branded contrast
 - Rebuild before device testing. No live camera test is performed by unit or browser tests; direct transfer remains explicitly blocked.
 
 Design reference: [Material 3](https://developer.android.com/develop/ui/compose/designsystems/material3), [Android dynamic color](https://developer.android.com/design/ui/mobile/guides/styles/color), [adaptive layout guidance](https://developer.android.com/codelabs/adaptive-material-guidance).
+
+### Android HM1 Direct Printing
+
+Gallery > Edit photo opens the existing non-destructive Print Studio; choose Print there for the exact portrait JPEG review and one-sheet confirmation. After the camera reports the expected one-sheet decrease and the owner confirms the ejected photo, Save printed copy preserves the exact uploaded JPEG with independent Printed/Edited statuses and `hm1-print` provenance. It is not marked Transferred or claimed to be a photo downloaded from the camera. Originals remain untouched. See [Direct Printing](DIRECT_PRINT.md).

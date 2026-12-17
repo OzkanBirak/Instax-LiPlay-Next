@@ -12,6 +12,8 @@ const cache=new Map();
 let writeFail=false,renderFail=false;
 const viewCalls=[],renderedFiles=new Map();
 const testPostview={width:800,height:600,shutterTimeMs:123456};
+const testPrint={filmBefore:5,filmAfter:4};
+const printBytes=Uint8Array.from([255,216,255,24,255,217]);
 const postviewBytes=Uint8Array.from([255,216,255,42,255,217]);
 function load(name){
  const file=path.resolve(root,name+'.ts');
@@ -38,6 +40,7 @@ function load(name){
        }};
      }};
    }}};
+   if(n==='../protocol/hm1Print')return {copyCompletedHm1Print:result=>{if(result!==testPrint)throw Error('Not a completed HM1 print.');return printBytes.slice();}};
    if(n==='../protocol/hm1Preview')return {copyCompletedHm1Postview:photo=>{if(photo!==testPostview)throw Error('Not a completed HM1 shutter post-view.');return postviewBytes.slice();}};
    if(n==='../protocol/capabilities')return {requireVerified:()=>{throw Error('Hardware operation blocked: not verified');}};
    if(n==='./files')return {
@@ -50,7 +53,7 @@ function load(name){
  new Function('module','exports','require',js)(module,module.exports,req);return module.exports;
 }
 const {mediaFormat,assertMediaSize,MAX_MEDIA_BYTES,mergeRecord,visibleKinds,isGalleryRecord,localPhoto,postviewDimensions}=load('model');
-const {importGalleryPhoto,attachGalleryAudio,listGallery,importGalleryArchive,receiveCompletedCameraMedia,saveHm1Postview,rotateGalleryPostview}=load('store');
+const {importGalleryPhoto,attachGalleryAudio,listGallery,importGalleryArchive,receiveCompletedCameraMedia,saveHm1Postview,saveHm1PrintedCopy,rotateGalleryPostview}=load('store');
 const input=(name,bytes,mime)=>({name,bytes,uri:'file://fixture',mime});
 const jpeg=input('DSCF0001.JPG',[255,216,255,217],'image/jpeg'),audio=input('DSCF0001.WAV',[82,73,70,70,1],'audio/wav');
 test('canonical formats, type checks and nonempty bounded media',()=>{
@@ -145,4 +148,12 @@ test('legacy landscape post-view migrates to confirmed 90-degree default; failur
  assert.equal(isGalleryRecord({...old,postviewRotation:45}),false);
  assert.equal(isGalleryRecord({...old,postviewRotation:90}),false);
  assert.equal(isGalleryRecord({...old,postviewRotation:0,displayPhoto:r.displayPhoto}),false);
+});
+
+test('printed copy requires a completed print result and preserves uploaded bytes without claiming a camera download',async()=>{
+ await assert.rejects(saveHm1PrintedCopy({...testPrint}),/Not a completed/);
+ const record=await saveHm1PrintedCopy(testPrint);
+ assert.deepEqual(record.kinds,['printed','edited']);assert.deepEqual(record.sources,['hm1-print']);
+ assert.deepEqual(files.get(record.id),Buffer.from(printBytes));assert.ok(isGalleryRecord(record));
+ assert.equal((await saveHm1PrintedCopy(testPrint)).id,record.id);
 });

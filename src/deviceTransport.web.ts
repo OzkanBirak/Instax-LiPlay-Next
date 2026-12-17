@@ -15,3 +15,6 @@ export async function readCameraStatus(_profile:DeviceProfile):Promise<LiPlaySta
 
 import type {PreviewOptions,PreviewResult} from './protocol/hm1Preview';
 export async function runCameraPreview(_profile:DeviceProfile,_options:PreviewOptions):Promise<PreviewResult>{throw Error('Experimental live preview requires the Android native build.');}
+
+import type {PrintOptions,PrintResult} from './protocol/hm1Print';
+export async function runCameraPrint(_profile:DeviceProfile,_jpeg:Uint8Array,_options:PrintOptions):Promise<PrintResult>{throw Error('Experimental direct printing requires the Android native build.');}

@@ -1,6 +1,7 @@
 import {strFromU8} from 'fflate';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {hash,readExifCapture,type Archive} from '../soundArchive';
+import {copyCompletedHm1Print,type PrintResult} from '../protocol/hm1Print';
 import {copyCompletedHm1Postview,type CompletedHm1Postview} from '../protocol/hm1Preview';
 import {DEFAULT_PREVIEW_ROTATION,rotatePreview,type PreviewRotation} from '../previewOrientation';
 import {renderPostview} from './postviewPresentation';
@@ -58,7 +59,7 @@ async function save(photo:ByteInput,options:ImportOptions,audio?:ByteInput):Prom
     return item;
   });
 }
-export async function importGalleryPhoto(input:MediaInput,options:Omit<ImportOptions,'source'>&{source:Exclude<GallerySource,'camera-session'|'remote-postview'>}):Promise<GalleryItem> {
+export async function importGalleryPhoto(input:MediaInput,options:Omit<ImportOptions,'source'>&{source:Exclude<GallerySource,'camera-session'|'remote-postview'|'hm1-print'>}):Promise<GalleryItem> {
   return save({...input,bytes:await originalBytes(input)},options);
 }
 // Separate capture-backed trial: never accepts arbitrary bytes or implies archive support.
@@ -67,6 +68,11 @@ export async function saveHm1Postview(photo:CompletedHm1Postview,rotation:Previe
   if(!isPostviewRotation(rotation))throw Error('Invalid post-view rotation.');
   const name='HM1-postview-'+new Date(photo.shutterTimeMs).toISOString().replace(/[:.]/g,'-')+'.jpg';
   return save({name,mime:'image/jpeg',bytes},{source:'remote-postview',kinds:['transferred'],width:photo.width,height:photo.height,sourceDate:photo.shutterTimeMs,postviewRotation:rotation});
+}
+/** Called only after the owner confirms the physical ejected print. */
+export async function saveHm1PrintedCopy(result:PrintResult):Promise<GalleryItem>{
+  const bytes=copyCompletedHm1Print(result);
+  return save({bytes,name:'HM1-print-'+new Date().toISOString().replace(/[:.]/g,'-')+'.jpg',mime:'image/jpeg'},{source:'hm1-print',kinds:['edited','printed'],width:600,height:800});
 }
 export async function rotateGalleryPostview(id:string):Promise<GalleryItem>{
   return serialize(async()=>{

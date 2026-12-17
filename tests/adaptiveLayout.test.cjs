@@ -98,3 +98,16 @@ test('rotated HM1 preview fits centered in narrow, wide and folded viewfinders w
  assert.equal(orientation.previewImageGeometry(0,400,90),null);
  assert.equal(orientation.previewImageGeometry(400,NaN,90),null);
 });
+
+test('Print review renders on phone and tablet without bare native text or an implicit print',()=>{
+ for(const [width,height] of [[320,480],[390,820],[820,1000]]){
+  const imports={react:React,'react-native':{View:MockView,Text:MockText,Pressable:MockPressable,Image:MockImage,Modal:MockView,ScrollView:MockView,AppState:{currentState:'active'},StyleSheet:{create:s=>s},useWindowDimensions:()=>({width,height})},'@expo/vector-icons':{Ionicons:()=>null},'./theme':{C:{}},'./protocol/hm1Preview':{previewDataUri:()=>''}};
+  const mod={exports:{}};
+  const js=ts.transpileModule(fs.readFileSync(path.join(root,'src/PrintReview.tsx'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.React,esModuleInterop:true}}).outputText;
+  new Function('module','exports','require',js)(mod,mod.exports,name=>{assert.ok(Object.hasOwn(imports,name),'Unexpected import '+name);return imports[name];});
+  const props={jpeg:new Uint8Array(10),device:{name:'HM1'},connected:true,onPrint:()=>{throw Error('Rendering must not print');},onSave:()=>{},onClose:()=>{}};
+  const html=renderToStaticMarkup(React.createElement(mod.exports.default,props));
+  assert.match(html,/Confirm and print 1 sheet/);assert.match(html,/consumes one film sheet/);
+  assert.match(renderToStaticMarkup(React.createElement(mod.exports.default,{...props,connected:false})),/<button disabled="">.*Reconnect camera first/);
+ }
+});

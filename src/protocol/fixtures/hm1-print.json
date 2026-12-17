@@ -1,0 +1,46 @@
+{
+  "source": "Owner-provided HM1 3.09 official-app SPP excerpt, physical print confirmed; no source image bytes",
+  "image": {
+    "width": 600,
+    "height": 800,
+    "bytes": 57137,
+    "chunkSize": 9880,
+    "chunks": 6,
+    "frameBytes": 9891,
+    "paddingBytes": 2143
+  },
+  "start": {
+    "request": "4162000f1000020000000000df312b",
+    "response": "6142000c1000000000269882"
+  },
+  "chunkAcks": [
+    "6142000c100100000000003f",
+    "6142000c100100000000013e",
+    "6142000c100100000000023d",
+    "6142000c100100000000033c",
+    "6142000c100100000000043b",
+    "6142000c100100000000053a"
+  ],
+  "end": {
+    "request": "41620007100243",
+    "response": "6142000810020042"
+  },
+  "before": {
+    "request": "4162000800020250",
+    "response": "61420011000200023500000c0000000006"
+  },
+  "commit": {
+    "request": "416200071080c5",
+    "response": "614200091080000cb7"
+  },
+  "busy": {
+    "request": "4162000800020250",
+    "response": "614200080002c290"
+  },
+  "after": {
+    "request": "4162000800020250",
+    "response": "61420011000200023400000c0000000007"
+  },
+  "busyReplies": 11,
+  "commitToReadySeconds": 13.832264
+}

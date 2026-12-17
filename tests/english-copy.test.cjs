@@ -81,7 +81,7 @@ test('About project is linked from Settings and documents the prototype limitati
   assert.ok(app.includes("import AboutProject from './AboutProject'"));
   assert.ok(app.includes('<AboutProject/>'));
   assert.ok(about.includes('Version {VERSION}'));
-  assert.ok(about.includes('Camera printing, hardware shortcut uploads'));
+  assert.ok(about.includes('Camera printing is an experimental, capture-backed Android trial'));
   assert.ok(about.includes('Acknowledgements & Sources'));
   assert.ok(readme.includes('## About the project'));
   assert.equal(typeof pkg.version, 'string');
