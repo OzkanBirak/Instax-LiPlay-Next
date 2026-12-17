@@ -1,10 +1,13 @@
 import { PermissionsAndroid, Platform } from 'react-native';
 import BluetoothClassic from 'react-native-bluetooth-classic';
 import type { DeviceProfile } from './theme';
-import {readLiPlayStatus,decodeBinaryChunk,packetHex,type LiPlayStatus} from './protocol/liplayStatusSession';
+import {readLiPlayStatus,decodeBinaryChunk,packetHex,type LiPlayStatus,type ReadOnlyLink} from './protocol/liplayStatusSession';
+
+import {runHm1Preview,type PreviewOptions,type PreviewResult} from './protocol/hm1Preview';
 
 let binaryAddress:string|null=null;
 let reading=false;
+let previewing=false;
 
 async function ensurePermissions() {
   if (Number(Platform.Version) >= 31) {
@@ -23,6 +26,7 @@ export async function discoverPaired(): Promise<DeviceProfile[]> {
   return devices.filter(device => /INSTAX|LIPLAY/i.test(device.name || '')).map(device => ({ id:device.address, address:device.address, name:device.name || 'Instax LiPlay', connected:connected.has(device.address) }));
 }
 export async function connectDevice(profile:DeviceProfile):Promise<void> {
+  if(reading||previewing)throw Error('Finish the active camera operation first.');
   await ensurePermissions();
   if (!await BluetoothClassic.isBluetoothEnabled()) throw new Error('Turn on Bluetooth on your Galaxy first.');
   const bonded = await BluetoothClassic.getBondedDevices();
@@ -34,6 +38,10 @@ export async function connectDevice(profile:DeviceProfile):Promise<void> {
   // Application-level reads are explicit; no command runs on connection.
 }
 export async function disconnectDevice(profile:DeviceProfile):Promise<void> {
+  if(reading||previewing)throw Error('Finish the active camera operation first.');
+  return closeDevice(profile);
+}
+async function closeDevice(profile:DeviceProfile):Promise<void> {
   if(binaryAddress===profile.address)binaryAddress=null;
   const connected = await BluetoothClassic.getConnectedDevices();
   const device = connected.find(d=>d.address === profile.address);
@@ -47,31 +55,44 @@ export function subscribeDisconnected(listener:(address:string|null)=>void):()=>
   return ()=>{disconnected.remove();disabled.remove();};
 }
 
-/** Only the capture-backed, read-only status session can write to the binary socket.
- * No raw writer is exposed to callers. Close the socket on timeout/malformed response. */
+/** Only the private status and preview functions get the binary link. */
+async function binaryLink(profile:DeviceProfile):Promise<ReadOnlyLink>{
+  if(binaryAddress!==profile.address)throw Error('Reconnect from LiPlay Next to establish a binary socket.');
+  const device=(await BluetoothClassic.getConnectedDevices()).find(d=>d.address===profile.address);
+  if(!device||!await device.isConnected())throw Error('Camera socket closed.');
+  return {
+    write:bytes=>device.write(packetHex(bytes),'hex'),
+    subscribe:(receive,fail)=>{
+      const disconnected=subscribeDisconnected(address=>{if(!address||address===profile.address)fail(Error('Camera disconnected.'));});
+      try{
+        const data=device.onDataReceived(event=>{
+          try{receive(decodeBinaryChunk(event.data));}catch(e){fail(e instanceof Error?e:Error(String(e)));}
+        });
+        return ()=>{data.remove();disconnected();};
+      }catch(e){disconnected();throw e;}
+    }
+  };
+}
 export async function readCameraStatus(profile:DeviceProfile):Promise<LiPlayStatus>{
-  if(reading)throw Error('A camera status read is already running.');
+  if(reading||previewing)throw Error('A camera operation is already running.');
   reading=true;
-  try{
-    if(binaryAddress!==profile.address)throw Error('Reconnect from LiPlay Next to establish a binary socket.');
-    const device=(await BluetoothClassic.getConnectedDevices()).find(d=>d.address===profile.address);
-    if(!device||!await device.isConnected())throw Error('Camera socket closed.');
-    return await readLiPlayStatus({
-      write:bytes=>device.write(packetHex(bytes),'hex'),
-      subscribe:(receive,fail)=>{
-        const disconnected=subscribeDisconnected(address=>{if(!address||address===profile.address)fail(Error('Camera disconnected.'));});
-        try{
-          const data=device.onDataReceived(event=>{
-            try{receive(decodeBinaryChunk(event.data));}catch(e){fail(e instanceof Error?e:Error(String(e)));}
-          });
-          return ()=>{data.remove();disconnected();};
-        }catch(e){disconnected();throw e;}
-      }
-    });
-  }catch(e){
-    try{await disconnectDevice(profile);}catch{throw Error('Status read failed and disconnect could not be confirmed; disconnect in Android Bluetooth settings.');}
+  try{return await readLiPlayStatus(await binaryLink(profile));}
+  catch(e){
+    try{await closeDevice(profile);}catch{throw Error('Status read failed and disconnect could not be confirmed; disconnect in Android Bluetooth settings.');}
     throw e;
   }finally{reading=false;}
+}
+/** Always close this experimental socket on normal stop, cancellation, or fault.
+ * No raw request channel, implicit shutter or automatic reconnect. */
+export async function runCameraPreview(profile:DeviceProfile,options:PreviewOptions):Promise<PreviewResult>{
+  if(reading||previewing)throw Error('A camera operation is already running.');
+  previewing=true;
+  try{return await runHm1Preview(await binaryLink(profile),options);}
+  finally{
+    try{await closeDevice(profile);}
+    catch{throw Error('Preview ended but disconnect could not be confirmed; disconnect in Android Bluetooth settings.');}
+    finally{previewing=false;}
+  }
 }
 
 // Fail-closed API: no raw device writer is exposed in this release.

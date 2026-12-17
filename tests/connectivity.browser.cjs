@@ -25,6 +25,7 @@ async function main(){
    await page.getByRole('button',{name:'View Devices'}).click();
    await page.getByText('Remote Shooting',{exact:true}).last().click();
    await page.getByText('Live view unavailable',{exact:true}).waitFor();
+   assert.equal(await page.getByRole('button',{name:'Start live preview'}).count(),0,'Web must not expose Android-only preview');
    assert.equal(await page.getByText(/the\\nmoment/).count(),0,'Remote headline contains a literal escape');await page.getByRole('button',{name:'Demo shutter'}).scrollIntoViewIfNeeded();
    assert.ok(await page.getByRole('button',{name:'Demo shutter'}).isDisabled());
    await noOverflow();

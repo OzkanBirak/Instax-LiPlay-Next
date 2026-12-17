@@ -1,4 +1,4 @@
-# Remote Shooting - LiPlay 5.9.0 (70) static protocol research
+# Remote Shooting — LiPlay HM1 3.09 Bluetooth preview and static protocol research
 
 ## Evidence and scope
 
@@ -7,7 +7,7 @@ SHA-256: ed2e8170ed69d1eeffbf3705e8e638921007c31850eda3e3f659f52598cffb08.
 Three DEX files are present. The relevant request, response and task classes are in classes.dex.
 Analysis used a local DEX parser for string/type/method tables, class_data_item and code_item instruction decoding; not a string-only search and not a network capture. The code below is independently rewritten, not copied Kotlin source. The APK is not redistributed.
 
-Official documentation: https://www.instax.com/mini_liplay/en/support/howtouse/ and https://www.instax.com/mini_liplay/en/spec/. Existing InstaxBLE opcode references are independently corroborated by the APK, not by hardware.
+Official documentation: https://www.instax.com/mini_liplay/en/support/howtouse/ and https://www.instax.com/mini_liplay/en/spec/. Existing InstaxBLE opcode references were independently corroborated by the APK. The live-only subset is now confirmed by an owner-authorized official-app hardware capture; other commands remain evidence-gated.
 
 ## Request structure
 
@@ -39,7 +39,7 @@ ImageReceiveStartResponse constructor at 0x4086f8: picture type byte, signed BE 
 
 LiveViewTask.doAction (0x414a38), checkNextLiveView (0x414998) and processResponse confirm a preflight with InstaxInfo, battery and camera status, start, repeated receive calls, flash/timer settings, shutter, post-view start/data/end, optional print and stop. CAMERA_BUSY = 2. Official logic polls camera/battery state and retries certain busy responses. Our transport-independent controller requires a preflight adapter, serializes requests, validates result/opcode/length, bounds image size and sequence count, and only retries busy post-view start. It never automatically resends shutter. On fault it closes the adapter. Its polling and retry policy are a conservative implementation, not an exact reconstruction of the official startup, timing or error handling. No firmware, printing or unrelated opcodes are sent.
 
-The current UI includes a dark viewfinder, flash Auto/On/Off, 0/2/10s timer, offline demo, local sample import, countdown and Print Studio handoff. The demo uses a user-selected image, not phone camera or a simulated LiPlay connection. Device connection state alone does not enable a shutter. RemoteSession accepts an isolated fixture adapter; real hardware construction requires verified transport, framing, liveView and remoteCapture capabilities. No hardware binary adapter is implemented in this commit.
+The original offline UI included a dark viewfinder, flash Auto/On/Off, 0/2/10s timer, offline demo, local sample import, countdown and Print Studio handoff. The demo uses a user-selected image, not phone camera or a simulated LiPlay connection. Device connection state alone does not enable a shutter. RemoteSession accepts an isolated fixture adapter; real hardware construction requires verified transport, framing, liveView and remoteCapture capabilities. The fixture controller is unchanged and still does not accept a hardware adapter. The separate capture-scoped Android preview path below does not enable that controller or its settings, shutter or post-view operations.
 
 ## Required verification with the physical camera
 
@@ -51,4 +51,27 @@ The current UI includes a dark viewfinder, flash Auto/On/Off, 0/2/10s timer, off
 
 ## Tests and limitations
 
-Synthetic tests validate derived packets, flash/timer mappings, fragments, malformed lengths, post-view sequence, complete transfer, and hardware gate. They are not captured fixtures. No actual camera, binary transport or physical image was exercised. Windows/Linux have no native RFCOMM bridge. The existing device connection is only scaffolding. Hardware status remains observed, not verified.
+Synthetic tests validate derived packets, flash/timer mappings, fragments, malformed lengths, post-view sequence, complete transfer, and hardware gate. Additional tests now use captured control pairs and a synthetic JPEG, as detailed below. Linux Electron supports read-only status only; Windows and regular web have no native Classic transport. The first Android status read was validated on the physical HM1 3.09; Next live preview itself still needs device acceptance.
+
+## 17 December 2026 — owner official-app preview capture
+
+The owner exported an isolated SPP interval of a real HM1 3.09 remote preview on Galaxy A55. Source is private; the repository contains only control packets, aggregate metadata and a generated test JPEG. All 1,788 SPP rows reassemble into 926 valid packets (463 requests + 463 responses). Framing, direction, checksums, lengths and complete consumption of both byte streams were checked. The preview was bracketed by ordinary status polling.
+
+| Operation | Captured request | Captured response |
+|---|---|---|
+| Start | 41 62 00 08 82 00 00 d2 | 61 42 00 08 82 00 00 d2 |
+| First receive / busy | 41 62 00 07 82 01 d2 | 61 42 00 08 82 01 02 cf |
+| Receive | 41 62 00 07 82 01 d2 | aB, length, 8201, 00 01 00, uint16 BE JPEG length, JPEG, checksum |
+| Stop | 41 62 00 08 82 02 00 d0 | 61 42 00 08 82 02 00 d0 |
+
+431 successful receives, each one complete baseline RGB JPEG (160 × 120, 2,192–2,263 bytes), with one explicit busy result (02) immediately after start. All 431 were decoded locally; 292 distinct images by content hash. Preview start ACK to stop ACK: approximately 19.9 seconds; roughly 22 received JPEGs/s and 15 distinct images/s in this capture, not guaranteed camera performance. Successful image packets were fragmented across RFCOMM rows but the application-level transfer/end marker was 01 and frame type 00 for every observed image. The current narrow implementation intentionally rejects unknown frame types and dimensions. Two acknowledged 8000 settings writes (01 00 00 00 and 02 00 00 00) were also observed; user action/settings semantics still need targeted confirmation. No shutter or post-view traffic was observed. Raw images, hashes, addresses and trace are not published.
+
+### Android experimental preview
+
+1. From the merged main checkout, update, typecheck and run the native build or restart Metro with the existing matching development APK. Connect the camera as usual; close the official app first. Use a non-sensitive test scene.
+2. Devices > Remote Shooting > Start live preview. The implementation repeats the existing capture-backed nonserial read-only status sequence, requires the exact FUJIFILM HM1 / 3.09 identity from the same binary socket, and only sends 8200/00, 8201/empty, 8202/00. The preflight is Next's existing diagnostic, not an exact reconstruction of the official launch handshake.
+3. Strict reply matching, single outstanding exchange, bounded native write/reply deadline, checksum/length checks, baseline image dimensions and bounded explicit busy retries. Display is throttled to about 15 updates/s, suppresses repeated images, and requests no disk cache or Gallery save. Stop is sent once after an in-flight exchange completes. An ambiguous timeout/malformed reply closes the socket rather than retry or send another command. Stop ACK is required for a successful run.
+4. Test for 10–15 seconds; tap Stop live preview, then reconnect in Devices. Preview also stops on leaving the screen, app backgrounding or a 60-second trial limit (the pending exchange and stop ACK may take additional time). Android process kill or Bluetooth loss cannot guarantee a stop ACK; disconnect/reopen the camera normally if necessary. No shutter, flash/settings update, post-view, print or media write is exposed. The fixture-only full remote controller and global capability gates remain unchanged.
+5. Confirm movement, orientation, stability, stop, reconnect, and no change to film count. Report any error/blank image and a sanitized short Next-only HCI excerpt if needed. Desktop preview is not implemented by this change.
+
+For the next capture, separately perform a flash change, timer setting, and one deliberate remote digital shutter on a non-sensitive scene, including full post-view reception and exit; do not print. The shutter is never automatically retried. Then capture a single authorized direct print independently (film consumption).

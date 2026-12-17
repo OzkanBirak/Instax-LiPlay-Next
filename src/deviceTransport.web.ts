@@ -12,3 +12,6 @@ export async function writeBytes(_profile:DeviceProfile, bytes:Uint8Array):Promi
 
 import type {LiPlayStatus} from './protocol/liplayStatusSession';
 export async function readCameraStatus(_profile:DeviceProfile):Promise<LiPlayStatus>{throw Error('Use the Android native build or the Nobara read-only diagnostic.');}
+
+import type {PreviewOptions,PreviewResult} from './protocol/hm1Preview';
+export async function runCameraPreview(_profile:DeviceProfile,_options:PreviewOptions):Promise<PreviewResult>{throw Error('Experimental live preview requires the Android native build.');}

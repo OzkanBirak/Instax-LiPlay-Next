@@ -1,5 +1,5 @@
 # LiPlay HM1 SPP capture and first Bluetooth integration
-17 December 2026 — PR #2, `feature/gallery-expressive-v2`.
+17 December 2026 — PR #2 merged into `main`. Initial status capture below; see [remote preview analysis](REMOTE_SHOOTING.md#17-december-2026--owner-official-app-preview-capture) for the subsequent independent official-app session.
 
 ## Evidence and limitations
 
@@ -17,11 +17,11 @@ The supplied `spp-payloads.tsv` was a 394-row export of SPP application payloads
 | 0002 / 03,04 | Repeated history/camera-status-like replies, opaque fields kept out of user telemetry |
 | 8010 / 00 | One response, unknown meaning; not replayed |
 
-No image upload/download, print commit, remote live view/shutter, frame or shortcut write, audio or database transfer was captured. Other device traffic in the broader listing is not relevant. Do not publish raw btsnoop, serial numbers, addresses, bugreports, account tokens or personal media.
+No image upload/download, print commit, remote live view/shutter, frame or shortcut write, audio or database transfer was captured **in this initial status trace**. Other device traffic in the broader listing is not relevant. Do not publish raw btsnoop, serial numbers, addresses, bugreports, account tokens or personal media.
 
 ## Implementation
 
-Android binary secure RFCOMM, native dependency explicitly pinned to 1.73.0-rc.17 (the newer upstream release retains binary mode and removes the obsolete Java `hasConstants()` override that failed to compile against React Native 0.81; the old non-dotted rc6 lacks binary mode). On-device status is explicit and read-only; connect sends no app requests by itself. The session sends 11 allowlisted selectors, validates manufacturer/model, framing/checksum, reply opcode/selector/length and response status, and stops without automatic retry on failure. The diagnostic omits 0001/02 and 8010/00; it is not a byte-for-byte reproduction of the official handshake. No universal capability is marked verified; generic writes and all mutations remain blocked. The native library may internally fall back to a secure channel-1 socket if SDP connection fails; do not manually force unsupported channels. Android APK build and an initial live read-only hardware test have succeeded on the owner's Galaxy A55; see the results below.
+Android binary secure RFCOMM, native dependency explicitly pinned to 1.73.0-rc.17 (the newer upstream release retains binary mode and removes the obsolete Java `hasConstants()` override that failed to compile against React Native 0.81; the old non-dotted rc6 lacks binary mode). On-device status is explicit and read-only; connect sends no app requests by itself. The session sends 11 allowlisted selectors, validates manufacturer/model, framing/checksum, reply opcode/selector/length and response status, and stops without automatic retry on failure. The diagnostic omits 0001/02 and 8010/00; it is not a byte-for-byte reproduction of the official handshake. No universal capability is marked verified; generic writes, shutter, setting, media and print mutations remain blocked. A subsequent capture supports the separate experimental preview path described in REMOTE_SHOOTING.md. The native library may internally fall back to a secure channel-1 socket if SDP connection fails; do not manually force unsupported channels. Android APK build and an initial live read-only hardware test have succeeded on the owner's Galaxy A55; see the results below.
 
 Nobara uses a narrow Electron IPC to a Python Bluetooth Classic socket. It requires an already paired device named Instax/LiPlay, confirmed SPP service and matching SDP server channel. It sends the same query allowlist and closes the socket after a single read. No raw shell or command interface is exposed, no addresses or replies persisted by this diagnostic. This implementation must still be tried against the actual BlueZ adapter and camera. Normal web browsers and Windows/iOS do not gain Classic access from this change.
 
@@ -39,7 +39,7 @@ Owner-reported device test on Galaxy A55 (SM-A556E) using the native APK built f
 - Manufacturer/model: FUJIFILM HM1; firmware 3.09.
 - Reported image dimensions 600 × 800; reported candidate image limit 153600 bytes. A successful image transfer/print has not been tested.
 - Printer flags `0x35`; low nibble `5` matched the owner's confirmed five sheets remaining. This is one hardware-correlated sample, not a general proof across film levels or flag combinations.
-- Raw battery fields `3 / 100` while the camera was charging (confirmed by owner). Charging is an observed condition, not a decoded flag; neither field is established as a percentage. Compare unplugged/charging samples at similar charge and film levels before assigning meaning.
+- Raw battery fields `3 / 100` while the camera was charging (confirmed by owner). A follow-up screenshot supplied after the unplug/refresh request showed the same codes and flags, so no immediate charging distinction was established. Charging is an observed condition, not a decoded flag; neither field is established as a percentage. Compare unplugged/charging samples at similar charge and film levels before assigning meaning.
 - The app reported that the camera replied to read-only status queries. This verifies the Android Classic connection and one status exchange on this model/firmware; it does not establish persistent telemetry, desktop compatibility, printing, remote shooting, shortcuts, or media transfer.
 
 This observation is deliberately documented rather than changing the generic verification gates or enabling additional commands. No identifiers, screenshot, or raw Bluetooth capture are published here.
@@ -49,8 +49,8 @@ This observation is deliberately documented rather than changing the generic ver
 1. On Nobara update the existing PR checkout without overwriting local edits:
    ```bash
    git fetch origin
-   git switch feature/gallery-expressive-v2
-   git pull --ff-only origin feature/gallery-expressive-v2
+   git switch main
+   git pull --ff-only origin main
    npm install
    npm ls react-native-bluetooth-classic
    npm run typecheck
@@ -89,7 +89,7 @@ Start with no-film tests. On Galaxy Settings > Developer options > Bluetooth HCI
 | Trace | Action and needed evidence |
 |---|---|
 | 01-status | Connect Next and read once; camera battery/film display before/after, charging state; with official app separate captures unplugged and charging, and if possible different battery/film levels |
-| 02-remote-preview | Open remote live view, wait a few seconds, close without shutter; start/receive/stop, chunks/ACK |
+| 02-remote-preview | Official app capture analyzed; experimental Android preview implemented. Test Next on physical HM1 3.09; compare motion/orientation, stop/reconnect and film count |
 | 03-remote-shutter | Set flash and timer separately, take one digital shot; complete post-view transfer and cleanup |
 | 04-shortcuts | Assign one different synthetic frame to each of buttons 1, 2, 3 in separate captures; record physical button outcome and repeat readback if official app offers it |
 | 05-print | With explicit consent and film loaded, print one synthetic test JPEG; capture negotiation, upload chunks/index/ACK, final commit/result and film before/after. One print only; never retry uncertain commit |

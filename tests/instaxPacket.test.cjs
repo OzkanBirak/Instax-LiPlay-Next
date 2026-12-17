@@ -198,3 +198,96 @@ test('status deadline bounds a native write stalled after its response',async()=
  let receive;const link={subscribe(r){receive=r;return ()=>{};},write(){receive(Uint8Array.from(Buffer.from(hm1[0].response,'hex')));return new Promise(()=>{});}};
  await assert.rejects(readLiPlayStatus(link,25),/timed out/);
 });
+
+const {runHm1Preview,parseHm1Preview,previewDataUri}=load('hm1Preview');
+const previewFixture=JSON.parse(fs.readFileSync(path.join(root,'fixtures/hm1-preview.json'),'utf8'));
+const fromHex=s=>Uint8Array.from(Buffer.from(s,'hex'));
+const sampleJpeg=Uint8Array.from(Buffer.from(previewFixture.imageBase64,'base64'));
+function previewPacket(jpeg=sampleJpeg){
+ const data=new Uint8Array(jpeg.length+5);
+ data.set([0,1,0,jpeg.length>>8,jpeg.length&255]);data.set(jpeg,5);
+ return createInstaxPacket(OPCODES.LIVE_VIEW_RECEIVE,data,'response');
+}
+function previewLink(change=(reply)=>reply){
+ let receive,fail,subscriptions=0,releases=0,reads=0;
+ const requests=[];
+ return {requests,get subscriptions(){return subscriptions;},get releases(){return releases;},
+  subscribe(r,f){assert.equal(subscriptions,releases);subscriptions++;receive=r;fail=f;return ()=>{releases++;};},
+  async write(packet){
+   const i=requests.length;requests.push(packetHex(packet));let reply;
+   if(i<hm1.length){assert.equal(packetHex(packet),hm1[i].request);reply=fromHex(hm1[i].response);}
+   else if(packetHex(packet)===previewFixture.start.request)reply=fromHex(previewFixture.start.response);
+   else if(packetHex(packet)===previewFixture.stop.request)reply=fromHex(previewFixture.stop.response);
+   else if(packetHex(packet)===previewFixture.busy.request)reply=reads++===0?fromHex(previewFixture.busy.response):previewPacket();
+   else assert.fail('Unexpected command '+packetHex(packet));
+   reply=change(reply,i,fail);
+   if(reply)for(let at=0;at<reply.length;at+=127)receive(reply.slice(at,at+127));
+   return true;
+  }};
+}
+test('captured preview control packets and synthetic JPEG have expected checksums, dimensions and busy response',()=>{
+ for(const k of ['start','busy','stop']){
+  assert.ok(validatePacket(fromHex(previewFixture[k].request)),k);
+  assert.ok(validatePacket(fromHex(previewFixture[k].response)),k);
+ }
+ assert.equal(parseHm1Preview(decodeInstaxPacket(fromHex(previewFixture.busy.response))),null);
+ assert.deepEqual(parseHm1Preview(decodeInstaxPacket(previewPacket())),sampleJpeg);
+ assert.equal(previewDataUri(sampleJpeg),'data:image/jpeg;base64,'+previewFixture.imageBase64);
+ assert.throws(()=>parseHm1Preview(decodeInstaxPacket(R(OPCODES.LIVE_VIEW_STOP))),/Unexpected/);
+ for(const index of [1,2,4]){
+  const p=decodeInstaxPacket(previewPacket());p.payload[index]^=1;
+  assert.throws(()=>parseHm1Preview(p));
+ }
+ const bad=sampleJpeg.slice();bad[0]=0;assert.throws(()=>parseHm1Preview(decodeInstaxPacket(previewPacket(bad))),/JPEG/);
+});
+test('HM1 preview preflight, observed busy result, live JPEG, explicit stop; no setting or shutter opcodes',async()=>{
+ const controller=new AbortController(),link=previewLink();let started=0;
+ const result=await runHm1Preview(link,{signal:controller.signal,onStarted:()=>started++,onFrame:jpeg=>{assert.deepEqual(jpeg,sampleJpeg);controller.abort();}},100);
+ assert.deepEqual(result,{frames:1,reason:'stopped'});assert.equal(started,1);
+ assert.deepEqual(link.requests.slice(11),[previewFixture.start.request,previewFixture.busy.request,previewFixture.busy.request,previewFixture.stop.request]);
+ assert.equal(link.subscriptions,2);assert.equal(link.releases,2);
+});
+test('HM1 preview cancellation during start acknowledges stop without a receive',async()=>{
+ const controller=new AbortController(),link=previewLink((reply,i)=>{if(i===11)controller.abort();return reply;});
+ const result=await runHm1Preview(link,{signal:controller.signal,onFrame:()=>assert.fail('No frame expected')},100);
+ assert.deepEqual(result,{frames:0,reason:'stopped'});
+ assert.deepEqual(link.requests.slice(11),[previewFixture.start.request,previewFixture.stop.request]);
+ assert.equal(link.subscriptions,link.releases);
+});
+test('HM1 preview rejects different firmware, malformed response, duplicate, disconnect, timeout and refuses unacknowledged stop',async()=>{
+ const cases=[
+  [previewLink((reply,i)=>i===5?createInstaxPacket(1,bytes(0,5,4,51,46,49,48),'response'):reply),/restricted/,11],
+  [previewLink((reply,i)=>{if(i===11)reply[reply.length-1]^=1;return reply;}),/checksum/,12],
+  [previewLink((reply,i)=>i===11?bytes(...reply,...reply):reply),/duplicate/,12],
+  [previewLink((reply,i,fail)=>{if(i===11){fail(Error('Disconnected'));return null;}return reply;}),/Disconnected/,12],
+  [previewLink((reply,i)=>i===11?null:reply),/timed out/,12],
+  [previewLink((reply,i)=>i===13?previewPacket(bytes(255,216,255,217)):reply),/Unsupported|JPEG/,14]
+ ];
+ for(const [link,error,n] of cases){
+  await assert.rejects(runHm1Preview(link,{signal:new AbortController().signal,onFrame:()=>assert.fail('No frame expected')},20),error);
+  assert.equal(link.requests.length,n);assert.equal(link.subscriptions,link.releases);
+ }
+ const controller=new AbortController(),link=previewLink((reply,i)=>i===14?createInstaxPacket(OPCODES.LIVE_VIEW_STOP,bytes(2),'response'):reply);
+ await assert.rejects(runHm1Preview(link,{signal:controller.signal,onFrame:()=>controller.abort()},50),/refused preview stop/);
+ assert.equal(link.requests.filter(x=>x===previewFixture.stop.request).length,1);assert.equal(link.subscriptions,link.releases);
+});
+test('HM1 preview bounds busy polling and rejects an acknowledged but stalled native write',async()=>{
+ const busyLink=previewLink((reply,i)=>i>=12?fromHex(previewFixture.busy.response):reply);
+ await assert.rejects(runHm1Preview(busyLink,{signal:new AbortController().signal,onFrame:()=>assert.fail('No image')},100),/remained busy/);
+ assert.equal(busyLink.requests.length,21);assert.equal(busyLink.subscriptions,busyLink.releases);
+ const stalled=previewLink(),write=stalled.write.bind(stalled);
+ stalled.write=async packet=>{await write(packet);if(stalled.requests.length===12)return new Promise(()=>{});return true;};
+ await assert.rejects(runHm1Preview(stalled,{signal:new AbortController().signal,onFrame:()=>assert.fail('No image')},25),/timed out/);
+ assert.equal(stalled.requests.length,12);assert.equal(stalled.subscriptions,stalled.releases);
+});
+test('cancelled preflight sends no remote opcode, time-limited preview stops, and cancellation during receive waits for one response',async()=>{
+ const early=new AbortController(),link=previewLink((reply,i)=>{if(i===0)early.abort();return reply;});
+ const r=await runHm1Preview(link,{signal:early.signal,onFrame:()=>assert.fail('No frame')},100);
+ assert.deepEqual(r,{frames:0,reason:'stopped'});assert.equal(link.requests.length,1);assert.equal(link.subscriptions,link.releases);
+ const durationLink=previewLink();
+ const elapsed=await runHm1Preview(durationLink,{signal:new AbortController().signal,onFrame:()=>assert.fail('Only busy reply')},100,1);
+ assert.equal(elapsed.reason,'time-limit');assert.equal(durationLink.requests.at(-1),previewFixture.stop.request);
+ const during=new AbortController(),duringLink=previewLink((reply,i)=>{if(i===13)during.abort();return reply;});
+ const stopped=await runHm1Preview(duringLink,{signal:during.signal,onFrame:()=>assert.fail('Stopped before frame delivery')},100);
+ assert.equal(stopped.reason,'stopped');assert.equal(duringLink.requests.at(-1),previewFixture.stop.request);
+});

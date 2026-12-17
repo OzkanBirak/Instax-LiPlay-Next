@@ -2,16 +2,16 @@
 
 **Scope:** instax mini LiPlay, not LiPlay+ or Mini Evo. Reviewed 16 December 2026 against main `cecd48f` and PR #2 (`feature/gallery-expressive-v2`, originally `d3dbdf6`). A physical camera is required for protocol validation. This procedure does not require rooting, firmware modification, bypassing pairing, or guessing commands.
 
-**17 December 2026 update:** See [SPP capture analysis and read-only test](SPP_CAPTURE.md) for the newly implemented status flow and exact next capture steps. The original review appendix below is historical.
+**17 December 2026 update:** See [SPP capture analysis and read-only test](SPP_CAPTURE.md) for the newly implemented status flow and exact next capture steps. PR #2 is merged into main. See [the remote preview capture and Android test](REMOTE_SHOOTING.md#android-experimental-preview). The original review appendix below is historical.
 
 ## 1. What is available today?
 
 | Function | LiPlay Next now | What must be verified/implemented |
 | --- | --- | --- |
 | Camera identification/pairing | Android bonded-device list, binary Classic RFCOMM socket; local profiles | Pairing/reconnect, service UUID/channel, secure socket and actual session handshake |
-| Battery, film count, charging, firmware | Capture-backed Android and Linux status diagnostic | Confirm Next session on hardware, battery codes and film count semantics |
+| Battery, film count, charging, firmware | Capture-backed Android and Linux status diagnostic | Next status was read successfully on Galaxy A55 + HM1 3.09; five-sheet count matched one sample. Calibrate battery codes and film count across levels |
 | Print from phone | Print Studio, 600 x 800 PNG export, web baseline JPEG export | Negotiated dimensions, JPEG limit, chunk/ACK sequence, cancellation, explicit one-time commit |
-| Remote shooting | Offline demo, flash/timer UI, offline codecs and controller | Session preflight, live frames, settings, shutter, post-view, cleanup; no automatic shutter retry |
+| Remote shooting | Android capture-backed HM1 3.09 experimental live preview, offline demo and codecs | Physical Next preview test; settings, shutter, post-view and desktop preview remain blocked |
 | Shortcut buttons 1/2/3 | Local frame/filter assignments | Slot-specific frame/mask writes, acknowledgment, readback or physical button validation |
 | Transfer printed photos | Gallery import of official exports (original bytes), filtered statuses, edit and export | Media enumeration, stable identity, complete image receive; distinguish printed preview from SD original |
 | Sound Print | Sound Archive ZIP, manually paired original photo/audio, local playback and export; browser Drive QR | DBIndex/media matching, WAV/audio transfer, native QR/upload lifecycle if supported |
@@ -19,7 +19,7 @@
 | Nobara desktop | Electron one-shot Classic status via paired BlueZ device; regular-browser GATT property probe | Physical validation, persistent transport and operation-specific sessions |
 | Native iOS | Generic fallback for some modules | Separate build, Bluetooth/accessory restrictions and native photo library integration |
 
-These are intentionally separate capabilities. Even an open SPP socket or discovered BLE service does not prove that commands work; only the narrow capture-backed status query path is enabled; raw/mutation writes remain blocked. The protocol state lives in `src/protocol/capabilities.ts`. Never simply change flags to `verified`.
+These are intentionally separate capabilities. Even an open SPP socket or discovered BLE service does not prove that commands work; only the narrow capture-backed status and Android preview paths are enabled; raw, shutter, settings, print and media writes remain blocked. The protocol state lives in `src/protocol/capabilities.ts`. Never simply change flags to `verified`.
 
 ## 2. Prepare your devices
 
@@ -40,13 +40,13 @@ If Bluetooth is soft-blocked, unblock it via system settings. No need to weaken 
 ```bash
 git clone https://github.com/OzkanBirak/Instax-LiPlay-Next.git
 cd Instax-LiPlay-Next
-git switch feature/gallery-expressive-v2
+git switch main
 npm install
 npm run typecheck
 npm run build:web
 ```
 
-If you cloned previously, use `git fetch origin` and `git switch feature/gallery-expressive-v2`; do not overwrite local work. This repository uses SHA-256 Git objects; use a recent Git supporting them. The package-lock is not currently tracked, so use npm install as in CI.
+If you cloned previously, use `git fetch origin` and `git switch main`; do not overwrite local work. This repository uses SHA-256 Git objects; use a recent Git supporting them. The package-lock is not currently tracked, so use npm install as in CI.
 
 ## 3. Pair and run on the Galaxy A55
 

@@ -1,5 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {Image,Pressable,ScrollView,StyleSheet,Text,View} from 'react-native';
+import {AppState,Image,Platform,Pressable,StyleSheet,Text,View} from 'react-native';
+import {Image as PreviewImage} from 'expo-image';
 import {Ionicons} from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
 import {C,type DeviceProfile} from './theme';
@@ -7,47 +8,87 @@ import {localStampNow} from './printAnnotations';
 import RememberedScroll,{type ScrollMemory} from './RememberedScroll';
 import type {EditorLayout,Rect} from './adaptiveLayout';
 import {remoteRequest,type Flash,type Timer} from './protocol/remoteShootingCodec';
+import {previewDataUri,type PreviewOptions,type PreviewResult} from './protocol/hm1Preview';
 
-type Props={layout:EditorLayout;scrollMemory:ScrollMemory;device?:DeviceProfile;onBack:()=>void;onDevices:()=>void;onEdit:(uri:string,shutterTime:string)=>void};
+type Props={layout:EditorLayout;scrollMemory:ScrollMemory;device?:DeviceProfile;deviceBusy:boolean;onPreview:(device:DeviceProfile,options:PreviewOptions)=>Promise<PreviewResult>;onBack:()=>void;onDevices:()=>void;onEdit:(uri:string,shutterTime:string)=>void};
 const hex=(bytes:Uint8Array)=>Array.from(bytes,b=>b.toString(16).padStart(2,'0').toUpperCase()).join(' ');
-export default function RemoteShooting({layout,scrollMemory,device,onBack,onDevices,onEdit}:Props){
+export default function RemoteShooting({layout,scrollMemory,device,deviceBusy,onPreview,onBack,onDevices,onEdit}:Props){
  const [flash,setFlash]=useState<Flash>('auto'),[timer,setTimer]=useState<Timer>(0);
  const [demo,setDemo]=useState(false),[sample,setSample]=useState<string|null>(null),[captured,setCaptured]=useState(false),[remaining,setRemaining]=useState<number|null>(null),[message,setMessage]=useState('');
  const [shutterTime,setShutterTime]=useState<string|null>(null);
+ const [liveUri,setLiveUri]=useState<string|null>(null);
+ const [previewState,setPreviewState]=useState<'idle'|'starting'|'live'|'stopping'>('idle');
+ const preview=useRef<AbortController|null>(null),mounted=useRef(true),renderFailed=useRef(false);
+ const previewActive=previewState!=='idle';
+ const stopPreview=()=>{if(preview.current){preview.current.abort();setPreviewState('stopping');setLiveUri(null);}};
+ useEffect(()=>{
+   mounted.current=true;
+   const subscription=AppState.addEventListener('change',state=>{
+     if(state!=='active'&&preview.current){preview.current.abort();setPreviewState('stopping');setLiveUri(null);}
+   });
+   return ()=>{mounted.current=false;preview.current?.abort();subscription.remove();};
+ },[]);
+ const startPreview=async()=>{
+   if(Platform.OS!=='android'||!device?.connected||deviceBusy||preview.current||demo)return;
+   const controller=new AbortController();preview.current=controller;renderFailed.current=false;
+   setLiveUri(null);setMessage('Checking HM1 identity and firmware…');setPreviewState('starting');
+   let last=0,lastUri:string|null=null;
+   const active=()=>mounted.current&&preview.current===controller;
+   try{
+     const result=await onPreview(device,{
+       signal:controller.signal,
+       onStarted:()=>{if(active()&&!controller.signal.aborted){setPreviewState('live');setMessage('Experimental preview started. No shutter or print command is enabled.');}},
+       onFrame:jpeg=>{
+         if(!active()||controller.signal.aborted||Date.now()-last<65)return;
+         const uri=previewDataUri(jpeg);
+         if(uri!==lastUri){last=Date.now();lastUri=uri;setLiveUri(uri);}
+       }
+     });
+     if(active())setMessage(renderFailed.current?'Could not display a preview JPEG; connection closed. Reconnect before retrying.':result.reason==='time-limit'?'60-second preview test finished. Reconnect to start another.':'Preview stopped; camera connection closed. Reconnect to start another.');
+   }catch(e){if(active())setMessage('Preview: '+String(e)+' Return to Devices and reconnect.');}
+   finally{if(active()){setPreviewState('idle');setLiveUri(null);}if(preview.current===controller)preview.current=null;}
+ };
  const timeout=useRef<ReturnType<typeof setTimeout>|null>(null);
  useEffect(()=>()=>{if(timeout.current!==null)clearTimeout(timeout.current);},[]);
  const cancel=()=>{if(timeout.current!==null)clearTimeout(timeout.current);timeout.current=null;setRemaining(null);};
  const captureDemo=()=>{if(!demo||!sample||remaining!==null)return;setCaptured(false);setMessage('');const tick=(n:number)=>{if(n===0){timeout.current=null;setRemaining(null);setShutterTime(localStampNow());setCaptured(true);setMessage('Demo capture complete. No camera command was sent.');return;}setRemaining(n);timeout.current=setTimeout(()=>tick(n-1),1000);};tick(timer);};
  const pick=async()=>{try{const r=await DocumentPicker.getDocumentAsync({type:'image/*',multiple:false,copyToCacheDirectory:true});if(!r.canceled&&r.assets[0]){setSample(r.assets[0].uri);setCaptured(false);setMessage('Demo image loaded. This is not a live camera feed.');}}catch{setMessage('Could not open the image.');}};
+ const finderImage=liveUri?<PreviewImage source={{uri:liveUri}} contentFit="contain" cachePolicy="none" transition={0} style={StyleSheet.absoluteFillObject} onError={()=>{renderFailed.current=true;stopPreview();}}/>:demo&&sample?<Image source={{uri:sample}} resizeMode="contain" style={StyleSheet.absoluteFillObject}/>:<View style={s.placeholder}><Ionicons name="camera-outline" size={56} color="#969696"/><Text style={s.label}>{previewState==='starting'?'Connecting to live preview…':previewState==='live'?'Waiting for camera image…':previewState==='stopping'?'Stopping preview…':'Live view unavailable'}</Text><Text style={s.small}>{Platform.OS==='android'?'Connect an HM1 camera, then start preview':'Android native build required'}</Text></View>;
+ const finderBadge=demo?'DEMO · LOCAL IMAGE':previewState==='live'?'CAMERA PREVIEW · 160 × 120':previewActive?'EXPERIMENTAL SESSION':device?.connected?'CAMERA CONNECTED':'CAMERA OFFLINE';
  const split=layout.mode!=='stacked';
  const pos=(r:Rect)=>({position:'absolute' as const,left:r.x,top:r.y,width:r.width,height:r.height});
  return <View style={{flex:1,backgroundColor:C.dark}}>
   {split&&<View style={[pos(layout.preview),{padding:8}]} accessibilityLabel="Remote preview">  <View style={[s.finder,split&&{flex:1,aspectRatio:undefined,borderRadius:16}]}>
-   {demo&&sample?<Image source={{uri:sample}} resizeMode="contain" style={StyleSheet.absoluteFillObject}/>:<View style={s.placeholder}><Ionicons name="camera-outline" size={56} color="#969696"/><Text style={s.label}>Live view unavailable</Text><Text style={s.small}>Hardware verification required</Text></View>}
-   <View style={s.badge}><Text style={s.badgeText}>{demo?'DEMO · LOCAL IMAGE':'CAMERA OFFLINE'}</Text></View>
+   {finderImage}
+   <View style={s.badge}><Text style={s.badgeText}>{finderBadge}</Text></View>
    {remaining!==null&&<View style={s.count}><Text style={{fontSize:50,color:C.white,fontWeight:'800'}}>{remaining}</Text></View>}
   </View>
 </View>}
   <RememberedScroll key={split?'remote-split':'remote-stacked'} memory={scrollMemory} slot={split?'remote-tools':'remote-stacked'} style={pos(split?layout.tools:layout.area)} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator>
   <View style={s.header}><Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onBack} style={s.round}><Ionicons name="chevron-back" size={25} color={C.white}/></Pressable><Text style={s.headerText}>Remote Shooting</Text><View style={{width:48}}/></View>
   <Text style={s.title}>Frame the{'\n'}moment.</Text>
-  <View style={s.status}><Ionicons name="bluetooth-outline" color={C.neon} size={22}/><View style={{flex:1}}><Text style={s.label}>{device?.name||'No camera selected'}</Text><Text style={s.small}>{device?.connected?'RFCOMM connected; remote protocol not hardware-verified':'Camera not connected'}</Text></View><Pressable accessibilityRole="button" onPress={onDevices}><Text style={s.link}>Devices</Text></Pressable></View>
+  <View style={s.status}><Ionicons name="bluetooth-outline" color={C.neon} size={22}/><View style={{flex:1}}><Text style={s.label}>{device?.name||'No camera selected'}</Text><Text style={s.small}>{device?.connected?'RFCOMM connected; experimental HM1 preview available':'Camera not connected'}</Text></View><Pressable accessibilityRole="button" onPress={onDevices}><Text style={s.link}>Devices</Text></Pressable></View>
 
   {!split&&<>  <View style={[s.finder,split&&{flex:1,aspectRatio:undefined,borderRadius:16}]}>
-   {demo&&sample?<Image source={{uri:sample}} resizeMode="contain" style={StyleSheet.absoluteFillObject}/>:<View style={s.placeholder}><Ionicons name="camera-outline" size={56} color="#969696"/><Text style={s.label}>Live view unavailable</Text><Text style={s.small}>Hardware verification required</Text></View>}
-   <View style={s.badge}><Text style={s.badgeText}>{demo?'DEMO · LOCAL IMAGE':'CAMERA OFFLINE'}</Text></View>
+   {finderImage}
+   <View style={s.badge}><Text style={s.badgeText}>{finderBadge}</Text></View>
    {remaining!==null&&<View style={s.count}><Text style={{fontSize:50,color:C.white,fontWeight:'800'}}>{remaining}</Text></View>}
   </View>
 </>}
-  <Text style={s.label}>Flash</Text>
-  <View style={s.chips}>{(['auto','on','off'] as const).map(v=><Pressable key={v} accessibilityRole="button" accessibilityState={{selected:flash===v}} disabled={remaining!==null} onPress={()=>setFlash(v)} style={[s.chip,flash===v&&s.selected]}><Ionicons name={v==='off'?'flash-off-outline':'flash-outline'} size={18} color={flash===v?C.dark:C.white}/><Text style={[s.chipText,flash===v&&{color:C.dark}]}>{v==='auto'?'Auto':v==='on'?'On':'Off'}</Text></Pressable>)}</View>
-  <Text style={s.label}>Self-timer</Text>
-  <View style={s.chips}>{([0,2,10] as const).map(v=><Pressable key={v} accessibilityRole="button" accessibilityState={{selected:timer===v}} disabled={remaining!==null} onPress={()=>setTimer(v)} style={[s.chip,timer===v&&s.selected]}><Ionicons name="timer-outline" size={18} color={timer===v?C.dark:C.white}/><Text style={[s.chipText,timer===v&&{color:C.dark}]}>{v===0?'Off':v+' s'}</Text></Pressable>)}</View>
+  {Platform.OS==='android'&&!demo&&<>{previewActive?
+    <Pressable accessibilityRole="button" disabled={previewState==='stopping'} onPress={stopPreview} style={s.secondary}><Text style={s.label}>{previewState==='stopping'?'Stopping camera…':'Stop live preview'}</Text></Pressable>:
+    <Pressable accessibilityRole="button" disabled={!device?.connected||deviceBusy} onPress={()=>void startPreview()} style={[s.primary,(!device?.connected||deviceBusy)&&{opacity:.45}]}><Text style={s.primaryText}>Start live preview</Text></Pressable>}
+    <Text style={s.small}>HM1 firmware 3.09 only. Preview stops after 60 seconds or when leaving this screen. No photo is taken or saved.</Text>
+  </>}
+  <Text style={s.label}>Flash {demo?'(demo only)':'(hardware disabled)'}</Text>
+  <View style={s.chips}>{(['auto','on','off'] as const).map(v=><Pressable key={v} accessibilityRole="button" accessibilityState={{selected:flash===v}} disabled={remaining!==null||!demo||previewActive} onPress={()=>setFlash(v)} style={[s.chip,flash===v&&s.selected,!demo&&{opacity:.5}]}><Ionicons name={v==='off'?'flash-off-outline':'flash-outline'} size={18} color={flash===v?C.dark:C.white}/><Text style={[s.chipText,flash===v&&{color:C.dark}]}>{v==='auto'?'Auto':v==='on'?'On':'Off'}</Text></Pressable>)}</View>
+  <Text style={s.label}>Self-timer {demo?'(demo only)':'(hardware disabled)'}</Text>
+  <View style={s.chips}>{([0,2,10] as const).map(v=><Pressable key={v} accessibilityRole="button" accessibilityState={{selected:timer===v}} disabled={remaining!==null||!demo||previewActive} onPress={()=>setTimer(v)} style={[s.chip,timer===v&&s.selected,!demo&&{opacity:.5}]}><Ionicons name="timer-outline" size={18} color={timer===v?C.dark:C.white}/><Text style={[s.chipText,timer===v&&{color:C.dark}]}>{v===0?'Off':v+' s'}</Text></Pressable>)}</View>
   <View style={s.shutterRow}><Pressable accessibilityRole="button" accessibilityLabel="Demo shutter" disabled={!demo||!sample||remaining!==null} onPress={captureDemo} style={[s.shutterOuter,(!demo||!sample||remaining!==null)&&{opacity:.35}]}><View style={s.shutter}/></Pressable><Text style={s.small}>{demo?'Demo shutter':'Camera shutter disabled'}</Text></View>
   {remaining!==null&&<Pressable accessibilityRole="button" onPress={cancel} style={s.secondary}><Text style={s.label}>Cancel timer</Text></Pressable>}
-  {!demo?<Pressable accessibilityRole="button" onPress={()=>setDemo(true)} style={s.primary}><Text style={s.primaryText}>Try offline demo</Text></Pressable>:<><Pressable accessibilityRole="button" disabled={remaining!==null} onPress={()=>void pick()} style={s.secondary}><Text style={s.label}>Choose demo image from Files</Text></Pressable>{captured&&sample&&shutterTime&&<Pressable accessibilityRole="button" onPress={()=>onEdit(sample,shutterTime)} style={s.primary}><Text style={s.primaryText}>Open in Print Studio</Text></Pressable>}<Pressable accessibilityRole="button" onPress={()=>{cancel();setDemo(false);setCaptured(false);setSample(null);setMessage('');}} style={s.secondary}><Text style={s.label}>Exit demo</Text></Pressable></>}
+  {!demo?<Pressable accessibilityRole="button" disabled={previewActive} onPress={()=>setDemo(true)} style={[s.primary,previewActive&&{opacity:.45}]}><Text style={s.primaryText}>Try offline demo</Text></Pressable>:<><Pressable accessibilityRole="button" disabled={remaining!==null} onPress={()=>void pick()} style={s.secondary}><Text style={s.label}>Choose demo image from Files</Text></Pressable>{captured&&sample&&shutterTime&&<Pressable accessibilityRole="button" onPress={()=>onEdit(sample,shutterTime)} style={s.primary}><Text style={s.primaryText}>Open in Print Studio</Text></Pressable>}<Pressable accessibilityRole="button" onPress={()=>{cancel();setDemo(false);setCaptured(false);setSample(null);setMessage('');}} style={s.secondary}><Text style={s.label}>Exit demo</Text></Pressable></>}
   {!!message&&<Text accessibilityLiveRegion="polite" style={s.small}>{message}</Text>}
-  <View style={s.info}><Text style={s.label}>Protocol research</Text><Text style={s.small}>Official APK 5.9.0 bytecode confirms the remote command IDs and payload formats. Live transport, startup handshake, response timing and real camera behavior still require HCI captures. These bytes are shown for offline analysis only.</Text><Text selectable style={s.mono}>Start: {hex(remoteRequest.start())}{'\n'}Settings: {hex(remoteRequest.settings(flash,timer))}{'\n'}Shutter: {hex(remoteRequest.shutter())}{'\n'}Stop: {hex(remoteRequest.stop())}</Text></View>
+  <View style={s.info}><Text style={s.label}>Protocol research</Text><Text style={s.small}>An official-app HM1 capture confirms preview start, JPEG receive and stop. The Android preview test is experimental; shutter, post-view and setting writes remain disabled. The additional command bytes below are for offline analysis only.</Text><Text selectable style={s.mono}>Start: {hex(remoteRequest.start())}{'\n'}Settings: {hex(remoteRequest.settings(flash,timer))}{'\n'}Shutter: {hex(remoteRequest.shutter())}{'\n'}Stop: {hex(remoteRequest.stop())}</Text></View>
 
   </RememberedScroll>
  </View>;

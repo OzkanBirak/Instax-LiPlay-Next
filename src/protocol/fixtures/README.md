@@ -1,8 +1,10 @@
 # Protocol fixtures
 
-No real LiPlay HCI capture has been supplied for these modules. The byte arrays in tests/instaxPacket.test.cjs are synthetic examples based on the pinned InstaxBLE source and must not be described as captured traffic.
+Most byte arrays in tests/instaxPacket.test.cjs are synthetic examples based on the pinned InstaxBLE source or APK research. The two specifically named HM1 fixtures contain narrowly selected capture-backed evidence only; synthetic data is explicitly labeled.
 
 Add only redacted, authorized request/response captures with model, hardware revision, firmware, official app version, direction, and operation metadata. Do not include MAC addresses, personal photos or pairing secrets. Keep each transport/session separate.
 
 
 **HM1 status fixture:** `hm1-status.json` contains only selected exact nonserial read-only packet pairs from the supplied SPP export. The unknown 8010 exchange, personal serial, MACs, timestamps, and full log are intentionally excluded. Pair order is the diagnostic allowlist rather than a claim of complete original session order. See `docs/SPP_CAPTURE.md`.
+
+**HM1 preview fixture:** `hm1-preview.json` contains exact 8200/8201 busy/8202 control pairs and aggregate metadata from an owner-authorized official-app capture. Its 160 × 120 JPEG is a generated checkerboard, not camera imagery. No original preview pixels, serials, device addresses or full packet logs are committed. See `docs/REMOTE_SHOOTING.md`.
