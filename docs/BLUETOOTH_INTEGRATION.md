@@ -11,7 +11,7 @@
 | Camera identification/pairing | Android bonded-device list, binary Classic RFCOMM socket; local profiles | Pairing/reconnect, service UUID/channel, secure socket and actual session handshake |
 | Battery, film count, charging, firmware | Capture-backed Android and Linux status diagnostic | Next status was read successfully on Galaxy A55 + HM1 3.09; five-sheet count matched one sample. Calibrate battery codes and film count across levels |
 | Print from phone | Print Studio, 600 x 800 PNG export, web baseline JPEG export | Negotiated dimensions, JPEG limit, chunk/ACK sequence, cancellation, explicit one-time commit |
-| Remote shooting | Android HM1 3.09 physically demonstrated live preview and experimental digital shutter/post-view, offline demo and codecs | Physical Next shutter and post-view test; hardware settings and desktop preview remain blocked |
+| Remote shooting | Android HM1 3.09 physically demonstrated live preview/digital shutter/post-view and capture-backed flash trial, offline demo and codecs | Physical Next flash acceptance; hardware timer and desktop preview remain blocked |
 | Shortcut buttons 1/2/3 | Local frame/filter assignments | Slot-specific frame/mask writes, acknowledgment, readback or physical button validation |
 | Transfer printed photos | Gallery import of official exports (original bytes), filtered statuses, edit and export | Media enumeration, stable identity, complete image receive; distinguish printed preview from SD original |
 | Sound Print | Sound Archive ZIP, manually paired original photo/audio, local playback and export; browser Drive QR | DBIndex/media matching, WAV/audio transfer, native QR/upload lifecycle if supported |
@@ -19,7 +19,7 @@
 | Nobara desktop | Electron one-shot Classic status via paired BlueZ device; regular-browser GATT property probe | Physical validation, persistent transport and operation-specific sessions |
 | Native iOS | Generic fallback for some modules | Separate build, Bluetooth/accessory restrictions and native photo library integration |
 
-These are intentionally separate capabilities. Even an open SPP socket or discovered BLE service does not prove that commands work; only the narrow capture-backed status and Android preview/shutter/post-view paths are enabled; raw, settings, print and generic archive media operations remain blocked. The protocol state lives in `src/protocol/capabilities.ts`. Never simply change flags to `verified`.
+These are intentionally separate capabilities. Even an open SPP socket or discovered BLE service does not prove that commands work; only the narrow capture-backed status and Android preview/shutter/post-view and explicit zero-timer flash paths are enabled; raw, hardware timer, print and generic archive media operations remain blocked. The protocol state lives in `src/protocol/capabilities.ts`. Never simply change flags to `verified`.
 
 ## 2. Prepare your devices
 

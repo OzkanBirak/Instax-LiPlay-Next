@@ -70,6 +70,8 @@ for(const [width,height,mode] of [[390,820,'stacked'],[820,1000,'side-by-side']]
   assert.match(html,/Start live preview/);
   assert.match(html,/<button disabled="" aria-label="Take photo"/);
   assert.match(html,/Rotate preview/);
+  assert.match(html,/<button disabled="" aria-label="Flash auto"/);
+  assert.match(html,/Self-timer \(hardware disabled\)/);
   assert.match(html,/90°/);
  });
 }

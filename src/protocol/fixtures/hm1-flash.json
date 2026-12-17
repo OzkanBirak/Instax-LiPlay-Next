@@ -1,0 +1,8 @@
+{
+  "description": "All three distinct acknowledged zero-timer 8000 control packets from owner HM1 3.09 SPP settings output. Mode mapping is consistent with prior APK analysis; physical flash behavior still needs Next acceptance. No nonzero timer bytes or 8001 reply were observed.",
+  "pairs": [
+    {"flash":"auto","request":"4162000b800000000000d1","response":"61420008800000d4"},
+    {"flash":"on","request":"4162000b800001000000d0","response":"61420008800000d4"},
+    {"flash":"off","request":"4162000b800002000000cf","response":"61420008800000d4"}
+  ]
+}

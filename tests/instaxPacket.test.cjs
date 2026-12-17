@@ -208,7 +208,7 @@ function previewPacket(jpeg=sampleJpeg){
  data.set([0,1,0,jpeg.length>>8,jpeg.length&255]);data.set(jpeg,5);
  return createInstaxPacket(OPCODES.LIVE_VIEW_RECEIVE,data,'response');
 }
-function previewLink(change=(reply)=>reply){
+function previewLink(change=(reply)=>reply,flashPairs=[]){
  let receive,fail,subscriptions=0,releases=0,reads=0;
  const requests=[];
  return {requests,get subscriptions(){return subscriptions;},get releases(){return releases;},
@@ -219,6 +219,7 @@ function previewLink(change=(reply)=>reply){
    else if(packetHex(packet)===previewFixture.start.request)reply=fromHex(previewFixture.start.response);
    else if(packetHex(packet)===previewFixture.stop.request)reply=fromHex(previewFixture.stop.response);
    else if(packetHex(packet)===previewFixture.busy.request)reply=reads++===0?fromHex(previewFixture.busy.response):previewPacket();
+   else if(flashPairs.some(x=>x.request===packetHex(packet)))reply=fromHex(flashPairs.find(x=>x.request===packetHex(packet)).response);
    else assert.fail('Unexpected command '+packetHex(packet));
    reply=change(reply,i,fail);
    if(reply)for(let at=0;at<reply.length;at+=127)receive(reply.slice(at,at+127));
@@ -295,10 +296,10 @@ test('cancelled preflight sends no remote opcode, time-limited preview stops, an
 const {copyCompletedHm1Postview}=load('hm1Preview');
 const shutterFixture=JSON.parse(fs.readFileSync(path.join(root,'fixtures/hm1-shutter.json'),'utf8'));
 const postview=fromHex(Buffer.from(shutterFixture.imageBase64,'base64').toString('hex'));
-function shutterLink(change=(reply)=>reply,{busy=true}={}){
+function shutterLink(change=(reply)=>reply,{busy=true,flash}={}){
  let receive,fail,subscriptions=0,releases=0;
  const requests=[],pairs=shutterFixture.pairs;
- const exchanges=[...hm1,{...previewFixture.start},{request:previewFixture.busy.request,reply:previewPacket()},...pairs.filter((_,i)=>busy||i<3||i>5),previewFixture.stop];
+ const exchanges=[...hm1,{...previewFixture.start},{request:previewFixture.busy.request,reply:previewPacket()},...(flash?[flash,{request:previewFixture.busy.request,reply:previewPacket()}]:[]),...pairs.filter((_,i)=>busy||i<3||i>5),previewFixture.stop];
  return {requests,get releases(){return releases;},get subscriptions(){return subscriptions;},
   subscribe(r,f){assert.equal(subscriptions,releases);subscriptions++;receive=r;fail=f;return ()=>{releases++;};},
   async write(packet){
@@ -354,4 +355,61 @@ test('shutter cancellation after acknowledgement does not send another command o
  await assert.rejects(runHm1Preview(link,{signal:controller.signal,onFrame:()=>{},takeCapture:()=>true,onCaptured:()=>assert.fail('No complete photo')},100),/may already have taken/);
  assert.equal(link.requests.at(-1),shutterFixture.pairs[0].request);
  assert.equal(link.subscriptions,link.releases);
+});
+
+
+const flashPairs=JSON.parse(fs.readFileSync(path.join(root,'fixtures/hm1-flash.json'),'utf8')).pairs;
+test('captured HM1 flash packets match static mode mapping and all have exactly zero timer/reserved bytes',()=>{
+ for(const row of flashPairs){
+  assert.ok(validatePacket(fromHex(row.request)));assert.ok(validatePacket(fromHex(row.response)));
+  assert.equal(packetHex(remoteRequest.settings(row.flash,0)),row.request);
+  assert.deepEqual(decodeInstaxPacket(fromHex(row.request)).payload.slice(1),bytes(0,0,0));
+  assert.deepEqual(decodeInstaxPacket(fromHex(row.response)).payload,bytes(0));
+ }
+});
+test('explicit flash selections only after real preview, exact ACKs and resumed preview between settings',async()=>{
+ const link=previewLink(undefined,flashPairs),controller=new AbortController(),applied=[];
+ let frames=0,queued=null;
+ const choices=['off','on','auto'];
+ const result=await runHm1Preview(link,{signal:controller.signal,onFrame:()=>{frames++;queued=choices.shift()??null;if(frames===4)controller.abort();},
+  takeFlash:()=>{const v=queued;queued=null;return v;},onFlashApplied:v=>applied.push(v)},100);
+ assert.deepEqual(result,{frames:4,reason:'stopped'});
+ assert.deepEqual(applied,['off','on','auto']);
+ const got=link.requests.slice(11);
+ assert.deepEqual(got,[previewFixture.start.request,previewFixture.busy.request,previewFixture.busy.request,
+  flashPairs[2].request,previewFixture.busy.request,flashPairs[1].request,previewFixture.busy.request,flashPairs[0].request,previewFixture.busy.request,previewFixture.stop.request]);
+ assert.equal(link.subscriptions,link.releases);
+});
+test('invalid flash, negative ACK, extra response data, timeout and disconnect fail closed with no shutter or retry',async()=>{
+ const f=flashPairs[1];
+ for(const [patch,msg] of [
+  [()=>createInstaxPacket(0x8000,bytes(2),'response'),/refused flash/],
+  [()=>createInstaxPacket(0x8000,bytes(0,0),'response'),/refused flash/],
+  [()=>createInstaxPacket(0x8001,bytes(0),'response'),/opcode/],
+  [()=>null,/timed out/],
+  [(_r,fail)=>{fail(Error('Disconnected'));return null;},/Disconnected/]
+ ]){
+  const link=previewLink((r,i,fail)=>i===14?patch(r,fail):r,flashPairs);
+  let frames=0;
+  await assert.rejects(runHm1Preview(link,{signal:new AbortController().signal,onFrame:()=>frames++,
+   takeFlash:()=>frames?'on':null,onFlashApplied:()=>assert.fail('No ACK'),takeCapture:()=>true,onCaptured:()=>assert.fail('No shutter')},30),msg);
+  assert.equal(link.requests.filter(x=>x===f.request).length,1);assert.equal(link.requests.at(-1),f.request);
+  assert.equal(link.subscriptions,link.releases);
+ }
+ const invalid=previewLink(undefined,flashPairs);
+ await assert.rejects(runHm1Preview(invalid,{signal:new AbortController().signal,onFrame:()=>{},takeFlash:()=>({flash:'on',timer:10}),onFlashApplied:()=>assert.fail('No setting')},50),/Unsupported HM1 flash setting/);
+ assert.equal(invalid.requests.length,14);assert.equal(invalid.subscriptions,invalid.releases);
+});
+test('shutter after acknowledged flash and another preview image; no timer or generic command',async()=>{
+ const f=flashPairs[1],link=shutterLink(undefined,{busy:false,flash:f}),applied=[];
+ let queued='on',frames=0,photo;
+ const result=await runHm1Preview(link,{signal:new AbortController().signal,onFrame:()=>frames++,takeFlash:()=>{const v=queued;queued=null;return v;},onFlashApplied:v=>applied.push(v),takeCapture:()=>true,onCaptured:p=>photo=p},100);
+ assert.deepEqual(result,{frames:2,reason:'captured'});assert.deepEqual(applied,['on']);assert.ok(photo);
+ const i=link.requests.indexOf(f.request);assert.equal(link.requests[i+1],previewFixture.busy.request);assert.equal(link.requests[i+2],shutterFixture.pairs[0].request);
+ assert.equal(link.subscriptions,link.releases);
+});
+test('abort while flash ACK is in flight stops without reporting flash applied or firing shutter',async()=>{
+ const controller=new AbortController(),f=flashPairs[2],link=previewLink((r,i)=>{if(i===14)controller.abort();return r;},flashPairs);
+ const result=await runHm1Preview(link,{signal:controller.signal,onFrame:()=>{},takeFlash:()=>f.flash,onFlashApplied:()=>assert.fail('Cancelled'),takeCapture:()=>true,onCaptured:()=>assert.fail('No shutter')},100);
+ assert.equal(result.reason,'stopped');assert.equal(link.requests.at(-2),f.request);assert.equal(link.requests.at(-1),previewFixture.stop.request);
 });

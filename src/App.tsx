@@ -575,7 +575,7 @@ function Workspace() {
           return <View key={label} style={[styles.settingRow,{flexWrap:'wrap',gap:8}]}><Text style={{fontSize:14,color:C.ink,fontWeight:'600',flexShrink:1}}>{label}</Text><Text style={{fontSize:12,color:C.muted}}>{verified?'Verified evidence':keys.includes('statusRead')?'Capture-backed read-only test':keys.includes('framing')?'SPP framing observed':keys.includes('liveView')?'HM1 3.09 demonstrated':keys.includes('remoteCapture')?'HM1 3.09 demonstrated':states.includes('unknown')?'Unknown / blocked':'Research only / blocked'}</Text></View>;
         })}
         <BleResearchPanel/>
-        <Text style={styles.notice}>Android enables read-only status and experimental preview, digital shutter and post-view retrieval on HM1 3.09. Linux Electron has a read-only status test. Use the official app for settings, printing and camera archive transfer.</Text>
+        <Text style={styles.notice}>Android enables read-only status and experimental preview, digital shutter and post-view retrieval on HM1 3.09. Linux Electron has a read-only status test. Experimental flash is available during HM1 preview; hardware self-timer, printing and camera archive transfer remain disabled.</Text>
       </RememberedScroll>}
       {screen==='gallery'&&<Gallery onBack={()=>selectNav('home')} onEdit={(uri,item)=>{
         setArchiveQr(null);setStickers([]);setSelectedSticker(null);setCaption('');setFilter('normal');setLookStack([]);setLookHistory([]);

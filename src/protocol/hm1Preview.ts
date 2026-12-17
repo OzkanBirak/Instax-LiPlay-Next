@@ -1,12 +1,16 @@
 import {createInstaxPacket,InstaxStreamParser,type Packet} from './instaxPacket';
 import {readLiPlayStatus,type ReadOnlyLink} from './liplayStatusSession';
 import {OPCODES as O} from './instaxOpcodes';
+import {FLASH_VALUES,type Flash} from './remoteShootingCodec';
 import {baselineDimensions} from './printTransfer';
 
 export type PreviewOptions={
  signal:AbortSignal;
  onFrame:(jpeg:Uint8Array)=>void;
  onStarted?:()=>void;
+ /** Explicit user-selected flash only; no timer or arbitrary settings payload. */
+ takeFlash?:()=>Flash|null;
+ onFlashApplied?:(flash:Flash)=>void;
  /** Consumed only after a validated live frame; UI sets this solely on a shutter press. */
  takeCapture?:()=>boolean;
  onCaptureStarted?:()=>void;
@@ -25,7 +29,8 @@ export function copyCompletedHm1Postview(photo:CompletedHm1Postview):Uint8Array{
 const MAX_POSTVIEW_BYTES=1024*1024;
 const OBSERVED_POSTVIEW_CHUNK=9880;
 /** Capture-scoped HM1 3.09 preview and one explicit shutter/post-view trial.
- * No settings, printing, generic writes or retries of ambiguous commands.
+ * Only explicit, observed flash settings with zero timer/reserved bytes.
+ * No nonzero hardware timer, printing, generic writes or ambiguous-command retries.
  * Only the observed explicit 02 busy responses are polled.
  * The native caller owns the socket exclusively and always closes it. */
 export function parseHm1Preview(p:Packet):Uint8Array|null {
@@ -42,7 +47,7 @@ export function parseHm1Preview(p:Packet):Uint8Array|null {
 }
 function ack(p:Packet,opcode:number){
  if(p.direction!=='response'||p.opcode!==opcode||p.payload.length!==1||p.payload[0]!==0)
-  throw Error('Camera refused '+(opcode===O.LIVE_VIEW_START?'preview start':opcode===O.LIVE_VIEW_STOP?'preview stop':opcode===O.LIVE_VIEW_TAKE_PICTURE?'shutter':'post-view completion')+'.');
+  throw Error('Camera refused '+(opcode===O.LIVE_VIEW_START?'preview start':opcode===O.LIVE_VIEW_STOP?'preview stop':opcode===O.LIVE_VIEW_TAKE_PICTURE?'shutter':opcode===O.CAMERA_SETTINGS?'flash setting':'post-view completion')+'.');
 }
 export async function runHm1Preview(link:ReadOnlyLink,options:PreviewOptions,timeoutMs=4000,maxDurationMs=60000):Promise<PreviewResult>{
  const {signal,onFrame,onStarted}=options;
@@ -70,7 +75,7 @@ export async function runHm1Preview(link:ReadOnlyLink,options:PreviewOptions,tim
   }catch(e){fail(e instanceof Error?e:Error(String(e)));}
  },fail);
  // Private allowlist by construction: there is no exposed raw exchange method.
- async function exchange(opcode:0x8200|0x8201|0x8202|0x8210|0x8220|0x8221|0x8222|0x0002,payload?:Uint8Array,deadlineMs=timeoutMs){
+ async function exchange(opcode:0x8000|0x8200|0x8201|0x8202|0x8210|0x8220|0x8221|0x8222|0x0002,payload?:Uint8Array,deadlineMs=timeoutMs){
   if(failure)throw failure;
   if(pending)throw Error('Preview request already pending.');
   let timer:ReturnType<typeof setTimeout>|undefined;
@@ -147,7 +152,19 @@ export async function runHm1Preview(link:ReadOnlyLink,options:PreviewOptions,tim
   const started=Date.now();
   if(!signal.aborted)onStarted?.();
   while(!signal.aborted&&Date.now()-started<maxDurationMs){
-   if(frames>0&&options.onCaptured&&options.takeCapture?.()){
+   // One explicit flash setting at a time, after a valid frame. Never send
+   // 8001 or a nonzero timer/reserved byte, even if an adapter asks for it.
+   const flash=frames>0&&options.onFlashApplied?options.takeFlash?.():null;
+   if(flash!=null){
+    if(signal.aborted)break;
+    if(flash!=='auto'&&flash!=='on'&&flash!=='off')throw Error('Unsupported HM1 flash setting.');
+    try{ack(await exchange(O.CAMERA_SETTINGS,Uint8Array.of(FLASH_VALUES[flash],0,0,0)),O.CAMERA_SETTINGS);}
+    catch(e){throw Error('Flash setting not confirmed; reconnect before retrying. '+String(e));}
+    if(!signal.aborted)options.onFlashApplied?.(flash);
+    // Return to preview polling before considering a second user action.
+    if(signal.aborted)break;
+   }
+   if(flash==null&&frames>0&&options.onCaptured&&options.takeCapture?.()){
     shot=true;options.onCaptureStarted?.();
     if(signal.aborted)break;
     const photo=await capture();

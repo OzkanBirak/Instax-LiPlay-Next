@@ -15,6 +15,8 @@ type Props={layout:EditorLayout;scrollMemory:ScrollMemory;device?:DeviceProfile;
 const hex=(bytes:Uint8Array)=>Array.from(bytes,b=>b.toString(16).padStart(2,'0').toUpperCase()).join(' ');
 export default function RemoteShooting({layout,scrollMemory,device,deviceBusy,onPreview,onSavePostview,onGallery,onBack,onDevices,onEdit}:Props){
  const [flash,setFlash]=useState<Flash>('auto'),[timer,setTimer]=useState<Timer>(0);
+ const [appliedFlash,setAppliedFlash]=useState<Flash|null>(null),[pendingFlash,setPendingFlash]=useState<Flash|null>(null);
+ const flashQueue=useRef<Flash|null>(null),flashBusy=useRef(false);
  const [demo,setDemo]=useState(false),[sample,setSample]=useState<string|null>(null),[captured,setCaptured]=useState(false),[remaining,setRemaining]=useState<number|null>(null),[message,setMessage]=useState('');
  const [shutterTime,setShutterTime]=useState<string|null>(null);
  const [liveUri,setLiveUri]=useState<string|null>(null);
@@ -37,7 +39,7 @@ export default function RemoteShooting({layout,scrollMemory,device,deviceBusy,on
  },[]);
  const startPreview=async()=>{
    if(Platform.OS!=='android'||!device?.connected||deviceBusy||preview.current||demo||review)return;
-   const controller=new AbortController();preview.current=controller;renderFailed.current=false;queued.current=false;requested.current=false;
+   const controller=new AbortController();preview.current=controller;renderFailed.current=false;queued.current=false;requested.current=false;flashQueue.current=null;flashBusy.current=false;setAppliedFlash(null);setPendingFlash(null);
    setLiveUri(null);setMessage('Checking HM1 identity and firmware…');setPreviewState('starting');
    let last=0,lastUri:string|null=null;
    const active=()=>mounted.current&&preview.current===controller;
@@ -45,6 +47,10 @@ export default function RemoteShooting({layout,scrollMemory,device,deviceBusy,on
      const result=await onPreview(device,{
        signal:controller.signal,
        onStarted:()=>{if(active()&&!controller.signal.aborted){setPreviewState('live');setMessage('Live preview started. Wait for an image before taking a photo.');}},
+       takeFlash:()=>{const value=flashQueue.current;flashQueue.current=null;return value;},
+       onFlashApplied:value=>{flashBusy.current=false;if(active()&&!controller.signal.aborted){
+         setAppliedFlash(value);setPendingFlash(null);setMessage('Camera acknowledged flash '+value+'.');
+       }},
        takeCapture:()=>{const take=queued.current;queued.current=false;return take;},
        onCaptureStarted:()=>{if(active()){setPreviewState('capturing');setMessage('Taking one digital photo and receiving its post-view…');}},
        onCaptured:photo=>{if(active()&&!controller.signal.aborted){
@@ -58,10 +64,17 @@ export default function RemoteShooting({layout,scrollMemory,device,deviceBusy,on
      });
      if(active())setMessage(renderFailed.current?'Could not display a preview JPEG; connection closed. Reconnect before retrying.':result.reason==='captured'?'Photo received. Camera disconnected; save the post-view to Gallery.':result.reason==='time-limit'?'60-second preview test finished. Reconnect to start another.':'Preview stopped; camera connection closed. Reconnect to start another.');
    }catch(e){if(active())setMessage('Camera session: '+String(e)+' Return to Devices and reconnect.');}
-   finally{queued.current=false;if(active()){setPreviewState('idle');setLiveUri(null);}if(preview.current===controller)preview.current=null;}
+   finally{queued.current=false;flashQueue.current=null;flashBusy.current=false;if(active()){setPreviewState('idle');setLiveUri(null);setPendingFlash(null);setAppliedFlash(null);}if(preview.current===controller)preview.current=null;}
  };
- const readyToCapture=previewState==='live'&&!!liveUri&&!requested.current;
- const takePhoto=()=>{if(!readyToCapture||!preview.current||preview.current.signal.aborted||requested.current)return;
+ const readyToCapture=previewState==='live'&&!!liveUri&&!requested.current&&!pendingFlash&&!flashBusy.current;
+ const flashReady=Platform.OS==='android'&&!demo&&readyToCapture;
+ const flashSelected=demo?flash:appliedFlash;
+ const chooseFlash=(v:Flash)=>{
+   if(demo){setFlash(v);return;}
+   if(!flashReady||!preview.current||preview.current.signal.aborted||flashBusy.current||requested.current)return;
+   flashBusy.current=true;flashQueue.current=v;setPendingFlash(v);setMessage('Applying flash '+v+'…');
+ };
+ const takePhoto=()=>{if(!readyToCapture||!preview.current||preview.current.signal.aborted||requested.current||flashBusy.current)return;
    requested.current=true;queued.current=true;setPreviewState('capturing');setMessage('Waiting for the camera to take one photo…');
  };
  const saveReview=async()=>{if(!review||saved||saveLock.current||previewActive)return;
@@ -111,17 +124,21 @@ export default function RemoteShooting({layout,scrollMemory,device,deviceBusy,on
      {saved&&<Pressable accessibilityRole="button" onPress={onGallery} style={s.primary}><Text style={s.primaryText}>Open Gallery</Text></Pressable>}
      <Pressable accessibilityRole="button" disabled={saving||previewActive} onPress={()=>{setReview(null);setSaved(false);setMessage('Review cleared. Reconnect before taking another photo.');}} style={s.secondary}><Text style={s.label}>{saved?'Close review':'Discard unsaved review'}</Text></Pressable>
     </View>}
-    <Text style={s.small}>HM1 firmware 3.09 only. Preview runs for up to 60 seconds. One explicit digital shutter per session using the camera's current flash and timer settings; no print command. Leaving interrupts the session and discards any unsaved review.</Text>
+    <Text style={s.small}>HM1 firmware 3.09 only. Preview runs for up to 60 seconds. One explicit digital shutter per session; no print command. Flash changes are sent only when you select a mode. These observed packets use timer off. Leaving interrupts the session and discards any unsaved review.</Text>
   </>}
-  <Text style={s.label}>Flash {demo?'(demo only)':'(hardware disabled)'}</Text>
-  <View style={s.chips}>{(['auto','on','off'] as const).map(v=><Pressable key={v} accessibilityRole="button" accessibilityState={{selected:flash===v}} disabled={remaining!==null||!demo||previewActive} onPress={()=>setFlash(v)} style={[s.chip,flash===v&&s.selected,!demo&&{opacity:.5}]}><Ionicons name={v==='off'?'flash-off-outline':'flash-outline'} size={18} color={flash===v?C.dark:C.white}/><Text style={[s.chipText,flash===v&&{color:C.dark}]}>{v==='auto'?'Auto':v==='on'?'On':'Off'}</Text></Pressable>)}</View>
+  <Text style={s.label}>Flash {demo?'(demo only)':Platform.OS==='android'?'(experimental hardware)':'(Android only)'}</Text>
+  <View style={s.chips}>{(['auto','on','off'] as const).map(v=>{
+    const disabled=demo?remaining!==null||previewActive:!flashReady;
+    return <Pressable key={v} accessibilityLabel={'Flash '+v} accessibilityRole="button" accessibilityState={{selected:flashSelected===v,disabled}} disabled={disabled} onPress={()=>chooseFlash(v)} style={[s.chip,flashSelected===v&&s.selected,disabled&&{opacity:.5}]}><Ionicons name={v==='off'?'flash-off-outline':'flash-outline'} size={18} color={flashSelected===v?C.dark:C.white}/><Text style={[s.chipText,flashSelected===v&&{color:C.dark}]}>{v==='auto'?'Auto':v==='on'?'On':'Off'}</Text></Pressable>;
+  })}</View>
+  {!demo&&Platform.OS==='android'&&<Text accessibilityLiveRegion="polite" style={s.small}>{pendingFlash?'Applying flash '+pendingFlash+'…':appliedFlash?'Camera acknowledged: '+appliedFlash+'. Timer off requested.':flashReady?'Choose a mode. Current camera flash is unknown.':'Start live preview to enable flash controls.'}</Text>}
   <Text style={s.label}>Self-timer {demo?'(demo only)':'(hardware disabled)'}</Text>
   <View style={s.chips}>{([0,2,10] as const).map(v=><Pressable key={v} accessibilityRole="button" accessibilityState={{selected:timer===v}} disabled={remaining!==null||!demo||previewActive} onPress={()=>setTimer(v)} style={[s.chip,timer===v&&s.selected,!demo&&{opacity:.5}]}><Ionicons name="timer-outline" size={18} color={timer===v?C.dark:C.white}/><Text style={[s.chipText,timer===v&&{color:C.dark}]}>{v===0?'Off':v+' s'}</Text></Pressable>)}</View>
   {(demo||Platform.OS!=='android')&&<View style={s.shutterRow}><Pressable accessibilityRole="button" accessibilityLabel="Demo shutter" disabled={!demo||!sample||remaining!==null} onPress={captureDemo} style={[s.shutterOuter,(!demo||!sample||remaining!==null)&&{opacity:.35}]}><View style={s.shutter}/></Pressable><Text style={s.small}>{demo?'Demo shutter':'Camera shutter disabled'}</Text></View>}
   {remaining!==null&&<Pressable accessibilityRole="button" onPress={cancel} style={s.secondary}><Text style={s.label}>Cancel timer</Text></Pressable>}
   {!demo?<Pressable accessibilityRole="button" disabled={previewActive||!!review} onPress={()=>setDemo(true)} style={[s.primary,(previewActive||!!review)&&{opacity:.45}]}><Text style={s.primaryText}>Try offline demo</Text></Pressable>:<><Pressable accessibilityRole="button" disabled={remaining!==null} onPress={()=>void pick()} style={s.secondary}><Text style={s.label}>Choose demo image from Files</Text></Pressable>{captured&&sample&&shutterTime&&<Pressable accessibilityRole="button" onPress={()=>onEdit(sample,shutterTime)} style={s.primary}><Text style={s.primaryText}>Open in Print Studio</Text></Pressable>}<Pressable accessibilityRole="button" onPress={()=>{cancel();setDemo(false);setCaptured(false);setSample(null);setMessage('');}} style={s.secondary}><Text style={s.label}>Exit demo</Text></Pressable></>}
   {!!message&&<Text accessibilityLiveRegion="polite" style={s.small}>{message}</Text>}
-  <View style={s.info}><Text style={s.label}>Protocol research</Text><Text style={s.small}>Official-app HM1 captures confirm preview and one digital shutter with JPEG post-view retrieval. These Android trials are experimental. Hardware settings, printing and camera archive transfer remain disabled. The command bytes below are for offline analysis only.</Text><Text selectable style={s.mono}>Start: {hex(remoteRequest.start())}{'\n'}Settings: {hex(remoteRequest.settings(flash,timer))}{'\n'}Shutter: {hex(remoteRequest.shutter())}{'\n'}Stop: {hex(remoteRequest.stop())}</Text></View>
+  <View style={s.info}><Text style={s.label}>Protocol research</Text><Text style={s.small}>Official-app HM1 captures confirm preview and one digital shutter with JPEG post-view retrieval. These Android trials are experimental. Flash settings use observed zero-timer packets. Hardware self-timer, printing and camera archive transfer remain disabled. The command bytes below are for offline analysis only.</Text><Text selectable style={s.mono}>Start: {hex(remoteRequest.start())}{'\n'}Settings: {hex(remoteRequest.settings(demo?flash:appliedFlash??'auto',demo?timer:0))}{'\n'}Shutter: {hex(remoteRequest.shutter())}{'\n'}Stop: {hex(remoteRequest.stop())}</Text></View>
 
   </RememberedScroll>
  </View>;

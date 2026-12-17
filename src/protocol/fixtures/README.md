@@ -10,3 +10,5 @@ Add only redacted, authorized request/response captures with model, hardware rev
 **HM1 preview fixture:** `hm1-preview.json` contains exact 8200/8201 busy/8202 control pairs and aggregate metadata from an owner-authorized official-app capture. Its 160 × 120 JPEG is a generated checkerboard, not camera imagery. No original preview pixels, serials, device addresses or full packet logs are committed. See `docs/REMOTE_SHOOTING.md`.
 
 **HM1 shutter fixture:** `hm1-shutter.json` contains exact control request/reply pairs from the owner-authorized official-app shutter/post-view trace, data-response lengths and aggregate metadata. The 800 × 600 JPEG is an independently generated abstract geometric test pattern, not the owner's photograph. No original image data or raw trace is committed.
+
+**HM1 flash fixture:** `hm1-flash.json` contains the three distinct captured 8000 requests and success ACKs; timer and reserved bytes are all zero. Flash mode labels follow the prior APK mapping, and physical flash behavior requires a Next hardware test. No nonzero timer, raw trace, identifying values, or personal media are included.
