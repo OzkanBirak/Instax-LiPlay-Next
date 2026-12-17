@@ -21,7 +21,7 @@ No image upload/download, print commit, remote live view/shutter, frame or short
 
 ## Implementation
 
-Android binary secure RFCOMM, native dependency explicitly pinned to 1.73.0-rc.17 (the newer upstream release retains binary mode and removes the obsolete Java `hasConstants()` override that failed to compile against React Native 0.81; the old non-dotted rc6 lacks binary mode). On-device status is explicit and read-only; connect sends no app requests by itself. The session sends 11 allowlisted selectors, validates manufacturer/model, framing/checksum, reply opcode/selector/length and response status, and stops without automatic retry on failure. The diagnostic omits 0001/02 and 8010/00; it is not a byte-for-byte reproduction of the official handshake. No universal capability is marked verified; generic writes and all mutations remain blocked. The native library may internally fall back to a secure channel-1 socket if SDP connection fails; do not manually force unsupported channels. Actual Android compatibility requires a rebuilt APK and live test.
+Android binary secure RFCOMM, native dependency explicitly pinned to 1.73.0-rc.17 (the newer upstream release retains binary mode and removes the obsolete Java `hasConstants()` override that failed to compile against React Native 0.81; the old non-dotted rc6 lacks binary mode). On-device status is explicit and read-only; connect sends no app requests by itself. The session sends 11 allowlisted selectors, validates manufacturer/model, framing/checksum, reply opcode/selector/length and response status, and stops without automatic retry on failure. The diagnostic omits 0001/02 and 8010/00; it is not a byte-for-byte reproduction of the official handshake. No universal capability is marked verified; generic writes and all mutations remain blocked. The native library may internally fall back to a secure channel-1 socket if SDP connection fails; do not manually force unsupported channels. Android APK build and an initial live read-only hardware test have succeeded on the owner's Galaxy A55; see the results below.
 
 Nobara uses a narrow Electron IPC to a Python Bluetooth Classic socket. It requires an already paired device named Instax/LiPlay, confirmed SPP service and matching SDP server channel. It sends the same query allowlist and closes the socket after a single read. No raw shell or command interface is exposed, no addresses or replies persisted by this diagnostic. This implementation must still be tried against the actual BlueZ adapter and camera. Normal web browsers and Windows/iOS do not gain Classic access from this change.
 
@@ -31,6 +31,18 @@ The selected fixture excludes serial and unknown command; it is private-data-min
 npm run test:protocol
 python3 tools/liplay_status.py --self-test
 ```
+
+## First Android live validation (17 December 2026)
+
+Owner-reported device test on Galaxy A55 (SM-A556E) using the native APK built from PR #2 with `react-native-bluetooth-classic` 1.73.0-rc.17. The app connected to the physical LiPlay and displayed a successful read-only status result (owner screenshot and confirmation):
+
+- Manufacturer/model: FUJIFILM HM1; firmware 3.09.
+- Reported image dimensions 600 × 800; reported candidate image limit 153600 bytes. A successful image transfer/print has not been tested.
+- Printer flags `0x35`; low nibble `5` matched the owner's confirmed five sheets remaining. This is one hardware-correlated sample, not a general proof across film levels or flag combinations.
+- Raw battery fields `3 / 100` while the camera was charging (confirmed by owner). Charging is an observed condition, not a decoded flag; neither field is established as a percentage. Compare unplugged/charging samples at similar charge and film levels before assigning meaning.
+- The app reported that the camera replied to read-only status queries. This verifies the Android Classic connection and one status exchange on this model/firmware; it does not establish persistent telemetry, desktop compatibility, printing, remote shooting, shortcuts, or media transfer.
+
+This observation is deliberately documented rather than changing the generic verification gates or enabling additional commands. No identifiers, screenshot, or raw Bluetooth capture are published here.
 
 ## Galaxy A55
 
