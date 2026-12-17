@@ -6,7 +6,9 @@ import {baselineDimensions} from './printTransfer';
 const LIST=0x8100,START=0x8101,DATA=0x8102,END=0x8103;
 export const HM1_RECEIVE_CHUNK=9880;
 export const HM1_RECEIVE_LIMIT=153600; // Conservative local bound, not a negotiated archive limit.
-export type ReceiveProgress={stage:'checking'|'listing'|'finishing'}|{stage:'receiving';received:number;total:number};
+export const HM1_RECEIVE_WAIT_MS=120000;
+export const HM1_RECEIVE_POLL_MS=1000;
+export type ReceiveProgress={stage:'checking'|'listing'|'finishing'}|{stage:'waiting';secondsLeft:number;otherMarkers:number}|{stage:'receiving';received:number;total:number};
 export type ReceiveOptions={signal:AbortSignal;onProgress?:(progress:ReceiveProgress)=>void};
 export type ReceivedHm1Photo=Readonly<{width:number;height:number;bytes:number;slot:0}>;
 const completed=new WeakMap<ReceivedHm1Photo,Uint8Array>();
@@ -21,7 +23,7 @@ function successful(p:Packet,n:number){if(p.payload.length!==n||p.payload[0]!==0
 /** Explicit single-slot trial. No print, shutter, delete, or 8108 acknowledgement.
  * Do not interpret the rest of the slot table or assume stable record identity.
  * Transport owner closes the socket after every outcome. */
-export async function runHm1PrintedPhoto(link:ReadOnlyLink,options:ReceiveOptions,timeoutMs=5000):Promise<ReceivedHm1Photo>{
+export async function runHm1PrintedPhoto(link:ReadOnlyLink,options:ReceiveOptions,timeoutMs=5000,pollMs=HM1_RECEIVE_POLL_MS,waitMs=HM1_RECEIVE_WAIT_MS):Promise<ReceivedHm1Photo>{
  const {signal,onProgress}=options;
  const check=()=>{if(signal.aborted)throw Error('Printed-photo transfer cancelled.');};
  check();onProgress?.({stage:'checking'});
@@ -47,14 +49,14 @@ export async function runHm1PrintedPhoto(link:ReadOnlyLink,options:ReceiveOption
    p.received=true;p.resolve(packet);
   }catch(e){fail(e instanceof Error?e:Error(String(e)));}
  },fail);
- const exchange=async(opcode:number,payload?:Uint8Array)=>{
+ const exchange=async(opcode:number,payload?:Uint8Array,ms=timeoutMs)=>{
   if(failure)throw failure;check();
   if(pending)throw Error('Printed-photo request already pending.');
   let timer:ReturnType<typeof setTimeout>|undefined;
   const reply=new Promise<Packet>((resolve,reject)=>{pending={resolve,reject,received:false,bytes:new Uint8Array(),opcode};});
   const failed=new Promise<never>((_,reject)=>{
    const old=pending!.reject;pending!.reject=e=>{old(e);reject(e);};
-   timer=setTimeout(()=>fail(Error('Printed-photo exchange timed out.')),timeoutMs);
+   timer=setTimeout(()=>fail(Error('Printed-photo exchange timed out.')),ms);
   });
   const abort=()=>fail(Error('Printed-photo transfer cancelled.'));
   signal.addEventListener('abort',abort,{once:true});
@@ -66,10 +68,28 @@ export async function runHm1PrintedPhoto(link:ReadOnlyLink,options:ReceiveOption
  };
  try{
   onProgress?.({stage:'listing'});
-  const list=successful(await exchange(LIST),26);
-  // The captured response has status 00, slot-zero byte 08 and 24 opaque bytes.
-  // Other entries are deliberately not enumerated or selected.
-  if(list[1]!==8)throw Error('Slot 0 does not have the observed 0x08 marker (received 0x'+list[1].toString(16).padStart(2,'0')+'). No image requested.');
+  // Owner observed a valid slot-zero 00 reply before selecting a photo on the
+  // camera. Poll only successful list replies; this is not a retry of a failed
+  // request. The captured ready pattern is 08 followed by 24 zero bytes.
+  const deadline=performance.now()+waitMs;
+  let lastTable='';
+  while(true){
+   check();if(failure)throw failure;
+   const left=deadline-performance.now();
+   if(left<=0)throw Error('No supported printed photo was offered within the waiting period. Select one photo on the camera using its printed-image transfer menu and reconnect. Last marker table: '+lastTable+'. No image requested.');
+   const list=successful(await exchange(LIST,undefined,Math.min(timeoutMs,left)),26);
+   const marker=list[1],otherMarkers=list.subarray(2).filter(b=>b!==0).length;
+   lastTable=Array.from(list.subarray(1),b=>b.toString(16).padStart(2,'0')).join(' ');
+   if(marker===8&&otherMarkers===0)break;
+   if(marker!==0)throw Error('Unsupported printed-photo marker table: '+lastTable+'. Select only one photo on the camera. No image requested.');
+   onProgress?.({stage:'waiting',secondsLeft:Math.max(0,Math.ceil((deadline-performance.now())/1000)),otherMarkers});
+   check();
+   await new Promise<void>((resolve,reject)=>{
+    const abort=()=>{clearTimeout(timer);signal.removeEventListener('abort',abort);reject(Error('Printed-photo transfer cancelled.'));};
+    const timer=setTimeout(()=>{signal.removeEventListener('abort',abort);resolve();},Math.min(pollMs,Math.max(0,deadline-performance.now())));
+    signal.addEventListener('abort',abort,{once:true});
+   });
+  }
   const meta=successful(await exchange(START,u32(0)),10);
   const length=read32(meta,2),chunkSize=read32(meta,6);
   if(meta[1]!==2||length<4||length>HM1_RECEIVE_LIMIT||chunkSize!==HM1_RECEIVE_CHUNK)throw Error('Unexpected printed-photo JPEG metadata.');

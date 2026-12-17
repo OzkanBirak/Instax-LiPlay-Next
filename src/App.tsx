@@ -606,7 +606,7 @@ function Workspace() {
         </View>}
         {Platform.OS==='android'&&<View style={{backgroundColor:galleryPalette.surface,borderRadius:20,padding:16,gap:10,marginTop:16}}>
           <Text style={{color:galleryPalette.text,fontSize:18,fontWeight:'700'}}>Transfer printed photo</Text>
-          <Text style={{color:galleryPalette.muted,lineHeight:20}}>Experimental HM1 3.09 single-slot retrieval. Receive an existing printed JPEG without consuming film.</Text>
+          <Text style={{color:galleryPalette.muted,lineHeight:20}}>Experimental HM1 3.09 receiver. Start waiting, then select and send one previously printed photo using the camera menu. No film is consumed by the app.</Text>
           <Pill icon="download-outline" disabled={deviceBusy||!activeDevice?.connected} onPress={()=>{if(activeDevice?.connected&&!deviceBusyRef.current)setPrintedPhotoReview(activeDevice);}}>Receive printed photo</Pill>
         </View>}
         <SectionHeading title="Camera feature status" caption="Capture evidence is not live hardware verification."/>

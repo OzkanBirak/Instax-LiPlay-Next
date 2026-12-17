@@ -1,11 +1,13 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {AppState,Image,Modal,Pressable,ScrollView,StyleSheet,Text,View,useWindowDimensions} from 'react-native';
 import {C,type DeviceProfile} from './theme';
+import {useKeepAwake} from 'expo-keep-awake';
 import {copyReceivedHm1Photo,type ReceiveOptions,type ReceiveProgress,type ReceivedHm1Photo} from './protocol/hm1PrintedPhoto';
 import {previewDataUri} from './protocol/hm1Preview';
 
 type Props={device:DeviceProfile;connected:boolean;onReceive:(device:DeviceProfile,options:ReceiveOptions)=>Promise<ReceivedHm1Photo>;onSave:(photo:ReceivedHm1Photo)=>Promise<unknown>;onClose:()=>void;onGallery:()=>void};
 export default function PrintedPhotoReview({device,connected,onReceive,onSave,onClose,onGallery}:Props){
+ useKeepAwake('hm1-printed-photo-review');
  const [progress,setProgress]=useState<ReceiveProgress|null>(null),[photo,setPhoto]=useState<ReceivedHm1Photo|null>(null);
  const [error,setError]=useState(''),[cancelled,setCancelled]=useState(false),[decoded,setDecoded]=useState(false),[saving,setSaving]=useState(false),[saved,setSaved]=useState(false);
  const started=useRef(false),active=useRef(false),saveLock=useRef(false),controller=useRef<AbortController|null>(null);
@@ -33,12 +35,17 @@ export default function PrintedPhotoReview({device,connected,onReceive,onSave,on
   finally{saveLock.current=false;setSaving(false);}
  };
  const busy=progress!==null;
- const label=cancelled?'Cancelling…':progress?.stage==='checking'?'Checking camera identity…':progress?.stage==='listing'?'Checking printed-photo slot…':progress?.stage==='receiving'?'Receiving image · '+progress.received+' / '+progress.total:'Finishing transfer…';
+ const label=cancelled?'Cancelling…':progress?.stage==='checking'?'Checking camera identity…':progress?.stage==='listing'?'Checking camera transfer queue…':progress?.stage==='waiting'?'Waiting for camera · '+progress.secondsLeft+' s':progress?.stage==='receiving'?'Receiving image · '+progress.received+' / '+progress.total:'Finishing transfer…';
  return <Modal visible animationType="fade" transparent onRequestClose={close}><View style={s.overlay}><View style={s.panel}><ScrollView contentContainerStyle={s.content}>
   <Text style={s.title}>Transfer printed photo</Text>
   <Text style={s.muted}>{device.name} · HM1 3.09 trial</Text>
-  {!started.current&&<Text style={s.muted}>Receive one previously printed JPEG from the observed camera slot. No print or shutter command is sent. Keep the app open.</Text>}
+  {!started.current&&<Text style={s.muted}>Start the receiver, then select and send one previously printed photo using the camera's printed-image transfer menu. No print or shutter command is sent.</Text>}
   {busy&&<View accessibilityLiveRegion="polite" style={{gap:8}}><Text style={s.white}>{label}</Text>
+   {progress.stage==='waiting'&&<View style={{gap:8}}>
+    <Text style={s.muted}>On the LiPlay: open MENU/OK, choose the printed-image transfer option, select one previously printed photo and confirm transfer on the camera.</Text>
+    <Text style={s.muted}>Keep this screen open. Do not choose reprint or press the print button.</Text>
+    {progress.otherMarkers>0&&<Text style={s.muted}>Other camera markers are present; waiting for the supported one-photo selection.</Text>}
+   </View>}
    {progress.stage==='receiving'&&<View style={s.track}><View style={[s.fill,{width:`${100*progress.received/progress.total}%` as `${number}%`}]}/></View>}
   </View>}
   {photo&&uri&&<View style={{gap:12}}>
@@ -46,7 +53,7 @@ export default function PrintedPhotoReview({device,connected,onReceive,onSave,on
    <Text style={s.muted}>{photo.width} × {photo.height} JPEG · {Math.ceil(photo.bytes/1024)} KiB. Exact camera bytes, not an SD card original.</Text>
   </View>}
   {!!error&&<Text style={s.warning}>{error}</Text>}
-  {!started.current&&<Pressable accessibilityRole="button" disabled={!connected} style={[s.primary,!connected&&{opacity:.45}]} onPress={()=>void start()}><Text style={s.primaryText}>{connected?'Receive one photo':'Connect camera first'}</Text></Pressable>}
+  {!started.current&&<Pressable accessibilityRole="button" disabled={!connected} style={[s.primary,!connected&&{opacity:.45}]} onPress={()=>void start()}><Text style={s.primaryText}>{connected?'Start waiting for camera':'Connect camera first'}</Text></Pressable>}
   {busy&&<Pressable accessibilityRole="button" disabled={cancelled} onPress={cancel} style={[s.secondary,cancelled&&{opacity:.45}]}><Text style={s.white}>Cancel transfer</Text></Pressable>}
   {photo&&!saved&&<Pressable accessibilityRole="button" disabled={!decoded||saving} onPress={()=>void save()} style={[s.primary,(!decoded||saving)&&{opacity:.45}]}><Text style={s.primaryText}>{saving?'Saving…':decoded?'Save to Gallery':'Checking image…'}</Text></Pressable>}
   {saved&&<><Text style={s.white}>Saved to Gallery as Printed and Transferred.</Text><Pressable accessibilityRole="button" style={s.primary} onPress={onGallery}><Text style={s.primaryText}>Open Gallery</Text></Pressable></>}

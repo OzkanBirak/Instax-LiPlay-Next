@@ -596,7 +596,8 @@ test('HM1 printed-photo retrieval preserves all indexed bytes; no final mark, sh
 test('printed transfer rejects unsupported list marker or firmware, bad size, chunk size, index, truncated data and checksum',async()=>{
  for(const bad of [
   (r,p)=>p.opcode===1&&p.payload[0]===5?R(1,5,4,...Buffer.from('3.08')):r,
-  (r,p)=>p.opcode===0x8100?R(0x8100,0,...new Uint8Array(24)):r,
+  (r,p)=>p.opcode===0x8100?R(0x8100,4,...new Uint8Array(24)):r,
+  (r,p)=>p.opcode===0x8100?R(0x8100,8,8,...new Uint8Array(23)):r,
   (r,p)=>p.opcode===0x8101?R(0x8101,2,0,3,0,0,0,0,0x26,0x98):r,
   (r,p)=>p.opcode===0x8101?R(0x8101,2,0,0,0xe7,0x9d,0,0,0,1):r,
   (r,p)=>p.opcode===0x8102?R(0x8102,0,0,0,1,...new Uint8Array(9880)):r,
@@ -619,4 +620,33 @@ test('printed-photo retrieval cancels and bounds missing/duplicate replies or di
  const stalled=receiveLink(),original=stalled.write;stalled.write=async f=>{await original(f);if(decodeInstaxPacket(f).opcode===0x8101)await new Promise(()=>{});return true;};
  await assert.rejects(runHm1PrintedPhoto(stalled,receiveOpts(),40),/timed out/);
  assert.ok(!opList(stalled).includes(0x8102));assert.equal(stalled.released,2);
+});
+
+
+// Synthetic all-zero queue represents the reported slot-zero 00 state. The
+// complete actual idle-table contents have not been captured.
+const emptyPrintedQueue=()=>R(0x8100,...new Uint8Array(25));
+test('printed-photo receiver waits for user camera selection, then receives once on observed marker',async()=>{
+ let polls=0;const progress=[];
+ const link=receiveLink((r,p)=>p.opcode===0x8100&&polls++<3?emptyPrintedQueue():r);
+ const result=await runHm1PrintedPhoto(link,{...receiveOpts(),onProgress:p=>progress.push(p)},100,4,500);
+ assert.equal(polls,4);assert.deepEqual(opList(link).slice(hm1.length),[0x8100,0x8100,0x8100,0x8100,0x8101,...Array(7).fill(0x8102),0x8103]);
+ assert.equal(progress.filter(p=>p.stage==='waiting').length,3);
+ assert.deepEqual(copyReceivedHm1Photo(result),receiveJpeg);
+ assert.equal(link.released,2);
+});
+test('printed-photo receiver times out on idle markers without requesting or modifying any image',async()=>{
+ const link=receiveLink((r,p)=>p.opcode===0x8100?emptyPrintedQueue():r);
+ await assert.rejects(runHm1PrintedPhoto(link,receiveOpts(),100,5,35),/No supported printed photo/);
+ assert.ok(opList(link).slice(hm1.length).length>=1);
+ assert.ok(opList(link).slice(hm1.length).every(op=>op===0x8100));assert.equal(link.released,2);
+});
+test('printed-photo waiting cancellation and malformed response stop without automatic retries',async()=>{
+ const a=new AbortController(),link=receiveLink((r,p)=>p.opcode===0x8100?emptyPrintedQueue():r);
+ await assert.rejects(runHm1PrintedPhoto(link,{signal:a.signal,onProgress:p=>{if(p.stage==='waiting')a.abort();}},100,20,500),/cancelled/);
+ assert.deepEqual(opList(link).slice(hm1.length),[0x8100]);assert.equal(link.released,2);
+ let polls=0;
+ const bad=receiveLink((r,p)=>p.opcode===0x8100?++polls===1?emptyPrintedQueue():R(0x8100,0):r);
+ await assert.rejects(runHm1PrintedPhoto(bad,receiveOpts(),100,4,500),/Unexpected or refused/);
+ assert.deepEqual(opList(bad).slice(hm1.length),[0x8100,0x8100]);assert.equal(bad.released,2);
 });

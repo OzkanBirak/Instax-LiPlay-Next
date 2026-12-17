@@ -157,7 +157,7 @@ Wireshark: open the private snoop. Display filters `btsdp`, `btrfcomm`, `btl2cap
 
 ### Useful now, without hardware changes
 
-- Android HM1 3.09 > Devices > Transfer printed photo > Receive printed photo supports the [capture-backed single-slot trial](PRINTED_PHOTO_TRANSFER.md). Other camera archive operations remain gated.
+- Android HM1 3.09 > Devices > Transfer printed photo > Receive printed photo opens the [capture-backed single-slot trial](PRINTED_PHOTO_TRANSFER.md); start waiting on the phone, then select and send a previously printed photo through the camera menu. Other camera archive operations remain gated.
 - Official app > export/transfer a printed image > Android share to LiPlay Next (review and choose printed transfer), or Gallery > Import > Printed camera transfers. For untouched SD photos use Original image files instead. Gallery's labels indicate selected provenance, not live receipt.
 - Use Gallery > Device (Android photo permission or selected-photo access); other platforms use file picker. Open viewer > Export original photo; select Add sound, confirm matching recording, play/seek/export. Use Sound Archive ZIP backups; do not delete original media.
 - Print Studio > import original, edit, Save Photo (PNG, also Gallery), or on web Prepare Print JPEG. Move the exported file to the phone and use official direct print. On Android HM1 3.09, Print Studio > Print opens a separate one-sheet review and experimental printing flow; see [Direct Printing](DIRECT_PRINT.md).
