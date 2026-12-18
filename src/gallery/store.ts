@@ -12,7 +12,7 @@ import {requireVerified} from '../protocol/capabilities';
 import {originalBytes,persistFile,fileUri} from './files';
 import {assertMediaSize,assertPhotoHeader,mediaFormat,isGalleryRecord,isPostviewRotation,hasCameraOrientation,mergeRecord,type GalleryKind,type GallerySource,type GalleryRecord,type GalleryItem,type GalleryCapture,type MediaFile,type MediaInput} from './model';
 const INDEX = 'instax-gallery-index-v1';
-type ImportOptions = {location?:LocationTag;nativeMetadata?:PhotoMetadata;alreadyOnDevice?:boolean;sourceMetadata?:PhotoMetadata;source:GallerySource;kinds:GalleryKind[];sourceDate?:number;capture?:GalleryCapture;archiveManifest?:string;width?:number;height?:number;postviewRotation?:PreviewRotation};
+type ImportOptions = {deferDeviceCopy?:boolean;deferOrientation?:boolean;location?:LocationTag;nativeMetadata?:PhotoMetadata;alreadyOnDevice?:boolean;sourceMetadata?:PhotoMetadata;source:GallerySource;kinds:GalleryKind[];sourceDate?:number;capture?:GalleryCapture;archiveManifest?:string;width?:number;height?:number;postviewRotation?:PreviewRotation};
 type ByteInput = { name:string; mime?:string|null; bytes:Uint8Array };
 let tail:Promise<unknown> = Promise.resolve();
 function serialize<T>(operation:()=>Promise<T>):Promise<T> {
@@ -70,7 +70,7 @@ async function save(photo:ByteInput,options:ImportOptions,audio?:ByteInput):Prom
     if(options.location&&!r.location&&!r.metadata?.gps)r={...r,location:options.location};
     await persistFile(p,photo.bytes);if(audio&&a)await persistFile(a,audio.bytes);
     if(options.source==='remote-postview'&&options.postviewRotation!==undefined)r=await orientPostview(r,options.postviewRotation);
-    if(options.source==='hm1-printed-transfer'){
+    if(options.source==='hm1-printed-transfer'&&!options.deferOrientation){
       // The scoped result has validated the actual JPEG's raw dimensions.
       r={...r,width:options.width,height:options.height};
       r=await orientPostview(r,options.postviewRotation??r.postviewRotation??defaultCameraRotation(r));
@@ -78,7 +78,7 @@ async function save(photo:ByteInput,options:ImportOptions,audio?:ByteInput):Prom
     // Commit the app original first. A failed device export never loses it.
     const others=rows.filter(x=>x.id!==r.id);
     await AsyncStorage.setItem(INDEX,JSON.stringify([r,...others]));
-    if(r.deviceCopy!=='saved'&&r.deviceCopy!=='already-device'){
+    if(!options.deferDeviceCopy&&r.deviceCopy!=='saved'&&r.deviceCopy!=='already-device'){
       if(options.alreadyOnDevice)r={...r,deviceCopy:'already-device'};
       else{try{r={...r,deviceCopy:await copyToDevice(r,photo.bytes)};}catch{r={...r,deviceCopy:'failed'};}}
       await AsyncStorage.setItem(INDEX,JSON.stringify([r,...others]));
@@ -100,6 +100,12 @@ export async function saveHm1Postview(photo:CompletedHm1Postview,rotation:Previe
 export async function saveHm1PrintedCopy(result:PrintResult,sourceMetadata?:PhotoMetadata):Promise<GalleryItem>{
   const bytes=copyCompletedHm1Print(result);
   return save({bytes,name:'HM1-print-'+new Date().toISOString().replace(/[:.]/g,'-')+'.jpg',mime:'image/jpeg'},{source:'hm1-print',sourceMetadata,kinds:['edited','printed'],width:600,height:800});
+}
+/** Persist the received original and index before acknowledging camera delivery.
+ * Orientation, GPS and public device copy are completed from the review screen. */
+export async function stageHm1PrintedTransfer(photo:ReceivedHm1Photo):Promise<GalleryItem>{
+ const bytes=copyReceivedHm1Photo(photo);
+ return save({bytes,name:'HM1-printed-transfer-'+new Date().toISOString().replace(/[:.]/g,'-')+'.jpg',mime:'image/jpeg'},{source:'hm1-printed-transfer',kinds:['printed','transferred'],width:photo.width,height:photo.height,deferDeviceCopy:true,deferOrientation:true});
 }
 /** Preserve exact received JPEG bytes; never call this for an uploaded print or an arbitrary file. */
 export async function saveHm1PrintedTransfer(photo:ReceivedHm1Photo,rotation?:PreviewRotation,location?:LocationTag):Promise<GalleryItem>{

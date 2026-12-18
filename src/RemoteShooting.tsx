@@ -14,9 +14,9 @@ import {remoteRequest,type Flash,type Timer} from './protocol/remoteShootingCode
 import {previewDataUri,copyCompletedHm1Postview,type CompletedHm1Postview,type PreviewOptions,type PreviewResult} from './protocol/hm1Preview';
 import {DEFAULT_PREVIEW_ROTATION,rotatePreview,previewAspectRatio,previewImageGeometry,type PreviewRotation} from './previewOrientation';
 
-type Props={layout:EditorLayout;scrollMemory:ScrollMemory;device?:DeviceProfile;deviceBusy:boolean;onPreview:(device:DeviceProfile,options:PreviewOptions)=>Promise<PreviewResult>;onSavePostview:(photo:CompletedHm1Postview,rotation:PreviewRotation)=>Promise<GalleryItem>;onGallery:()=>void;onBack:()=>void;onDevices:()=>void;onEdit:(uri:string,shutterTime:string)=>void};
+type Props={layout:EditorLayout;scrollMemory:ScrollMemory;device?:DeviceProfile;deviceBusy:boolean;onPreview:(device:DeviceProfile,options:PreviewOptions)=>Promise<PreviewResult>;onSavePostview:(photo:CompletedHm1Postview,rotation:PreviewRotation)=>Promise<GalleryItem>;onPrintPostview:(photo:CompletedHm1Postview,rotation:PreviewRotation)=>Promise<void>;onGallery:()=>void;onBack:()=>void;onDevices:()=>void;onEdit:(uri:string,shutterTime:string)=>void};
 const hex=(bytes:Uint8Array)=>Array.from(bytes,b=>b.toString(16).padStart(2,'0').toUpperCase()).join(' ');
-export default function RemoteShooting({layout,scrollMemory,device,deviceBusy,onPreview,onSavePostview,onGallery,onBack,onDevices,onEdit}:Props){
+export default function RemoteShooting({layout,scrollMemory,device,deviceBusy,onPreview,onSavePostview,onPrintPostview,onGallery,onBack,onDevices,onEdit}:Props){
  const p=useAppTheme().palette;
  const s=React.useMemo(()=>makeS(p),[p]);
  const [flash,setFlash]=useState<Flash>('auto'),[timer,setTimer]=useState<Timer>(0),[remoteTimer,setRemoteTimer]=useState<Timer>(0);
@@ -142,6 +142,7 @@ export default function RemoteShooting({layout,scrollMemory,device,deviceBusy,on
     {previewState==='countdown'&&<Pressable accessibilityRole="button" accessibilityLabel="Cancel self-timer" disabled={cancelPending} onPress={cancelRemoteCountdown} style={[s.secondary,cancelPending&&{opacity:.5}]}><Text style={s.label}>{cancelPending?'Cancelling…':'Cancel self-timer'}</Text></Pressable>}
     {review&&<View style={s.info}><Text style={s.label}>Captured photograph</Text><Text style={s.small}>Camera post-view: {rotation%180===0?'800 × 600':'600 × 800'}. Gallery keeps this orientation and preserves the original JPEG separately. No film print requested.</Text>
      {!saved&&<Pressable accessibilityRole="button" disabled={saving||previewActive} onPress={()=>void saveReview()} style={[s.primary,(saving||previewActive)&&{opacity:.45}]}><Text style={s.primaryText}>{saving?'Saving…':'Save post-view to Gallery'}</Text></Pressable>}
+     <Pressable accessibilityRole="button" disabled={saving||previewActive||deviceBusy||!device?.connected} onPress={()=>{setSaving(true);void onPrintPostview(review.photo,rotation).catch(e=>setMessage(String(e))).finally(()=>{if(mounted.current)setSaving(false);});}} style={[s.primary,(saving||previewActive||deviceBusy||!device?.connected)&&{opacity:.45}]}><Text style={s.primaryText}>Print photo</Text></Pressable>
      {saved&&<Pressable accessibilityRole="button" onPress={onGallery} style={s.primary}><Text style={s.primaryText}>Open Gallery</Text></Pressable>}
      <Pressable accessibilityRole="button" disabled={saving||previewActive} onPress={()=>{setReview(null);setSaved(false);setMessage('Review cleared. Start another preview when ready.');}} style={s.secondary}><Text style={s.label}>{saved?'Close review':'Discard unsaved review'}</Text></Pressable>
     </View>}

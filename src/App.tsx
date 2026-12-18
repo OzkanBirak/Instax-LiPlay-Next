@@ -28,7 +28,7 @@ import {readPhotoMetadata,combineMetadata,nativePhotoMetadata,type PhotoMetadata
 import {deviceCopyMessage} from './gallery/model';
 import {DEFAULT_CAMERA_PREFS,parseCameraPreferences,batteryKey,BATTERY_LABEL,reconnectDelay,type BatteryLevel} from './cameraPreferences';
 import {enableTransferLocation,transferLocation} from './gallery/transferLocation';
-import {importGalleryPhoto,saveHm1Postview,saveHm1PrintedCopy,saveHm1PrintedTransfer} from './gallery/store';
+import {importGalleryPhoto,saveHm1Postview,saveHm1PrintedCopy,saveHm1PrintedTransfer,stageHm1PrintedTransfer} from './gallery/store';
 import ArchiveQr from './ArchiveQr';
 import { qrRuns, verifyPrintQr, type QrLayout } from './soundArchive';
 import { finalizeNativeAnnotations, readArchiveMedia } from './archiveStorage';
@@ -110,6 +110,19 @@ function FilmRemaining({count}:{count:number|null}){
   <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center',gap:8}}><Text style={{color:p.onContainer,fontWeight:'600'}}>Film remaining</Text><Text style={{color:p.onContainer,fontWeight:'700'}}>{count===null?'—':count+' / 10'}</Text></View>
   <View style={{flexDirection:'row',gap:4}}>{Array.from({length:10},(_,i)=><View key={i} style={{flex:1,height:12,borderRadius:4,backgroundColor:count!==null&&i<count?p.onContainer:p.surfaceHigh,borderWidth:1,borderColor:p.outline}}/>)}</View>
  </View>;
+}
+function ShortcutThumbnail({slot,preset,library,onPress}:{slot:number;preset?:FramePreset;library:LibrarySticker[];onPress:()=>void}){
+ const p=useAppTheme().palette;
+ const scale=54/600;
+ return <TouchableOpacity accessibilityRole="button" accessibilityLabel={'Preview shortcut '+slot} onPress={onPress} style={{width:94,height:104,backgroundColor:p.surfaceHigh,borderColor:p.outline,borderWidth:1,borderRadius:20,alignItems:'center',justifyContent:'center',gap:4}}>
+   <View style={{width:66,height:66,borderRadius:10,backgroundColor:p.surface,alignItems:'center',justifyContent:'center',overflow:'hidden'}}>
+    <View style={{width:54,height:60,borderRadius:4,overflow:'hidden',borderWidth:preset?.border==='none'?0:3,borderColor:preset?.color||p.outline,backgroundColor:p.container}}>
+     {preset?.stickers?.map(st=>{const asset=library.find(a=>a.id===st.assetId);return asset?<Image key={st.id} source={{uri:asset.uri}} style={{position:'absolute',left:st.x*scale,top:st.y*scale,width:st.size*scale,height:st.size*scale}} resizeMode="contain"/>:null;})}
+     {!!preset?.caption&&<PrintText numberOfLines={1} style={{position:'absolute',bottom:2,left:2,right:2,fontSize:7,color:p.onContainer,textAlign:'center'}}>{preset.caption}</PrintText>}
+    </View>
+    <View style={{position:'absolute',left:2,top:2,width:23,height:23,borderRadius:8,backgroundColor:p.primary,alignItems:'center',justifyContent:'center'}}><Text style={{color:p.onPrimary,fontWeight:'700'}}>{slot}</Text></View>
+   </View><Text numberOfLines={1} style={{fontSize:11,color:p.text,maxWidth:80}}>{preset?.name||'Unassigned'}</Text>
+ </TouchableOpacity>;
 }
 function FilmPreview({ photo, border, color, caption, filter, stickers, textLayers=[], layout=DEFAULT_PRINT_LAYOUT, qr=null, full=false, previewWidth=246, shotRef, ink=[], stamp=null, drawing=false, penOnly=false, onInk }: {
   photo:string|null; border:BorderName; color:string; caption:string;filter:FilterName;stickers:Sticker[];textLayers?:FrameTextLayer[];layout?:PrintLayout;qr?:QrLayout|null;full?:boolean;previewWidth?:number;shotRef?:React.Ref<View>;ink?:InkStroke[];stamp?:StampLayout|null;drawing?:boolean;penOnly?:boolean;onInk?:(e:InkEvent)=>void;
@@ -361,6 +374,7 @@ function Workspace() {
   const activeDevice=devices.find(d=>d.id===activeId);
   const displayName=(d:DeviceProfile)=>cameraPrefs.names[d.address]||d.name;
   const currentBatteryKey=activeDevice?.connected&&cameraStatus?.id===activeId?batteryKey(activeDevice.address,cameraStatus.data):null;
+  const batteryPercent=activeDevice?.connected&&cameraStatus?.id===activeId&&cameraStatus.data.model==='HM1'&&cameraStatus.data.firmware==='3.09'&&cameraStatus.data.batteryLevelCode>=0&&cameraStatus.data.batteryLevelCode<=100?cameraStatus.data.batteryLevelCode:null;
   const currentBattery=currentBatteryKey?cameraPrefs.battery[currentBatteryKey]:undefined;
   const show=(m:string)=>setMessage(m);
   const filmCount=activeDevice?.connected&&cameraStatus?.id===activeId&&cameraStatus.data.model==='HM1'&&cameraStatus.data.firmware==='3.09'&&(cameraStatus.data.printerFlags&0xf0)===0x30&&cameraStatus.data.filmRemainingCandidate<=10?cameraStatus.data.filmRemainingCandidate:null;
@@ -459,11 +473,11 @@ function Workspace() {
   // Read-only foreground refresh, never during another camera operation.
   const refreshRef=useRef(refreshCameraStatus);refreshRef.current=refreshCameraStatus;
   useEffect(()=>{
-    if(Platform.OS!=='android'||!activeDevice?.connected)return;
+    if(Platform.OS!=='android'||!activeDevice?.connected||printedPhotoReview)return;
     const poll=()=>{if((AppState.currentState==='active'||AppState.currentState===null)&&!deviceBusyRef.current)void refreshRef.current(true);};
     const first=setTimeout(poll,300),timer=setInterval(poll,45000);
     return ()=>{clearTimeout(first);clearInterval(timer);};
-  },[activeId,activeDevice?.connected]);
+  },[activeId,activeDevice?.connected,!!printedPhotoReview]);
   const cameraFailed=(device:DeviceProfile)=>{
     setReconnectBlocked(true);
     setCameraStatus(null);setDevices(list=>list.map(d=>d.id===device.id?{...d,connected:false}:d));setActiveId(id=>id===device.id?null:id);
@@ -485,10 +499,10 @@ function Workspace() {
     }catch(e){cameraFailed(device);throw e;}
     finally{deviceBusyRef.current=false;setDeviceBusy(false);}
   };
-  const startPrintedPhotoReceive=async(device:DeviceProfile,options:ReceiveOptions):Promise<ReceivedHm1Photo>=>{
+  const startPrintedPhotoReceive=async(device:DeviceProfile,options:Omit<ReceiveOptions,'persistOriginal'>):Promise<ReceivedHm1Photo>=>{
     if(Platform.OS!=='android'||deviceBusyRef.current||activeId!==device.id||!activeDevice?.connected)throw Error('Connect the selected camera before receiving a photo.');
     deviceBusyRef.current=true;setDeviceBusy(true);
-    try{const result=await receiveCameraPrintedPhoto(device,options);transferTags.current.set(result,transferLocation(cameraPrefs.autoGeotag));return result;}
+    try{const result=await receiveCameraPrintedPhoto(device,{...options,persistOriginal:async photo=>{transferTags.current.set(photo,transferLocation(cameraPrefs.autoGeotag));await stageHm1PrintedTransfer(photo);}});return result;}
     catch(e){cameraFailed(device);throw e;}
     finally{deviceBusyRef.current=false;setDeviceBusy(false);}
   };
@@ -642,7 +656,7 @@ function Workspace() {
           <View style={styles.connectionBadge}><Text style={{fontSize:15,fontWeight:'700',color:p.text}}>{activeDevice?displayName(activeDevice):'Instax mini LiPlay'}</Text><Text style={{fontSize:13,color:p.primary}}>● {activeDevice?.connected?'Connected':'Not connected'}</Text></View>
           <View style={{alignSelf:'center',paddingVertical:8}}><CameraArtwork/></View>
           <FilmRemaining count={filmCount}/>
-          <View style={{flexDirection:'row',alignItems:'center',gap:8}}><Ionicons name={currentBattery==='low'?'battery-dead-outline':currentBattery==='half-or-less'?'battery-half-outline':currentBattery==='enough'?'battery-full-outline':'battery-half-outline'} color={p.onContainer} size={24}/><Text style={{color:p.onContainer,fontWeight:'600'}}>Battery: {currentBattery?BATTERY_LABEL[currentBattery]:activeDevice?.connected?'Uncalibrated':'Not connected'}</Text></View>
+          <View style={{flexDirection:'row',alignItems:'center',gap:8}}><Ionicons name={batteryPercent!==null?(batteryPercent<=10?'battery-dead-outline':batteryPercent<=50?'battery-half-outline':'battery-full-outline'):currentBattery==='low'?'battery-dead-outline':currentBattery==='half-or-less'?'battery-half-outline':currentBattery==='enough'?'battery-full-outline':'battery-half-outline'} color={p.onContainer} size={24}/><Text style={{color:p.onContainer,fontWeight:'600'}}>Battery: {batteryPercent!==null?batteryPercent+'%':currentBattery?BATTERY_LABEL[currentBattery]:activeDevice?.connected?'Unknown':'Not connected'}</Text></View>
           <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',width:'100%'}}><Text style={{fontWeight:'600',color:p.onContainer}}>Manage camera</Text><Ionicons name="chevron-forward" size={22} color={p.onContainer}/></View>
         </TouchableOpacity>
         </View><View style={wideHome?{flex:1,minWidth:0}:undefined}>
@@ -691,13 +705,13 @@ function Workspace() {
             <Text style={{color:p.text}}>Reported image size: {cameraStatus.data.imageWidth} × {cameraStatus.data.imageHeight}</Text>
             <Text style={{color:p.text}}>Reported image limit: {cameraStatus.data.reportedImageLimit} bytes</Text>
             <Text style={{color:p.text}}>Film remaining: {filmCount===null?'Unknown — check camera':filmCount}</Text>
-            <Text style={{color:p.text}}>Battery codes: {cameraStatus.data.batteryStateCode} / {cameraStatus.data.batteryLevelCode} (not a percentage)</Text><Text style={{color:p.text}}>Battery: {currentBattery?BATTERY_LABEL[currentBattery]+' (your calibrated observation)':'Not calibrated'}</Text><Text style={{color:p.muted}}>Compare the current camera LCD battery symbol, then record its displayed level. This does not change the camera.</Text><View style={styles.chipsRow}>{(['enough','half-or-less','low'] as BatteryLevel[]).map(level=><Chip key={level} active={currentBattery===level} onPress={()=>{if(currentBatteryKey)setCameraPrefs(old=>({...old,battery:{...old.battery,[currentBatteryKey]:level}}));}}>{BATTERY_LABEL[level]}</Chip>)}</View>
+            <Text style={{color:p.text}}>Battery codes: {cameraStatus.data.batteryStateCode} / {cameraStatus.data.batteryLevelCode} (level / capacity)</Text><Text style={{color:p.text}}>Battery: {batteryPercent!==null?batteryPercent+'% (camera reported)':currentBattery?BATTERY_LABEL[currentBattery]+' (your calibrated observation)':'Unknown'}</Text><Text style={{color:p.muted}}>Compare the current camera LCD battery symbol, then record its displayed level. This does not change the camera.</Text><View style={styles.chipsRow}>{(['enough','half-or-less','low'] as BatteryLevel[]).map(level=><Chip key={level} active={currentBattery===level} onPress={()=>{if(currentBatteryKey)setCameraPrefs(old=>({...old,battery:{...old.battery,[currentBatteryKey]:level}}));}}>{BATTERY_LABEL[level]}</Chip>)}</View>
             <Text style={{color:p.muted}}>Printer flags: 0x{cameraStatus.data.printerFlags.toString(16).padStart(2,'0')}. Last status read.</Text>
           </View>}
         </View>}
         {Platform.OS==='android'&&<View style={{backgroundColor:p.surface,borderRadius:20,padding:16,gap:10,marginTop:16}}>
           <Text style={{color:p.text,fontSize:18,fontWeight:'700'}}>Transfer printed photo</Text>
-          <Text style={{color:p.muted,lineHeight:20}}>Experimental HM1 3.09 receiver. Start waiting, then select and send one previously printed photo using the camera menu. No film is consumed by the app.</Text>
+          <Text style={{color:p.muted,lineHeight:20}}>Experimental HM1 3.09 receiver. Select and confirm one printed photo on the camera, then receive it here. No film is consumed by the app.</Text>
           <Pill icon="download-outline" disabled={deviceBusy||!activeDevice?.connected} onPress={()=>{if(activeDevice?.connected&&!deviceBusyRef.current)setPrintedPhotoReview(activeDevice);}}>Receive printed photo</Pill>
         </View>}
         <SectionHeading title="Camera feature status" caption="Capture evidence is not live hardware verification."/>
@@ -716,7 +730,7 @@ function Workspace() {
         if(item.local){const known=item.local.metadata?.exifPresent?item.local.metadata:item.local.sourceMetadata;sourceMetadataRef.current={uri,originalUri:item.local.uri,metadata:known??(item.local.sources.includes('remote-postview')?{exifPresent:false,make:'FUJIFILM',model:'Instax mini LiPlay (remote capture)'}:undefined)};}
         if(galleryReturn.current==='frames'){galleryReturn.current='home';selectNav('frames');}else{editorReturn.current='gallery';selectNav('editor');}show('Photo opened from Gallery. The stored original is unchanged.');
       }}/>}
-      {screen==='remote'&&<RemoteShooting layout={remoteLayout} scrollMemory={scrollMemory} device={activeDevice?{...activeDevice,name:displayName(activeDevice)}:undefined} deviceBusy={deviceBusy} onPreview={startCameraPreview} onSavePostview={async(photo,rotation)=>saveHm1Postview(photo,rotation,await transferTags.current.get(photo))} onGallery={()=>selectNav('gallery')} onBack={()=>selectNav('home')} onDevices={()=>selectNav('devices')} onEdit={(uri,shutterTime)=>{setArchiveQr(null);setStickers([]);setTextLayers([]);setSelectedText(null);setSelectedSticker(null);setCaption('');setFilter('normal');loadPhoto(uri,{origin:'remote-demo',eventTime:shutterTime});selectNav('editor');show('Local demo image loaded. No remote camera capture occurred.');}}/>}
+      {screen==='remote'&&<RemoteShooting layout={remoteLayout} scrollMemory={scrollMemory} device={activeDevice?{...activeDevice,name:displayName(activeDevice)}:undefined} deviceBusy={deviceBusy} onPreview={startCameraPreview} onSavePostview={async(photo,rotation)=>saveHm1Postview(photo,rotation,await transferTags.current.get(photo))} onPrintPostview={async(postview,rotation)=>{const item=await saveHm1Postview(postview,rotation,await transferTags.current.get(postview));if(item.orientationUnavailable)throw Error('Could not prepare the selected photo orientation.');const uri=item.displayUri||item.uri;setArchiveQr(null);setStickers([]);setTextLayers([]);setSelectedText(null);setSelectedSticker(null);setCaption('');setFilter('normal');setBorder(DEFAULT_PRINT_BORDER);setPrintLayout(DEFAULT_PRINT_LAYOUT);loadPhoto(uri,{origin:'remote-camera',eventTime:localStampNow(new Date(postview.shutterTimeMs))});sourceMetadataRef.current={uri,originalUri:item.uri,metadata:item.metadata};setStampOptions(old=>({...old,enabled:false}));selectNav('editor');show('Photo saved. Review your composition, then choose Print one photo.');}} onGallery={()=>selectNav('gallery')} onBack={()=>selectNav('home')} onDevices={()=>selectNav('devices')} onEdit={(uri,shutterTime)=>{setArchiveQr(null);setStickers([]);setTextLayers([]);setSelectedText(null);setSelectedSticker(null);setCaption('');setFilter('normal');loadPhoto(uri,{origin:'remote-demo',eventTime:shutterTime});selectNav('editor');show('Local demo image loaded. No remote camera capture occurred.');}}/>}
       {screen==='editor'&&<AdaptiveEditor scrollMemory={scrollMemory} layout={editorLayout} onSwap={()=>setSwapped(v=>!v)} header={<View style={styles.editorHeader}><Round name="chevron-back-outline" inverted onPress={()=>selectNav(editorReturn.current)} size={44}/><View style={styles.statusChip}><Text style={{color:p.text,fontSize:15,fontWeight:'600'}}>{activeDevice?displayName(activeDevice):'LiPlay Studio'}</Text><Text style={{color:p.primary,fontSize:12}}>● {activeDevice?.connected?'Connected':'Preview Mode'}</Text></View></View>} renderPreview={width=><FilmPreview shotRef={previewRef} previewWidth={width} photo={compareOriginal?photo:(processedCurrent||photo)} layout={printLayout} border={border} color={borderColor} caption={caption} filter={filter} stickers={stickers} textLayers={textLayers} qr={archiveQr} ink={draft?[...ink,draft]:ink} stamp={stampLayout} drawing={drawing} penOnly={penOnly} onInk={handleInk}/>} tools={<>
         <View style={styles.toolRow}>
           <Round name="grid-outline" selected onPress={()=>setFrameToolsOpen(v=>!v)} size={48}/>
@@ -808,6 +822,7 @@ function Workspace() {
       {screen==='shortcuts'&&<RememberedScroll key="shortcuts" memory={scrollMemory} slot="shortcuts" contentContainerStyle={styles.content}>
         <Header title="Shortcuts"/><Text style={styles.pageTitle}>Quick{'\n'}Actions</Text>
         <Text style={[styles.sectionCaption,{marginBottom:24}]}>Prepare local frame/filter assignments for the three physical shortcut buttons. Transferring them to the camera requires a verified protocol.</Text>
+        <View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'center',gap:8,marginBottom:16}}>{shortcuts.map((slot,i)=><ShortcutThumbnail key={i} slot={i+1} preset={presets.find(p=>p.id===slot.frameId)} library={library} onPress={()=>{const preset=presets.find(p=>p.id===slot.frameId);if(preset){applyPreset({...preset,filter:slot.filter});setScreen('frames');}}}/>)}</View>
         {shortcuts.map((slot,i)=><View key={i} style={styles.shortcutBlock}><View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}><Text style={{fontSize:21,fontWeight:'700'}}>BUTTON 0{i+1}</Text><View style={{backgroundColor:p.container,borderRadius:24,paddingHorizontal:13,paddingVertical:8}}><Ionicons name="flash-outline" size={19} color={p.text}/></View></View><Text style={{marginTop:8,color:p.muted}}>Frame: {presets.find(p=>p.id===slot.frameId)?.name||'Unknown'} · Filter: {slot.filter}</Text><View style={[styles.chipsRow,{marginTop:13}]}>{presets.map(p=><Chip key={p.id} active={slot.frameId===p.id} onPress={()=>updateShortcut(i,p)}>{p.name}</Chip>)}</View><View style={[styles.chipsRow,{marginTop:10}]}>{FILTERS.map(f=><Chip key={f} active={slot.filter===f} onPress={()=>setShortcuts(old=>old.map((v,j)=>i===j?{...v,filter:f}:v))}>{f}</Chip>)}</View><View style={{marginTop:12}}><Pill icon="eye-outline" onPress={()=>{const preset=presets.find(p=>p.id===slot.frameId);if(preset){applyPreset({...preset,filter:slot.filter});setScreen('frames');}}}>Preview shortcut locally</Pill></View></View>)}
         <Text style={styles.notice}>These assignments are stored locally in the app and do not yet change the behavior of the camera's physical buttons.</Text>
         <View style={{height:90}}/>

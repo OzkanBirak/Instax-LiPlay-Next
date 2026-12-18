@@ -569,13 +569,14 @@ function receiveLink(change=(reply)=>reply){
    assert.equal(packetHex(frame),receiveFixture.chunkRequests[idx]);
    reply=createInstaxPacket(0x8102,bytes(0,...packet.payload,...receiveJpeg.subarray(idx*HM1_RECEIVE_CHUNK,(idx+1)*HM1_RECEIVE_CHUNK)),'response');
   }else if(packet.opcode===0x8103){assert.equal(packetHex(frame),receiveFixture.end.request);reply=fromHex(receiveFixture.end.response);}
+  else if(packet.opcode===0x8108){assert.equal(packetHex(frame),receiveFixture.uninterpretedFinal.request);reply=fromHex(receiveFixture.uninterpretedFinal.response);}
   else assert.fail('Unexpected receive opcode '+packet.opcode);
   reply=change(reply,packet,i,fail,receive);
   if(reply)for(let j=0;j<reply.length;j+=157)receive(reply.slice(j,j+157));
   return true;
  }};
 }
-const receiveOpts=()=>({signal:new AbortController().signal});
+const receiveOpts=()=>({signal:new AbortController().signal,persistOriginal:async()=>{}});
 test('printed-photo captured control frames and indexed short last chunk',()=>{
  for(const pair of [receiveFixture.list,receiveFixture.start,receiveFixture.end,receiveFixture.uninterpretedFinal]){
   assert.ok(validatePacket(fromHex(pair.request)));assert.ok(validatePacket(fromHex(pair.response)));
@@ -584,13 +585,13 @@ test('printed-photo captured control frames and indexed short last chunk',()=>{
  assert.equal(6*HM1_RECEIVE_CHUNK+13,receiveFixture.imageBytes);
  assert.deepEqual(receiveFixture.chunkPayloadLengths,[9885,9885,9885,9885,9885,9885,18]);
 });
-test('HM1 printed-photo retrieval preserves all indexed bytes; no final mark, shutter or print',async()=>{
- const link=receiveLink(),progress=[];
- const result=await runHm1PrintedPhoto(link,{...receiveOpts(),onProgress:p=>progress.push(p)},150);
+test('HM1 printed-photo retrieval protects original before exact printed-image completion; no shutter or print',async()=>{
+ const link=receiveLink(),progress=[];let persisted=false;
+ const result=await runHm1PrintedPhoto(link,{...receiveOpts(),onProgress:p=>progress.push(p),persistOriginal:async photo=>{assert.deepEqual(copyReceivedHm1Photo(photo),receiveJpeg);assert.ok(!opList(link).includes(0x8108));persisted=true;}},150);assert.equal(persisted,true);
  assert.deepEqual(result,{width:600,height:800,bytes:59293,slot:0});
  assert.deepEqual(copyReceivedHm1Photo(result),receiveJpeg);const copy=copyReceivedHm1Photo(result);copy[0]=0;assert.equal(copyReceivedHm1Photo(result)[0],255);
  assert.throws(()=>copyReceivedHm1Photo({...result}),/Not a completed/);
- assert.deepEqual(opList(link).slice(hm1.length),[0x8100,0x8101,...Array(7).fill(0x8102),0x8103]);
+ assert.deepEqual(opList(link).slice(hm1.length),[0x8100,0x8101,...Array(7).fill(0x8102),0x8103,0x8108]);
  assert.equal(progress.filter(x=>x.stage==='receiving').at(-1).received,7);assert.equal(link.released,2);
 });
 test('printed transfer rejects unsupported list marker or firmware, bad size, chunk size, index, truncated data and checksum',async()=>{
@@ -610,7 +611,7 @@ test('printed transfer rejects unsupported list marker or firmware, bad size, ch
 });
 test('printed-photo retrieval cancels and bounds missing/duplicate replies or disconnects with no retry',async()=>{
  const a=new AbortController(),link=receiveLink();
- await assert.rejects(runHm1PrintedPhoto(link,{signal:a.signal,onProgress:p=>{if(p.stage==='receiving'&&p.received===1)a.abort();}},50),/cancelled/);
+ await assert.rejects(runHm1PrintedPhoto(link,{...receiveOpts(),signal:a.signal,onProgress:p=>{if(p.stage==='receiving'&&p.received===1)a.abort();}},50),/cancelled/);
  assert.equal(opList(link).filter(op=>op===0x8102).length,1);assert.ok(!opList(link).includes(0x8103));assert.equal(link.released,2);
  for(const change of [
   (r,p)=>p.opcode===0x8101?null:r,
@@ -623,33 +624,27 @@ test('printed-photo retrieval cancels and bounds missing/duplicate replies or di
 });
 
 
-// Synthetic all-zero queue represents the reported slot-zero 00 state. The
-// complete actual idle-table contents have not been captured.
-const emptyPrintedQueue=()=>R(0x8100,...new Uint8Array(25));
-test('printed-photo receiver waits for user camera selection, then receives once on observed marker',async()=>{
- let polls=0;const progress=[];
- const link=receiveLink((r,p)=>p.opcode===0x8100&&polls++<3?emptyPrintedQueue():r);
- const result=await runHm1PrintedPhoto(link,{...receiveOpts(),onProgress:p=>progress.push(p)},100,4,500);
- assert.equal(polls,4);assert.deepEqual(opList(link).slice(hm1.length),[0x8100,0x8100,0x8100,0x8100,0x8101,...Array(7).fill(0x8102),0x8103]);
- assert.equal(progress.filter(p=>p.stage==='waiting').length,3);
- assert.deepEqual(copyReceivedHm1Photo(result),receiveJpeg);
- assert.equal(link.released,2);
-});
-test('printed-photo receiver times out on idle markers without requesting or modifying any image',async()=>{
- const link=receiveLink((r,p)=>p.opcode===0x8100?emptyPrintedQueue():r);
- await assert.rejects(runHm1PrintedPhoto(link,receiveOpts(),100,5,35),/No supported printed photo/);
- assert.ok(opList(link).slice(hm1.length).length>=1);
- assert.ok(opList(link).slice(hm1.length).every(op=>op===0x8100));assert.equal(link.released,2);
-});
-test('printed-photo waiting cancellation and malformed response stop without automatic retries',async()=>{
- const a=new AbortController(),link=receiveLink((r,p)=>p.opcode===0x8100?emptyPrintedQueue():r);
- await assert.rejects(runHm1PrintedPhoto(link,{signal:a.signal,onProgress:p=>{if(p.stage==='waiting')a.abort();}},100,20,500),/cancelled/);
+// Never repeatedly open an empty camera sending queue.
+test('empty printed queue closes after one list query without completion',async()=>{
+ const link=receiveLink((r,p)=>p.opcode===0x8100?R(0x8100,...new Uint8Array(25)):r);
+ await assert.rejects(runHm1PrintedPhoto(link,receiveOpts(),100),/No supported single printed photo/);
  assert.deepEqual(opList(link).slice(hm1.length),[0x8100]);assert.equal(link.released,2);
- let polls=0;
- const bad=receiveLink((r,p)=>p.opcode===0x8100?++polls===1?emptyPrintedQueue():R(0x8100,0):r);
- await assert.rejects(runHm1PrintedPhoto(bad,receiveOpts(),100,4,500),/Unexpected or refused/);
- assert.deepEqual(opList(bad).slice(hm1.length),[0x8100,0x8100]);assert.equal(bad.released,2);
 });
+test('failed original persistence never acknowledges or retries',async()=>{
+ const link=receiveLink();
+ await assert.rejects(runHm1PrintedPhoto(link,{...receiveOpts(),persistOriginal:async()=>{throw Error('Disk full');}},100),/Disk full/);
+ assert.ok(!opList(link).includes(0x8108));assert.equal(link.released,2);
+});
+test('completion rejection or timeout does not retry; protected original remains available',async()=>{
+ for(const refused of [true,false]){
+  let protectedPhoto;
+  const link=receiveLink((r,p)=>p.opcode===0x8108?(refused?R(0x8108,1):null):r);
+  await assert.rejects(runHm1PrintedPhoto(link,{...receiveOpts(),persistOriginal:async photo=>{protectedPhoto=photo;}},100));
+  assert.deepEqual(copyReceivedHm1Photo(protectedPhoto),receiveJpeg);
+  assert.equal(opList(link).filter(op=>op===0x8108).length,1);assert.equal(link.released,2);
+ }
+});
+
 
 test('Android transport keeps one acknowledged socket across operations and fails closed on idle data or errors',async()=>{
  const state={connected:false,connects:0,disconnects:0,receiver:null,disconnected:null,disabled:null,fail:false};

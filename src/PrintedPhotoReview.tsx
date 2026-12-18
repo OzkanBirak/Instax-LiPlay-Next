@@ -9,7 +9,7 @@ import {copyReceivedHm1Photo,type ReceiveOptions,type ReceiveProgress,type Recei
 import {previewDataUri} from './protocol/hm1Preview';
 import {defaultPrintedTransferRotation,rotatePreview,orientedImageDimensions,printedReviewGeometry,type PreviewRotation} from './previewOrientation';
 
-type Props={device:DeviceProfile;connected:boolean;onReceive:(device:DeviceProfile,options:ReceiveOptions)=>Promise<ReceivedHm1Photo>;onSave:(photo:ReceivedHm1Photo,rotation:PreviewRotation)=>Promise<GalleryItem>;onClose:()=>void;onGallery:()=>void};
+type Props={device:DeviceProfile;connected:boolean;onReceive:(device:DeviceProfile,options:Omit<ReceiveOptions,'persistOriginal'>)=>Promise<ReceivedHm1Photo>;onSave:(photo:ReceivedHm1Photo,rotation:PreviewRotation)=>Promise<GalleryItem>;onClose:()=>void;onGallery:()=>void};
 export default function PrintedPhotoReview({device,connected,onReceive,onSave,onClose,onGallery}:Props){
  const {palette:p,reducedMotion}=useAppTheme();
  const s=React.useMemo(()=>makeS(p),[p]);
@@ -32,7 +32,7 @@ export default function PrintedPhotoReview({device,connected,onReceive,onSave,on
   if(started.current||!connected||AppState.currentState!=='active')return;
   started.current=true;active.current=true;const abort=new AbortController();controller.current=abort;setProgress({stage:'checking'});
   try{const received=await onReceive(device,{signal:abort.signal,onProgress:setProgress});if(!abort.signal.aborted){setRotation(defaultPrintedTransferRotation(received.width,received.height));setPhoto(received);}else setCancelled(true);}
-  catch(e){setError(String(e));}
+  catch(e){setError(String(e)+' If the camera remains on Sending, cancel on the camera or power it off and on before reconnecting. Any protected original remains in Gallery.');}
   finally{active.current=false;controller.current=null;setProgress(null);}
  };
  const cancel=()=>{if(active.current){setCancelled(true);controller.current?.abort();}};
@@ -45,17 +45,12 @@ export default function PrintedPhotoReview({device,connected,onReceive,onSave,on
   finally{saveLock.current=false;setSaving(false);}
  };
  const busy=progress!==null;
- const label=cancelled?'Cancelling…':progress?.stage==='checking'?'Checking camera identity…':progress?.stage==='listing'?'Checking camera transfer queue…':progress?.stage==='waiting'?'Waiting for camera · '+progress.secondsLeft+' s':progress?.stage==='receiving'?'Receiving image · '+progress.received+' / '+progress.total:'Finishing transfer…';
+ const label=cancelled?'Cancelling…':progress?.stage==='checking'?'Checking camera identity…':progress?.stage==='listing'?'Checking camera transfer queue…':progress?.stage==='receiving'?'Receiving image · '+progress.received+' / '+progress.total:progress?.stage==='persisting'?'Protecting original in Gallery…':'Acknowledging transfer to camera…';
  return <Modal visible animationType={reducedMotion?"none":"fade"} transparent onRequestClose={close}><View style={s.overlay}><View style={s.panel}><ScrollView contentContainerStyle={s.content}>
   <Text style={s.title}>Transfer printed photo</Text>
   <Text style={s.muted}>{device.name} · HM1 3.09 trial</Text>
-  {!started.current&&<Text style={s.muted}>Start the receiver, then select and send one previously printed photo using the camera's printed-image transfer menu. No print or shutter command is sent.</Text>}
+  {!started.current&&<Text style={s.muted}>While connected, select and confirm exactly one previously printed photo on the camera first. Then tap Receive selected photo below. Do not start with an empty selection. No film is consumed.</Text>}
   {busy&&<View accessibilityLiveRegion="polite" style={{gap:8}}><Text style={s.white}>{label}</Text>
-   {progress.stage==='waiting'&&<View style={{gap:8}}>
-    <Text style={s.muted}>On the LiPlay: open MENU/OK, choose the printed-image transfer option, select one previously printed photo and confirm transfer on the camera.</Text>
-    <Text style={s.muted}>Keep this screen open. Do not choose reprint or press the print button.</Text>
-    {progress.otherMarkers>0&&<Text style={s.muted}>Other camera markers are present; waiting for the supported one-photo selection.</Text>}
-   </View>}
    {progress.stage==='receiving'&&<View style={s.track}><View style={[s.fill,{width:`${100*progress.received/progress.total}%` as `${number}%`}]}/></View>}
   </View>}
   {photo&&uri&&<View style={{gap:12}}>
@@ -64,14 +59,14 @@ export default function PrintedPhotoReview({device,connected,onReceive,onSave,on
    </View>
    <Text style={s.muted}>View: {dims.width} × {dims.height} · Original JPEG: {photo.width} × {photo.height} · {Math.ceil(photo.bytes/1024)} KiB</Text>
    <Pressable accessibilityRole="button" accessibilityLabel="Rotate photo" disabled={saving||saved} onPress={()=>setRotation(rotatePreview)} style={[s.secondary,(saving||saved)&&{opacity:.45}]}><Text style={s.white}>Rotate photo · {rotation}°</Text></Pressable>
-   <Text style={s.muted}>The selected orientation is saved as a separate view. The original camera JPEG is preserved.</Text>
+   <Text style={s.muted}>The original is already protected in the app Gallery. Save the selected orientation and device copy below.</Text>
   </View>}
   {!!error&&<Text style={s.warning}>{error}</Text>}
-  {!started.current&&<Pressable accessibilityRole="button" disabled={!connected} style={[s.primary,!connected&&{opacity:.45}]} onPress={()=>void start()}><Text style={s.primaryText}>{connected?'Start waiting for camera':'Connect camera first'}</Text></Pressable>}
+  {!started.current&&<Pressable accessibilityRole="button" disabled={!connected} style={[s.primary,!connected&&{opacity:.45}]} onPress={()=>void start()}><Text style={s.primaryText}>{connected?'Receive selected photo':'Connect camera first'}</Text></Pressable>}
   {busy&&<Pressable accessibilityRole="button" disabled={cancelled} onPress={cancel} style={[s.secondary,cancelled&&{opacity:.45}]}><Text style={s.white}>Cancel transfer</Text></Pressable>}
   {photo&&!saved&&<Pressable accessibilityRole="button" disabled={!decoded||saving} onPress={()=>void save()} style={[s.primary,(!decoded||saving)&&{opacity:.45}]}><Text style={s.primaryText}>{saving?'Saving…':decoded?'Save to Gallery':'Checking image…'}</Text></Pressable>}
   {saved&&<><Text style={s.white}>{saveMessage}</Text><Pressable accessibilityRole="button" style={s.primary} onPress={onGallery}><Text style={s.primaryText}>Open Gallery</Text></Pressable></>}
-  {!busy&&<Pressable accessibilityRole="button" disabled={saving} onPress={close} style={s.secondary}><Text style={s.white}>{photo&&!saved?'Discard unsaved photo':started.current?'Close':'Cancel'}</Text></Pressable>}
+  {!busy&&<Pressable accessibilityRole="button" disabled={saving} onPress={close} style={s.secondary}><Text style={s.white}>{photo&&!saved?'Close review (original kept)':started.current?'Close':'Cancel'}</Text></Pressable>}
  </ScrollView></View></View></Modal>;
 }
 const makeS=(p:ThemePalette)=>StyleSheet.create({

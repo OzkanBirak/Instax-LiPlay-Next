@@ -61,7 +61,7 @@ function load(name){
  new Function('module','exports','require',js)(module,module.exports,req);return module.exports;
 }
 const {mediaFormat,assertMediaSize,MAX_MEDIA_BYTES,mergeRecord,visibleKinds,isGalleryRecord,localPhoto,postviewDimensions}=load('model');
-const {importGalleryPhoto,attachGalleryAudio,listGallery,importGalleryArchive,receiveCompletedCameraMedia,saveHm1Postview,saveHm1PrintedCopy,saveHm1PrintedTransfer,rotateGalleryPostview}=load('store');
+const {importGalleryPhoto,attachGalleryAudio,listGallery,importGalleryArchive,receiveCompletedCameraMedia,saveHm1Postview,saveHm1PrintedCopy,saveHm1PrintedTransfer,stageHm1PrintedTransfer,rotateGalleryPostview}=load('store');
 const input=(name,bytes,mime)=>({name,bytes,uri:'file://fixture',mime});
 const jpeg=input('DSCF0001.JPG',[255,216,255,217],'image/jpeg'),audio=input('DSCF0001.WAV',[82,73,70,70,1],'audio/wav');
 test('canonical formats, type checks and nonempty bounded media',()=>{
@@ -168,7 +168,13 @@ test('printed copy requires a completed print result and preserves uploaded byte
 
 test('printed-photo transfer saves exact camera bytes with both Gallery categories and separate provenance',async()=>{
  await assert.rejects(saveHm1PrintedTransfer({...testReceived}),/Not a completed/);
+ const beforeCopies=copies.length;
+ const staged=await stageHm1PrintedTransfer(testReceived);
+ assert.deepEqual(files.get(staged.id),Buffer.from(receivedBytes));
+ assert.equal(copies.length,beforeCopies,'must not request device save before acknowledgement');
+ assert.ok(JSON.parse(kv.get('instax-gallery-index-v1')).some(r=>r.id===staged.id));
  const item=await saveHm1PrintedTransfer(testReceived);
+ assert.equal(item.id,staged.id);
  assert.deepEqual(item.kinds,['printed','transferred']);assert.deepEqual(item.sources,['hm1-printed-transfer']);
  assert.deepEqual(files.get(item.id),Buffer.from(receivedBytes));assert.ok(isGalleryRecord(item));
  assert.equal((await saveHm1PrintedTransfer(testReceived)).id,item.id);

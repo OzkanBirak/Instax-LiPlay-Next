@@ -85,6 +85,10 @@ async function main(){
     const bounds=await page.getByTestId('gallery-swipe-image').boundingBox();
     await swipe(bounds.x+bounds.width*.85,bounds.x+bounds.width*.15,bounds.y+bounds.height*.45);
     await page.getByText('2 of 2',{exact:true}).waitFor();
+    const opposite=await page.getByTestId('gallery-swipe-image').boundingBox();
+    await swipe(opposite.x+opposite.width*.15,opposite.x+opposite.width*.85,opposite.y+opposite.height*.45);
+    await page.getByText('1 of 2',{exact:true}).waitFor();
+    await page.keyboard.press('ArrowRight');await page.getByText('2 of 2',{exact:true}).waitFor();
     await page.keyboard.press('ArrowLeft');await page.getByText('1 of 2',{exact:true}).waitFor();
     await page.getByRole('button',{name:'Details',exact:true}).click();
     await page.getByText('Photo details',{exact:true}).waitFor();

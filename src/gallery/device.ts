@@ -5,3 +5,5 @@ export async function manageDeviceSelection():Promise<void>{throw Error('Use the
 export async function devicePage(_after?:string):Promise<{photos:DevicePhoto[];cursor?:string;total:number}>{return {photos:[],total:0};}
 export function subscribeDevicePhotos(_refresh:()=>void):()=>void{return ()=>{};}
 export async function deviceOriginal(_photo:DevicePhoto):Promise<MediaInput>{throw Error('Use the local file picker in your browser.');}
+
+export async function deviceViewSources(photo:DevicePhoto):Promise<string[]>{return [photo.uri];}

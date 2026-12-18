@@ -1,6 +1,6 @@
 import {useAppTheme,type ThemePalette} from '../AppTheme';
 import React,{useEffect,useRef,useState} from 'react';
-import {AccessibilityInfo,ActivityIndicator,Animated,AppState,Modal,PanResponder,Platform,ScrollView,StatusBar,StyleSheet,View,type GestureResponderEvent} from 'react-native';
+import {AccessibilityInfo,ActivityIndicator,Animated,Image as NativeImage,AppState,Modal,PanResponder,Platform,ScrollView,StatusBar,StyleSheet,View,type GestureResponderEvent} from 'react-native';
 import {Pressable,Text} from '../ui';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {Ionicons} from '@expo/vector-icons';
@@ -9,7 +9,7 @@ import {useAudioPlayer,useAudioPlayerStatus} from 'expo-audio';
 import * as Haptics from 'expo-haptics';
 import Slider from '../AnnotationSlider';
 import type {GalleryPhoto,GalleryKind} from './model';
-import {deviceOriginal} from './device';
+import {deviceOriginal,deviceViewSources} from './device';
 import PhotoDetails from './PhotoDetails';
 import type {Coordinates} from './metadata';
 import type {GalleryPalette} from './palette';
@@ -58,11 +58,21 @@ function ZoomPhoto({photo,onPrevious,onNext,busy:operationBusy,canPrevious,canNe
  const s=React.useMemo(()=>makeS(p),[p]);
   const [busy,setBusy]=useState(true),[error,setError]=useState(false),[zoom,setZoom]=useState(1);
   const fullWidth=photo.local?.width||photo.device?.width||0,fullHeight=photo.local?.height||photo.device?.height||0;
-  const [uri,setUri]=useState(photo.device?null:photo.uri);
+  const [sources,setSources]=useState<string[]>(photo.device?[]:[photo.uri]);
+  const [sourceIndex,setSourceIndex]=useState(0),[nativeFallback,setNativeFallback]=useState(false);
+  const uri=sources[sourceIndex];const copyTried=useRef(false);
   const [measured,setMeasured]=useState(false);
-  useEffect(()=>{let live=true;if(photo.device)void deviceOriginal(photo.device).then(original=>{if(live)setUri(original.uri);}).catch(()=>{if(live){setError(true);setBusy(false);}});return()=>{live=false;};},[photo.device]);
+  useEffect(()=>{let live=true;if(photo.device)void deviceViewSources(photo.device).then(uris=>{if(live){setSources(uris.length?uris:[photo.uri]);setSourceIndex(0);}}).catch(()=>{if(live)setSources([photo.uri]);});return()=>{live=false;};},[photo.id]);
+  const displayFailed=()=>{
+   if(sourceIndex+1<sources.length){setSourceIndex(i=>i+1);setNativeFallback(false);return;}
+   if(Platform.OS!=='web'&&!nativeFallback){setNativeFallback(true);return;}
+   if(photo.device&&!copyTried.current){copyTried.current=true;void deviceOriginal(photo.device).then(original=>{setSources([original.uri]);setSourceIndex(0);setNativeFallback(false);}).catch(()=>{setError(true);setBusy(false);});return;}
+   setError(true);setBusy(false);
+  };
   const scale=useRef(new Animated.Value(1)).current,x=useRef(new Animated.Value(0)).current,y=useRef(new Animated.Value(0)).current;
   const current=useRef({scale:1,x:0,y:0}),start=useRef({scale:1,x:0,y:0,d:0,mx:0,my:0,dx:0,dy:0}),size=useRef({width:0,height:0}),imageSize=useRef({width:fullWidth,height:fullHeight});
+  const swipeOrigin=useRef<{x:number;y:number}|null>(null),swipeLast=useRef<{x:number;y:number}|null>(null);
+  const remember=(e:GestureResponderEvent)=>{const t=e.nativeEvent.touches[0]||e.nativeEvent;return {x:t.pageX,y:t.pageY};};
   const wasPinch=useRef(false),startedZoomed=useRef(false),reduced=useRef(false);
   useEffect(()=>{let mounted=true;void AccessibilityInfo.isReduceMotionEnabled().then(v=>{if(mounted)reduced.current=v;});const sub=AccessibilityInfo.addEventListener('reduceMotionChanged',v=>{reduced.current=v;});return()=>{mounted=false;sub.remove();};},[]);
   const callbacks=useRef({onPrevious,onNext,operationBusy,canPrevious,canNext});callbacks.current={onPrevious,onNext,operationBusy,canPrevious,canNext};
@@ -77,31 +87,35 @@ function ZoomPhoto({photo,onPrevious,onNext,busy:operationBusy,canPrevious,canNe
   }
   const midpoint=(e:GestureResponderEvent)=>{const t=e.nativeEvent.touches;return t.length>=2?{mx:(t[0].pageX+t[1].pageX)/2,my:(t[0].pageY+t[1].pageY)/2}:{mx:0,my:0};};
   const gesture=useRef(PanResponder.create({
+    onStartShouldSetPanResponderCapture:e=>{if(e.nativeEvent.touches.length===1){wasPinch.current=false;swipeOrigin.current=remember(e);swipeLast.current=swipeOrigin.current;}else if(e.nativeEvent.touches.length>1)wasPinch.current=true;return e.nativeEvent.touches.length>=2;},
     onStartShouldSetPanResponder:e=>e.nativeEvent.touches.length>=2,
+    onMoveShouldSetPanResponderCapture:(e,g)=>e.nativeEvent.touches.length>=2||Math.abs(g.dx)>8||Math.abs(g.dy)>8,
     onMoveShouldSetPanResponder:(e,g)=>e.nativeEvent.touches.length>=2||Math.abs(g.dx)>8||Math.abs(g.dy)>8,
     onPanResponderTerminationRequest:()=>false,
-    onPanResponderGrant:(e,g)=>{scale.stopAnimation();x.stopAnimation();y.stopAnimation();const d=distance(e);wasPinch.current=d>0;startedZoomed.current=current.current.scale>1;start.current={...current.current,d,...midpoint(e),dx:g.dx,dy:g.dy};},
+    onPanResponderGrant:(e,g)=>{scale.stopAnimation();x.stopAnimation();y.stopAnimation();const d=distance(e);wasPinch.current=wasPinch.current||d>0;swipeOrigin.current??={x:g.x0,y:g.y0};swipeLast.current=remember(e);startedZoomed.current=current.current.scale>1;start.current={...current.current,d,...midpoint(e),dx:g.dx,dy:g.dy};},
     onPanResponderMove:(e,g)=>{
-      const d=distance(e),a=start.current;
+      const d=distance(e),a=start.current;swipeLast.current=remember(e);
       if(d>0){wasPinch.current=true;const mid=midpoint(e);if(!a.d){start.current={...current.current,d,...mid,dx:g.dx,dy:g.dy};return;}const z=Math.max(1,Math.min(4,a.scale*d/a.d));apply(z,a.x*z/a.scale+mid.mx-a.mx,a.y*z/a.scale+mid.my-a.my,false,false);}
       else if(a.d){start.current={...current.current,d:0,mx:0,my:0,dx:g.dx,dy:g.dy};}
       else if(current.current.scale>1)apply(a.scale,a.x+g.dx-a.dx,a.y+g.dy-a.dy,false,false);
       else if(!wasPinch.current&&!startedZoomed.current)x.setValue(g.dx*.35);
     },
-    onPanResponderRelease:(_e,g)=>{
+    onPanResponderRelease:(e,g)=>{
+      const end=e.nativeEvent.changedTouches?.[0];const from=swipeOrigin.current,last=swipeLast.current;const dx=from&&last?(end?.pageX??last.x)-from.x:g.dx,dy=from&&last?(end?.pageY??last.y)-from.y:g.dy;swipeOrigin.current=null;swipeLast.current=null;
       if(current.current.scale<=1){
-        if(!wasPinch.current&&!startedZoomed.current&&Math.abs(g.dx)>62&&Math.abs(g.dx)>Math.abs(g.dy)*1.2&&!callbacks.current.operationBusy){if(g.dx>0&&callbacks.current.canPrevious)callbacks.current.onPrevious();else if(g.dx<0&&callbacks.current.canNext)callbacks.current.onNext();}
+        if(!wasPinch.current&&!startedZoomed.current&&Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy)*1.15&&!callbacks.current.operationBusy){if(dx>0&&callbacks.current.canPrevious)callbacks.current.onPrevious();else if(dx<0&&callbacks.current.canNext)callbacks.current.onNext();}
         apply(1,0,0,true);
       }else setZoom(current.current.scale);
     },
-    onPanResponderTerminate:()=>{const a=current.current;apply(a.scale,a.x,a.y,true);},
+    onPanResponderTerminate:()=>{swipeOrigin.current=null;swipeLast.current=null;const a=current.current;apply(a.scale,a.x,a.y,true);},
   })).current;
-  return <View style={[s.imageArea,Platform.OS==='web'?({touchAction:'none'} as any):null]} testID="gallery-swipe-image" accessible accessibilityLabel={photo.name+', swipe to navigate'} accessibilityActions={[...(canPrevious?[{name:'previous',label:'Previous photo'}]:[]),...(canNext?[{name:'next',label:'Next photo'}]:[])]} onAccessibilityAction={e=>{if(operationBusy)return;if(e.nativeEvent.actionName==='previous'&&canPrevious)onPrevious();if(e.nativeEvent.actionName==='next'&&canNext)onNext();}} onLayout={e=>{size.current=e.nativeEvent.layout;setMeasured(size.current.width>0&&size.current.height>0);}} {...gesture.panHandlers}>
+  return <View style={s.imageArea}><View style={[StyleSheet.absoluteFillObject,Platform.OS==='web'?({touchAction:'none'} as any):null]} testID="gallery-swipe-image" accessible accessibilityLabel={photo.name+', swipe to navigate'} accessibilityActions={[...(canPrevious?[{name:'previous',label:'Previous photo'}]:[]),...(canNext?[{name:'next',label:'Next photo'}]:[])]} onAccessibilityAction={e=>{if(operationBusy)return;if(e.nativeEvent.actionName==='previous'&&canPrevious)onPrevious();if(e.nativeEvent.actionName==='next'&&canNext)onNext();}} onLayout={e=>{size.current=e.nativeEvent.layout;setMeasured(size.current.width>0&&size.current.height>0);}} {...gesture.panHandlers}>
     <Animated.View style={[StyleSheet.absoluteFillObject,{transform:[{translateX:x},{translateY:y},{scale}]}]} pointerEvents="none">
-      {uri&&measured&&<Image source={{uri,cacheKey:'viewer-full-'+photo.id+':'+uri}} style={StyleSheet.absoluteFillObject} contentFit="contain" cachePolicy="none" allowDownscaling={!fullWidth||!fullHeight||fullWidth*fullHeight>12000000} transition={0} onLoadStart={()=>{setBusy(true);setError(false);}} onLoad={e=>{imageSize.current={width:e.source.width,height:e.source.height};setBusy(false);}} onLoadEnd={()=>setBusy(false)} onError={()=>{setBusy(false);setError(true);}} accessibilityLabel={photo.name}/>}
+      {uri&&measured&&(nativeFallback?<NativeImage key={uri} source={{uri}} resizeMode="contain" style={StyleSheet.absoluteFillObject} onLoad={()=>setBusy(false)} onError={displayFailed}/>:<Image key={uri} source={{uri,cacheKey:'viewer-full-'+photo.id+':'+uri}} style={StyleSheet.absoluteFillObject} contentFit="contain" cachePolicy="none" allowDownscaling={!fullWidth||!fullHeight||fullWidth*fullHeight>12000000} transition={0} onLoadStart={()=>{setBusy(true);setError(false);}} onLoad={e=>{imageSize.current={width:e.source.width,height:e.source.height};setBusy(false);}} onLoadEnd={()=>setBusy(false)} onError={displayFailed} accessibilityLabel={photo.name}/>)}
     </Animated.View>
-    {busy&&<ActivityIndicator color={p.primary} style={StyleSheet.absoluteFillObject}/>}
+    {busy&&<View pointerEvents="none" style={StyleSheet.absoluteFillObject}><ActivityIndicator color={p.primary} style={StyleSheet.absoluteFillObject}/></View>}
     {error&&<View style={s.imageError}><Ionicons name="image-outline" size={36} color={p.muted}/><Text style={s.secondary}>This image cannot be displayed. The original has not been changed.</Text></View>}
+    </View>
     <View style={s.zoomTools}><IconButton icon="remove" label="Zoom out" disabled={zoom<=1} onPress={()=>apply(Math.max(1,current.current.scale-.5),0,0,true)}/><IconButton icon="add" label="Zoom in" disabled={zoom>=4} onPress={()=>apply(Math.min(4,current.current.scale+.5),0,0,true)}/></View>
   </View>;
 }
