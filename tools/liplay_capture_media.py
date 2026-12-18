@@ -107,9 +107,9 @@ def summarize(path, out=None, url_file=None):
         if not SOUND_URL.fullmatch(raw): raise ValueError('Expected an original sound.instax.com/cn HTTPS URL in the file.')
         if len(records)!=1: raise ValueError('Use one record when supplying a scanned link.')
         scanned=raw.decode('ascii')
-    out.mkdir(parents=True,exist_ok=False)
+    out.mkdir(parents=True,exist_ok=False,mode=0o700)
     for index,rec in records.items():
-        folder=out/f'record-{index}';folder.mkdir()
+        folder=out/f'record-{index}';folder.mkdir(mode=0o700)
         image=rec.get('photo');sound=rec.get('audio')
         meta={'sessionIndex':index,'pairing':'same captured DBIndex in this isolated session','media':{}}
         if image:

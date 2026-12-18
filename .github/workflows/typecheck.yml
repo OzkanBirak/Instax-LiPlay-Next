@@ -46,3 +46,6 @@ jobs:
 
       - name: Replay HM1 status fixture in Linux diagnostic
         run: python3 tools/liplay_status.py --self-test
+
+      - name: Test offline photo and audio capture analyzer
+        run: python3 -m unittest discover -s tests -p '*_test.py'

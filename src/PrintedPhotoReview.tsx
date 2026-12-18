@@ -55,7 +55,7 @@ export default function PrintedPhotoReview({device,connected,onReceive,onSave,on
   </View>}
   {photo&&uri&&<View style={{gap:12}}>
    <View style={{width:photoWidth,height:photoHeight,alignSelf:'center',overflow:'hidden',backgroundColor:p.surface}}>
-    <Image accessibilityLabel="Received printed photograph" source={{uri}} resizeMode="contain" style={{position:'absolute',width:imageWidth,height:imageHeight,left,top,transform:[{rotate:`${rotation}deg`}]}} onLoad={()=>setDecoded(true)} onError={()=>{setDecoded(false);setError('The photograph could not be decoded. Nothing was saved.');}}/>
+    <Image accessibilityLabel="Received printed photograph" source={{uri}} resizeMode="contain" style={{position:'absolute',width:imageWidth,height:imageHeight,left,top,transform:[{rotate:`${rotation}deg`}]}} onLoad={()=>setDecoded(true)} onError={()=>{setDecoded(false);setError('The photograph could not be displayed. The received original is protected in Gallery.');}}/>
    </View>
    <Text style={s.muted}>View: {dims.width} × {dims.height} · Original JPEG: {photo.width} × {photo.height} · {Math.ceil(photo.bytes/1024)} KiB</Text>
    <Pressable accessibilityRole="button" accessibilityLabel="Rotate photo" disabled={saving||saved} onPress={()=>setRotation(rotatePreview)} style={[s.secondary,(saving||saved)&&{opacity:.45}]}><Text style={s.white}>Rotate photo · {rotation}°</Text></Pressable>
