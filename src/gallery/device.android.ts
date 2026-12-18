@@ -1,3 +1,4 @@
+import {nativePhotoMetadata} from './metadata';
 import * as MediaLibrary from 'expo-media-library';
 import type {DevicePhoto,MediaInput} from './model';
 export type DevicePermission = 'all' | 'limited' | 'denied' | 'blocked' | 'unsupported';
@@ -24,5 +25,5 @@ export async function deviceOriginal(photo:DevicePhoto):Promise<MediaInput> {
   const info=await MediaLibrary.getAssetInfoAsync(photo.id,{shouldDownloadFromNetwork:false});
   const uri=info?.localUri||info?.uri;
   if(!uri||!(/^(file|content):\/\//.test(uri)||uri.startsWith('/')))throw Error('This original is not available locally. Download it to the device first.');
-  return {uri,name:info.filename||photo.name};
+  return {uri,name:info.filename||photo.name,metadata:nativePhotoMetadata(info.exif,info.location)};
 }

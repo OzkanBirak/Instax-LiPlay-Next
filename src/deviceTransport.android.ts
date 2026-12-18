@@ -23,7 +23,8 @@ let previewing=false;
 let printing=false;
 let receiving=false;
 
-async function ensurePermissions() {
+async function ensurePermissions(quiet=false) {
+  if(quiet){const required=Number(Platform.Version)>=31?[PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT,PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN]:[PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION];if(!(await Promise.all(required.map(p=>PermissionsAndroid.check(p)))).every(Boolean))throw Error('Bluetooth permission required.');return;}
   if (Number(Platform.Version) >= 31) {
     const result = await PermissionsAndroid.requestMultiple([PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT, PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN]);
     if (Object.values(result).some(v => v !== PermissionsAndroid.RESULTS.GRANTED)) throw new Error('Bluetooth permissions are required.');
@@ -40,10 +41,10 @@ export async function discoverPaired(): Promise<DeviceProfile[]> {
   if(binaryAddress&&!connected.has(binaryAddress))invalidate(binaryAddress,Error('Camera socket closed.'));
   return devices.filter(device => /INSTAX|LIPLAY/i.test(device.name || '')).map(device => ({ id:device.address, address:device.address, name:device.name || 'Instax LiPlay', connected:binaryAddress===device.address&&connected.has(device.address) }));
 }
-export async function connectDevice(profile:DeviceProfile):Promise<void> {
+export async function connectDevice(profile:DeviceProfile,quiet=false):Promise<void> {
   if(reading||previewing||printing||receiving)throw Error('Finish the active camera operation first.');
   if(idleClosing)await idleClosing;
-  await ensurePermissions();
+  await ensurePermissions(quiet);
   if (!await BluetoothClassic.isBluetoothEnabled()) throw new Error('Turn on Bluetooth on your Galaxy first.');
   const bonded = await BluetoothClassic.getBondedDevices();
   const device = bonded.find(d=> d.address === profile.address);

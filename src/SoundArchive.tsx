@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import {Image,Linking,Platform,StyleSheet,View} from 'react-native';
 import {Pressable,Text,TextInput} from './ui';
 import * as DocumentPicker from 'expo-document-picker';
-import { buildArchive, buildQr, captureTime, readExifCapture, driveFolderLink, restoreArchive, MAX_ARCHIVE_BYTES, MAX_ZIP_BYTES, type Media, type Archive, type CaptureTime, type QrLayout } from './soundArchive';
+import { buildArchive, buildQr, buildSoundLinkQr, captureTime, readExifCapture, driveFolderLink, restoreArchive, MAX_ARCHIVE_BYTES, MAX_ZIP_BYTES, type Media, type Archive, type CaptureTime, type QrLayout } from './soundArchive';
 import { readArchiveMedia, saveLocalArchive, shareLocalArchive, restoreArchivePhoto } from './archiveStorage';
 import {dcfPairHint,inspectWave} from './protocol/cameraMedia';
 import {importGalleryArchive} from './gallery/store';
@@ -22,6 +22,7 @@ export default function SoundArchive({onApply}:{onApply:(photoUri:string,qr:QrLa
  const s=React.useMemo(()=>makeS(p),[p]);
   const [expanded,setExpanded]=useState(false),[photo,setPhoto]=useState<Picked|null>(null),[sound,setSound]=useState<Picked|null>(null);
   const [time,setTime]=useState(''),[offset,setOffset]=useState(''),[exif,setExif]=useState(false),[paired,setPaired]=useState(false);
+  const [customLink,setCustomLink]=useState(''),[customConfirmed,setCustomConfirmed]=useState(false);
   const [archive,setArchive]=useState<Archive|null>(null),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[link,setLink]=useState(''),[confirmed,setConfirmed]=useState(false),[saved,setSaved]=useState(false),[publicLink,setPublicLink]=useState(false);
   const [clientId,setClientId]=useState(''),[prepared,setPrepared]=useState(false),[session,setSession]=useState<{token:string;expiresAt:number}|null>(null);
   const [waveInfo,setWaveInfo]=useState('');
@@ -46,14 +47,14 @@ export default function SoundArchive({onApply}:{onApply:(photoUri:string,qr:QrLa
       if(Platform.OS!=='web')await saveLocalArchive(a);
       const p=a.files[0],audio=a.files[1];
       setPhoto({...p,uri});setSound({...audio,uri:''});setTime(a.capture.local.replace('T',' '));setOffset(a.capture.offset||'');setExif(a.capture.source==='exif');setPaired(true);
-      setWaveInfo('');setArchive(a);setSaved(true);setLink('');setConfirmed(false);try{await importGalleryArchive(a);setMessage('Backup restored; original photo and recording saved to Gallery. You can retry the Drive upload.');}catch{setMessage('Backup restored, but Gallery could not save its copy.');}
+      setWaveInfo('');setCustomConfirmed(false);setCustomLink('');setArchive(a);setSaved(true);setLink('');setConfirmed(false);try{await importGalleryArchive(a);setMessage('Backup restored; original photo and recording saved to Gallery. You can retry the Drive upload.');}catch{setMessage('Backup restored, but Gallery could not save its copy.');}
     }catch(e){setMessage(String(e));}finally{setBusy(false);}
   }
   async function backup(){
     if(!photo||!sound||!paired)return;
     setBusy(true);setMessage('');
     try{const a=buildArchive(photo,sound,captureTime(time,offset,exif?'exif':'user-confirmed'));
-      await saveLocalArchive(a);setArchive(a);setSaved(true);setConfirmed(false);setLink('');try{await importGalleryArchive(a);setMessage(Platform.OS==='web'?'ZIP download requested and sound photo saved to Gallery. Verify the ZIP download.':'Local ZIP and sound photo saved to Gallery. Export a second copy before uploading.');}catch{setMessage('Backup prepared, but Gallery could not save its copy.');}
+      await saveLocalArchive(a);setCustomConfirmed(false);setCustomLink('');setArchive(a);setSaved(true);setConfirmed(false);setLink('');try{await importGalleryArchive(a);setMessage(Platform.OS==='web'?'ZIP download requested and sound photo saved to Gallery. Verify the ZIP download.':'Local ZIP and sound photo saved to Gallery. Export a second copy before uploading.');}catch{setMessage('Backup prepared, but Gallery could not save its copy.');}
     }catch(e){setMessage(String(e));}finally{setBusy(false);}
   }
   async function sync(){
@@ -66,7 +67,7 @@ export default function SoundArchive({onApply}:{onApply:(photoUri:string,qr:QrLa
     <Pressable accessibilityRole="button" accessibilityState={{expanded}} onPress={()=>setExpanded(v=>!v)} style={s.header}><Text style={s.title}>Sound Archive</Text><Text style={s.title}>{expanded?'-':'+'}</Text></Pressable>
     {expanded&&<View style={s.content}>
       <Text style={s.heading}>Keep the sound with the photo</Text>
-      <Text style={s.body}>Import your own photo and recorded sound. Save the original bytes and a capture-time manifest before creating a new Drive QR. Direct camera sound extraction is not verified.</Text>
+      <Text style={s.body}>Import your own photo and recorded sound. Save the original bytes and a capture-time manifest before creating a new sound QR. Direct camera sound extraction is not verified.</Text>
       <Action label="Restore saved Sound Archive ZIP" secondary disabled={busy} onPress={()=>void restore()}/>
       <Action label={photo?'Change photo: '+photo.name:'Select original photo'} disabled={busy} onPress={()=>void pick('photo')}/>
       {photo&&<Image source={{uri:photo.uri}} resizeMode="contain" style={{height:140,borderRadius:18,backgroundColor:p.container}}/>}
@@ -92,6 +93,11 @@ export default function SoundArchive({onApply}:{onApply:(photoUri:string,qr:QrLa
       <TextInput accessibilityLabel="Google Drive folder link" editable={!busy} value={link} onChangeText={v=>{setLink(v);setConfirmed(false);}} autoCapitalize="none" autoCorrect={false} placeholder="https://drive.google.com/drive/folders/..." style={s.input}/>
       <Check label="I have verified that both original files and the manifest are in this Drive folder and that the intended viewers can access it." checked={confirmed} disabled={busy||!archive||!saved||!link.trim()} onChange={setConfirmed}/>
       <Action label="Add Drive QR to Print Editor" disabled={busy||!photo||!archive||!saved||!confirmed||!link.trim()} onPress={()=>{try{onApply(photo!.uri,buildQr(driveFolderLink(link)),archive!.capture);}catch(e){setMessage(String(e));}}}/>
+      <Text style={s.heading}>Other cloud or your own server</Text>
+      <Text style={s.body}>Upload the saved recording or ZIP to Dropbox, OneDrive, Nextcloud, or your own HTTPS playback page. Use a stable sharing link and test access before printing. No automatic upload or credentials are required.</Text>
+      <TextInput accessibilityLabel="Custom sound playback link" editable={!busy} value={customLink} onChangeText={v=>{setCustomLink(v);setCustomConfirmed(false);}} autoCapitalize="none" autoCorrect={false} placeholder="https://your-server.example/sound/..." style={s.input}/>
+      <Check label="I verified this link plays the matching recording for its intended viewers. I understand that the printed QR is permanent." checked={customConfirmed} disabled={busy||!archive||!saved||!customLink.trim()} onChange={setCustomConfirmed}/>
+      <Action label="Add custom sound QR to Print Editor" disabled={busy||!photo||!archive||!saved||!customConfirmed||!customLink.trim()} onPress={()=>{try{onApply(photo!.uri,buildSoundLinkQr(customLink),archive!.capture);}catch(e){setMessage(String(e));}}}/>
       <LegacySoundLookup key={(archive?.id||'none')+'|'+(confirmed?link:'')} disabled={busy} verifiedDriveLink={confirmed&&saved&&archive?link:null} captureId={archive?.id||null}/>
       <Text style={s.body}>New QR only. Existing Fujifilm QR codes cannot be redirected. Experimental Android HM1 printing verifies the new QR in the prepared JPEG; you can also export a 600 × 800 PNG for the official app.</Text>
       {!!message&&<Text accessibilityLiveRegion="polite" style={s.status}>{message}</Text>}

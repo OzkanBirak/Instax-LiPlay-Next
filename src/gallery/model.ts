@@ -15,7 +15,7 @@ export type GalleryRecord = {
 export type GalleryItem = GalleryRecord & { uri: string; displayUri?: string; orientationUnavailable?: boolean; audioUri?: string; audioUnavailable?: boolean };
 export type DevicePhoto = { id: string; uri: string; name: string; width: number; height: number; date?: number };
 export type GalleryPhoto = { id: string; uri: string; name: string; kinds: GalleryKind[]; date?: number; local?: GalleryItem; device?: DevicePhoto };
-export type MediaInput = { uri: string; name: string; mime?: string | null; size?: number | null };
+export type MediaInput = { uri: string; name: string; mime?: string | null; size?: number | null; metadata?:PhotoMetadata };
 export function isPostviewRotation(value:unknown):value is PreviewRotation{return value===0||value===90||value===180||value===270;}
 // Keep the existing on-disk postviewRotation key for both scoped camera sources.
 export const hasCameraOrientation=(sources:readonly GallerySource[])=>sources.includes('remote-postview')||sources.includes('hm1-printed-transfer');
@@ -53,7 +53,7 @@ export function mergeRecord(old: GalleryRecord | undefined, next: GalleryRecord)
   const audio = old?.audio || next.audio;
   const kinds = GALLERY_KINDS.filter(k => k === 'sound' ? !!audio : old?.kinds.includes(k) || next.kinds.includes(k));
   return {...next, ...old, audio, kinds, sources:[...new Set([...(old?.sources || []), ...next.sources])],
-    metadata:old?.metadata??next.metadata, sourceMetadata:old?.sourceMetadata??next.sourceMetadata,
+    metadata:next.metadata?.version===2?next.metadata:old?.metadata??next.metadata, sourceMetadata:old?.sourceMetadata??next.sourceMetadata,
     capture:old?.capture || next.capture, archiveManifest:old?.archiveManifest || next.archiveManifest, sourceDate:old?.sourceDate ?? next.sourceDate,
     width:old?.width ?? next.width, height:old?.height ?? next.height};
 }

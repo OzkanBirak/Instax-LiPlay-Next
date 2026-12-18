@@ -1,6 +1,6 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),ts=require('typescript');
 const root=path.resolve(__dirname,'..');
-function load(name,dependencies={}){const m={exports:{}};new Function('module','exports','require',ts.transpileModule(fs.readFileSync(path.join(root,'src',name+'.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText)(m,m.exports,n=>dependencies[n]||require(n));return m.exports;}
+function load(name,dependencies={}){const m={exports:{}};new Function('module','exports','require',ts.transpileModule(fs.readFileSync(path.join(root,'src',name+'.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,esModuleInterop:true}}).outputText)(m,m.exports,n=>dependencies[n]||require(n));return m.exports;}
 const annotations=load('printAnnotations'),a=load('photoTiming',{'./printAnnotations':annotations});
 const timing=(origin,extra={})=>({origin,eventTime:'2026-12-13T11:22:33',...extra});
 const original={local:'2023-06-01T09:10:11',offset:'+03:00'};
@@ -15,3 +15,16 @@ test('photo sources, manual protection and save action wired',()=>{const s=fs.re
 test('library date is preferred to modification date but not labeled original EXIF',()=>{const date=new Date(2021,5,7,8,9,10).getTime();const r=a.automaticStamp(timing('gallery',{libraryDate:date,fileModified:Date.now()}));assert.equal(r.value,'2021-06-07T08:09:10');assert.equal(r.isCaptureTime,false);assert.match(r.label,/library date/);assert.equal(a.automaticStamp(timing('gallery',{libraryDate:date}),original).value,original.local);});
 
 test('original JPEG EXIF parser preserves actual capture fields from a synthetic fixture',()=>{const archive=load('soundArchive');const jpeg=require('./captureExifFixture.cjs')(Buffer.from([255,216,255,217]));const capture=archive.readExifCapture(jpeg);assert.deepEqual(capture,{local:'2024-03-04T05:06:07',offset:'+03:00',source:'exif'});assert.equal(a.automaticStamp(timing('instax'),capture).value,'2024-03-04T05:06:07');});
+test('custom sound QR accepts HTTPS hosted recordings without weakening legacy Drive validation',()=>{
+ const a=load('soundArchive');const q=a.buildSoundLinkQr('https://sounds.example.org/p/abc');
+ assert.equal(q.url,'https://sounds.example.org/p/abc');assert.ok(q.module>=3);
+ for(const link of ['http://sounds.example.org/abc','javascript:alert(1)','https://someone:secret@sounds.example.org/abc','https://localhost/abc'])assert.throws(()=>a.buildSoundLinkQr(link));
+ assert.throws(()=>a.buildQr('https://sounds.example.org/p/abc'));
+});
+test('camera preferences default off, survive reload, isolate battery calibration by firmware and raw pair',()=>{
+ const a=load('cameraPreferences');assert.equal(a.parseCameraPreferences(null).autoGeotag,false);
+ const p=a.parseCameraPreferences({autoConnect:true,autoGeotag:true,lastAddress:'AA',names:{AA:'  Pocket camera  '},battery:{ok:'low',bad:'100%'}});
+ assert.equal(p.names.AA,'Pocket camera');assert.equal(p.battery.ok,'low');assert.equal(p.battery.bad,undefined);
+ assert.notEqual(a.batteryKey('AA',{model:'HM1',firmware:'3.09',batteryStateCode:2,batteryLevelCode:8}),a.batteryKey('AA',{model:'HM1',firmware:'3.09',batteryStateCode:3,batteryLevelCode:8}));
+ assert.deepEqual([0,1,2,3].map(a.reconnectDelay),[1000,4000,12000,30000]);
+});

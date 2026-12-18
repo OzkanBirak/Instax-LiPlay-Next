@@ -6,6 +6,7 @@ export type BorderName = 'classic' | 'double' | 'neon' | 'none';
 export type PrintLayout = 'full-bleed' | 'digital-frame';
 export type DeviceProfile = { id: string; name: string; address: string; connected?: boolean };
 export type Sticker = { id: string; uri: string; name: string; x: number; y: number; size: number; assetId?: string };
-export type FramePreset = { id: string; name: string; border: BorderName; color: string; caption: string; filter: FilterName; layout?: PrintLayout; stickers?: Sticker[] };
+export type FrameTextLayer={id:string;text:string;x:number;y:number;size:number;color:string};
+export type FramePreset = { textLayers?:FrameTextLayer[]; ink?:import('./printAnnotations').InkStroke[]; id: string; name: string; border: BorderName; color: string; caption: string; filter: FilterName; layout?: PrintLayout; stickers?: Sticker[] };
 export const DEFAULT_PRESETS: FramePreset[] = [{id:'classic',name:'Classic',border:'classic',color:'#FFFFFF',caption:'',filter:'normal'},{id:'neon',name:'Neon',border:'neon',color:'#FFFF1E',caption:'',filter:'normal'}];
 export const uid = () => Math.random().toString(36).slice(2,10);

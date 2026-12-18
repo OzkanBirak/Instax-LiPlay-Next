@@ -13,7 +13,8 @@ async function main(){
    await page.getByText(/Camera\s*Hub/).first().waitFor();
    await page.getByRole('button',{name:/^devices$/i}).first().click();
    await page.getByText('Camera feature status',{exact:true}).scrollIntoViewIfNeeded();
-   await page.getByText('Unknown / blocked',{exact:true}).waitFor();
+   await page.getByText('Physical shortcuts',{exact:true}).waitFor();
+   assert.ok(await page.getByText('Research only / blocked',{exact:true}).count()>=2,'Unverified shortcut and sound writes must remain blocked');
    assert.equal(await page.getByRole('button',{name:'Scan Paired Devices'}).count(),0,'Web should not offer Android-only paired scan');
    await noOverflow();
    await page.screenshot({path:'adaptive-devices-'+width+'.png'});

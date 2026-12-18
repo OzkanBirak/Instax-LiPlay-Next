@@ -33,6 +33,8 @@ async function main(){
     await page.getByText('No sound photos').waitFor();
     await page.getByRole('button',{name:'All',exact:true}).click();
     await tile.click();
+    // Full-resolution image must load before any button or gesture.
+    await page.waitForFunction(()=>{const image=document.querySelector('[data-testid="gallery-swipe-image"] img');return image&&image.complete&&image.naturalWidth>0&&image.naturalHeight>0;});
     await page.getByRole('button',{name:'Zoom in'}).click();
     await page.getByRole('button',{name:'Zoom out'}).click();
     const photoDownload=page.waitForEvent('download');await page.getByRole('button',{name:'Export original photo'}).click();assert.deepEqual(await fs.readFile(await (await photoDownload).path()),photo);

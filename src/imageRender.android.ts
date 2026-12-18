@@ -10,9 +10,7 @@ import { File, Paths } from 'expo-file-system';
 import * as UPNG from 'upng-js';
 import { analyzePixels, renderLooks, type Analysis, type LookApplication } from './imageEngine';
 
-export async function processImageNative(
-  uri:string, looks:readonly LookApplication[], width:number,height:number
-):Promise<{ uri:string|null; metrics:Analysis }> {
+async function normalize(uri:string,width:number,height:number){
   if(width<=0||height<=0)throw new Error('Invalid target dimensions');
   const {width:originalWidth,height:originalHeight}=await new Promise<{width:number;height:number}>((resolve,reject)=>{
     Image.getSize(uri,(w,h)=>resolve({width:w,height:h}),reject);
@@ -26,7 +24,8 @@ export async function processImageNative(
   context.crop({originX:Math.floor((scaledW-width)/2),originY:Math.floor((scaledH-height)/2),width,height});
   const snapshot=await context.renderAsync();
   const saved=await snapshot.saveAsync({format:ImageManipulator.SaveFormat.PNG});
-  const bytes=await new File(saved.uri).bytes();
+  const temporary=new File(saved.uri);
+  let bytes:Uint8Array;try{bytes=await temporary.bytes();}finally{try{temporary.delete();}catch{}snapshot.release();context.release();}
   const backing=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength) as ArrayBuffer;
   const png=UPNG.decode(backing);
   if(png.width!==width||png.height!==height)throw new Error('Native resize dimensions mismatch');
@@ -34,6 +33,16 @@ export async function processImageNative(
   if(!frames.length)throw new Error('PNG had no frames');
   const pixels=new Uint8ClampedArray(frames[0]);
   const metrics=analyzePixels(pixels,width,height);
+  return {pixels,metrics};
+}
+let normalized:{key:string;promise:ReturnType<typeof normalize>}|undefined;
+export async function processImageNative(uri:string,looks:readonly LookApplication[],width:number,height:number):Promise<{uri:string|null;metrics:Analysis}>{
+ const key=uri+'|'+width+'x'+height;
+ if(normalized?.key!==key){
+  const entry={key,promise:normalize(uri,width,height)};normalized=entry;
+  void entry.promise.catch(()=>{if(normalized===entry)normalized=undefined;});
+ }
+ const {pixels,metrics}=await normalized.promise;
   if(!looks.length)return {uri:null,metrics};
   const result=renderLooks(pixels,width,height,looks);
   // Copy to a fresh full-length ArrayBuffer so encoded PNG has no byte offset.

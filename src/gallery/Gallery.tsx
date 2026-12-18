@@ -35,7 +35,7 @@ const PhotoTile=React.memo(function PhotoTile({item,p,size,onOpen,reduced}:{item
   useEffect(()=>setFailed(false),[item.uri]);
   const label=[item.name,...item.kinds.map(k=>KIND_LABEL[k])].join(', ');
   return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={()=>onOpen(item.id)} style={({pressed})=>[styles.tile,{width:size,height:size,backgroundColor:p.surfaceHigh,opacity:pressed?.82:1}]}>
-    {!failed?<Image source={{uri:item.uri}} style={StyleSheet.absoluteFillObject} contentFit="cover" cachePolicy="memory-disk" recyclingKey={item.id} transition={reduced?0:120} allowDownscaling onError={()=>setFailed(true)}/>:<Ionicons name="image-outline" color={p.muted} size={30}/>}
+    {!failed?<Image source={{uri:item.uri,cacheKey:'thumbnail-'+item.id+':'+item.uri}} style={StyleSheet.absoluteFillObject} contentFit="cover" cachePolicy="memory-disk" recyclingKey={item.id} transition={reduced?0:120} allowDownscaling onError={()=>setFailed(true)}/>:<Ionicons name="image-outline" color={p.muted} size={30}/>}
     <Indicators kinds={item.kinds}/>
   </Pressable>;
 });

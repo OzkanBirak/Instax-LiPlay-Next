@@ -1,4 +1,4 @@
-import {readPhotoMetadata,validCoordinates,type PhotoMetadata,type Coordinates} from './metadata';
+import {readPhotoMetadata,combineMetadata,validCoordinates,type PhotoMetadata,type Coordinates,type LocationTag} from './metadata';
 import {copyToDevice} from './deviceCopy';
 import {strFromU8} from 'fflate';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -12,7 +12,7 @@ import {requireVerified} from '../protocol/capabilities';
 import {originalBytes,persistFile,fileUri} from './files';
 import {assertMediaSize,assertPhotoHeader,mediaFormat,isGalleryRecord,isPostviewRotation,hasCameraOrientation,mergeRecord,type GalleryKind,type GallerySource,type GalleryRecord,type GalleryItem,type GalleryCapture,type MediaFile,type MediaInput} from './model';
 const INDEX = 'instax-gallery-index-v1';
-type ImportOptions = {alreadyOnDevice?:boolean;sourceMetadata?:PhotoMetadata;source:GallerySource;kinds:GalleryKind[];sourceDate?:number;capture?:GalleryCapture;archiveManifest?:string;width?:number;height?:number;postviewRotation?:PreviewRotation};
+type ImportOptions = {location?:LocationTag;nativeMetadata?:PhotoMetadata;alreadyOnDevice?:boolean;sourceMetadata?:PhotoMetadata;source:GallerySource;kinds:GalleryKind[];sourceDate?:number;capture?:GalleryCapture;archiveManifest?:string;width?:number;height?:number;postviewRotation?:PreviewRotation};
 type ByteInput = { name:string; mime?:string|null; bytes:Uint8Array };
 let tail:Promise<unknown> = Promise.resolve();
 function serialize<T>(operation:()=>Promise<T>):Promise<T> {
@@ -66,7 +66,8 @@ async function save(photo:ByteInput,options:ImportOptions,audio?:ByteInput):Prom
     const p=describe(photo,'photo'), a=audio?describe(audio,'audio'):undefined;
     const rows=await index();
     let r=mergeRecord(rows.find(x=>x.id===p.hash),{id:p.hash,photo:p,audio:a,kinds:options.kinds,sources:[options.source],
-      addedAt:Date.now(),metadata:readPhotoMetadata(photo.bytes),sourceMetadata:options.sourceMetadata,sourceDate:options.sourceDate,capture:options.capture||readExifCapture(photo.bytes)||undefined,archiveManifest:options.archiveManifest,width:options.width,height:options.height});
+      addedAt:Date.now(),metadata:combineMetadata(readPhotoMetadata(photo.bytes),options.nativeMetadata),sourceMetadata:options.sourceMetadata,sourceDate:options.sourceDate,capture:options.capture||readExifCapture(photo.bytes)||undefined,archiveManifest:options.archiveManifest,width:options.width,height:options.height});
+    if(options.location&&!r.location&&!r.metadata?.gps)r={...r,location:options.location};
     await persistFile(p,photo.bytes);if(audio&&a)await persistFile(a,audio.bytes);
     if(options.source==='remote-postview'&&options.postviewRotation!==undefined)r=await orientPostview(r,options.postviewRotation);
     if(options.source==='hm1-printed-transfer'){
@@ -86,14 +87,14 @@ async function save(photo:ByteInput,options:ImportOptions,audio?:ByteInput):Prom
   });
 }
 export async function importGalleryPhoto(input:MediaInput,options:Omit<ImportOptions,'source'>&{source:Exclude<GallerySource,'camera-session'|'remote-postview'|'hm1-print'|'hm1-printed-transfer'>}):Promise<GalleryItem> {
-  return save({...input,bytes:await originalBytes(input)},options);
+  return save({...input,bytes:await originalBytes(input)},{...options,nativeMetadata:input.metadata});
 }
 // Separate capture-backed trial: never accepts arbitrary bytes or implies archive support.
-export async function saveHm1Postview(photo:CompletedHm1Postview,rotation:PreviewRotation=DEFAULT_PREVIEW_ROTATION):Promise<GalleryItem>{
+export async function saveHm1Postview(photo:CompletedHm1Postview,rotation:PreviewRotation=DEFAULT_PREVIEW_ROTATION,location?:LocationTag):Promise<GalleryItem>{
   const bytes=copyCompletedHm1Postview(photo);
   if(!isPostviewRotation(rotation))throw Error('Invalid post-view rotation.');
   const name='HM1-postview-'+new Date(photo.shutterTimeMs).toISOString().replace(/[:.]/g,'-')+'.jpg';
-  return save({name,mime:'image/jpeg',bytes},{source:'remote-postview',kinds:['transferred'],width:photo.width,height:photo.height,sourceDate:photo.shutterTimeMs,postviewRotation:rotation});
+  return save({name,mime:'image/jpeg',bytes},{source:'remote-postview',location,kinds:['transferred'],width:photo.width,height:photo.height,sourceDate:photo.shutterTimeMs,postviewRotation:rotation});
 }
 /** Called only after the owner confirms the physical ejected print. */
 export async function saveHm1PrintedCopy(result:PrintResult,sourceMetadata?:PhotoMetadata):Promise<GalleryItem>{
@@ -101,10 +102,10 @@ export async function saveHm1PrintedCopy(result:PrintResult,sourceMetadata?:Phot
   return save({bytes,name:'HM1-print-'+new Date().toISOString().replace(/[:.]/g,'-')+'.jpg',mime:'image/jpeg'},{source:'hm1-print',sourceMetadata,kinds:['edited','printed'],width:600,height:800});
 }
 /** Preserve exact received JPEG bytes; never call this for an uploaded print or an arbitrary file. */
-export async function saveHm1PrintedTransfer(photo:ReceivedHm1Photo,rotation?:PreviewRotation):Promise<GalleryItem>{
+export async function saveHm1PrintedTransfer(photo:ReceivedHm1Photo,rotation?:PreviewRotation,location?:LocationTag):Promise<GalleryItem>{
  const bytes=copyReceivedHm1Photo(photo);
  if(rotation!==undefined&&!isPostviewRotation(rotation))throw Error('Invalid printed-photo rotation.');
- return save({bytes,name:'HM1-printed-transfer-'+new Date().toISOString().replace(/[:.]/g,'-')+'.jpg',mime:'image/jpeg'},{source:'hm1-printed-transfer',kinds:['printed','transferred'],width:photo.width,height:photo.height,postviewRotation:rotation});
+ return save({bytes,name:'HM1-printed-transfer-'+new Date().toISOString().replace(/[:.]/g,'-')+'.jpg',mime:'image/jpeg'},{source:'hm1-printed-transfer',location,kinds:['printed','transferred'],width:photo.width,height:photo.height,postviewRotation:rotation});
 }
 export async function rotateGalleryPostview(id:string):Promise<GalleryItem>{
   return serialize(async()=>{

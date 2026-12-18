@@ -228,3 +228,20 @@ test('JPEG orientation copy changes EXIF without altering original scan data',()
  assert.equal(readPhotoMetadata(rotated).exifPresent,true);
  assert.equal(original[2],255);assert.equal(original.length,15);
 });
+test('transfer GPS preserves original EXIF, scan bytes and existing GPS',()=>{
+ const {jpegWithTransferGps,jpegWithOrientation,readPhotoMetadata,nativePhotoMetadata,combineMetadata}=load('metadata');
+ const plain=Buffer.from([255,216,255,224,0,4,0,0,255,218,0,2,42,255,217]);
+ const original=require('./captureExifFixture.cjs')(plain);
+ const rotated=jpegWithOrientation(original,90);
+ const tagged=jpegWithTransferGps(rotated,{latitude:-41.123456,longitude:29.987654});
+ const m=readPhotoMetadata(tagged);
+ assert.match(m.captureTime,/2024:03:04 05:06:07/);
+ assert.ok(Math.abs(m.gps.latitude+41.123456)<1e-6);assert.ok(Math.abs(m.gps.longitude-29.987654)<1e-6);
+ assert.equal(require('exifreader').load(tagged).Orientation.value,6);
+ assert.deepEqual(tagged.slice(-7),rotated.slice(-7));
+ assert.deepEqual(jpegWithTransferGps(tagged,{latitude:0,longitude:0}),tagged);
+ const native=nativePhotoMetadata({'{Exif}':{ISOSpeedRatings:[400],ExposureTime:0.01,FNumber:2.8},'{TIFF}':{Make:'FUJIFILM',Model:'instax mini LiPlay'}},{latitude:41,longitude:29});
+ assert.equal(native.iso,'400');assert.equal(native.model,'instax mini LiPlay');assert.equal(native.aperture,'2.8');
+ assert.equal(combineMetadata(m,native).iso,'400');
+ assert.equal(combineMetadata(m,native).gps.latitude,m.gps.latitude);
+});

@@ -105,9 +105,18 @@ export function driveFolderLink(value:string):string {
 }
 export type QrLayout={url:string;size:number;module:number;side:number;x:number;y:number;bits:number[]};
 export function buildQr(value:string):QrLayout{
-  const url=driveFolderLink(value),q=QRCode.create(url,{errorCorrectionLevel:'Q'}),size=q.modules.size;
+  return buildLinkQr(driveFolderLink(value));
+}
+/** New user-hosted sound links; never fetch the link or alter legacy Fujifilm QRs. */
+export function buildSoundLinkQr(value:string):QrLayout{
+ const input=value.trim();let url:URL;try{url=new URL(input);}catch{throw Error('Enter a public HTTPS playback or sharing link.');}
+ if(url.protocol!=='https:'||url.username||url.password||!url.hostname.includes('.')||input.length>240||/[\s\x00-\x1f]/.test(input))throw Error('Enter a short HTTPS link without credentials.');
+ return buildLinkQr(url.href);
+}
+function buildLinkQr(url:string):QrLayout{
+  const q=QRCode.create(url,{errorCorrectionLevel:'Q'}),size=q.modules.size;
   const module=Math.floor(180/(size+8));
-  if(module<3)throw new Error('The Drive URL is too long for a readable QR at this print size.');
+  if(module<3)throw new Error('The URL is too long for a readable QR at this print size.');
   const side=(size+8)*module;
   const result={url,size,module,side,x:600-30-side,y:800-78-side,bits:Array.from(q.modules.data)};
   const pixels=new Uint8ClampedArray(side*side*4);pixels.fill(255);

@@ -56,7 +56,7 @@ test('native preview and web export use the selected shared geometry and JPEG re
  assert.match(app,/coverRect\(im.width,im.height,g.image\)/);
  assert.match(app,/layout=\{printLayout\} border=\{border\}/);
  assert.match(app,/useState<BorderName>\(DEFAULT_PRINT_BORDER\)/);
- assert.match(app,/layout:printLayout\}/);
+ assert.match(app,/layout:printLayout(?:,sourceMetadata)?\}/);
  assert.ok(!app.includes('padding:14*s'));
  const review=fs.readFileSync(path.join(root,'src/PrintReview.tsx'),'utf8');
  assert.match(review,/Full bleed.*Digital frame/);
