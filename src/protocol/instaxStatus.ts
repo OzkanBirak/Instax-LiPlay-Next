@@ -18,13 +18,14 @@ export function parseReferenceStatus(bytes:Uint8Array):ReferenceStatus|null {
   if(v.length<2)throw new Error('Truncated info response');
   const prefix:Prefix={responsePrefix:v[0],evidence:'upstream-reference-only'};
   switch(v[1]){
-    case INFO_TYPES.IMAGE_SUPPORT_INFO:
+    case INFO_TYPES.IMAGE_SUPPORT_INFO: {
       if(v.length<6)throw new Error('Truncated image info');
       const width=v[2]*256+v[3],height=v[4]*256+v[5];
       if(!width||!height)throw new Error('Invalid image dimensions');
       // Community IMAGE_SUPPORT_INFO layout: only interpret optional limit for success prefix.
       const limit=v.length>=12&&v[0]===0?new DataView(v.buffer,v.byteOffset,v.byteLength).getUint32(8):0;
       return {...prefix,kind:'image',width,height,...(limit>0&&limit!==0xffffffff?{maxJpegBytes:limit}:{})};
+    }
     case INFO_TYPES.BATTERY_INFO:
       if(v.length<4||v[3]>100)throw new Error('Invalid battery info');
       return {...prefix,kind:'battery',state:v[2],percentage:v[3]};

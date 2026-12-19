@@ -11,11 +11,11 @@ function typography(style:StyleProp<TextStyle>,loaded:boolean):TextStyle|undefin
   const key=Math.max(400,Math.min(900,Math.round((Number.isFinite(weight)?weight:400)/100)*100));
   return {fontFamily:fonts[key],fontWeight:'normal'};
 }
-export const Text=forwardRef<NativeText,TextProps>((props,ref)=>{
+export const Text=forwardRef<React.ComponentRef<typeof NativeText>,TextProps>((props,ref)=>{
   const {palette,fontsReady}=useAppTheme();
   return <NativeText {...props} ref={ref} style={[{color:palette.text},props.style,typography(props.style,fontsReady)]}/>;
 });
-export const TextInput=forwardRef<NativeTextInput,TextInputProps>((props,ref)=>{
+export const TextInput=forwardRef<React.ComponentRef<typeof NativeTextInput>,TextInputProps>((props,ref)=>{
   const {palette,fontsReady}=useAppTheme();
   return <NativeTextInput placeholderTextColor={palette.muted} selectionColor={palette.primary} {...props} ref={ref} style={[{color:palette.text},props.style,typography(props.style,fontsReady)]}/>;
 });
@@ -29,16 +29,16 @@ function usePressMotion(disabled?:boolean){
     Animated.spring(scale,{toValue,useNativeDriver:Platform.OS!=='web',speed:24,bounciness:toValue===1?12:3}).start();
   };
   useEffect(()=>{if(reducedMotion||disabled){scale.stopAnimation();scale.setValue(1);}return()=>scale.stopAnimation();},[reducedMotion,disabled,scale]);
-  const motion=(style:StyleProp<ViewStyle>)=>reducedMotion||disabled||StyleSheet.flatten(style)?.transform?style:[style,{transform:[{scale}]}];
+  const motion=(style:TouchableOpacityProps["style"]|StyleProp<ViewStyle>)=>reducedMotion||disabled||StyleSheet.flatten(style as StyleProp<ViewStyle>)?.transform?style:[style,{transform:[{scale}]}];
   return {animate,motion};
 }
-export const Pressable=forwardRef<View,PressableProps>((props,ref)=>{
+export const Pressable=forwardRef<React.ComponentRef<typeof View>,PressableProps>((props,ref)=>{
   const {animate,motion}=usePressMotion(props.disabled??false);
   const [pressed,setPressed]=useState(false);
   const style=typeof props.style==='function'?props.style({pressed}):props.style;
   return <AnimatedPressable {...props} ref={ref} style={motion(style) as any} onPressIn={e=>{setPressed(true);animate(.96);props.onPressIn?.(e);}} onPressOut={e=>{setPressed(false);animate(1);props.onPressOut?.(e);}}/>;
 });
-export const TouchableOpacity=forwardRef<View,TouchableOpacityProps>((props,ref)=>{
+export const TouchableOpacity=forwardRef<React.ComponentRef<typeof View>,TouchableOpacityProps>((props,ref)=>{
   const {animate,motion}=usePressMotion(props.disabled??false);
   return <AnimatedTouchable {...props} ref={ref} style={motion(props.style) as any} onPressIn={e=>{animate(.96);props.onPressIn?.(e);}} onPressOut={e=>{animate(1);props.onPressOut?.(e);}}/>;
 });

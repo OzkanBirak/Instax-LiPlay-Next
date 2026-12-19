@@ -3,7 +3,7 @@ import {View,StyleSheet} from 'react-native';
 import Svg,{Path,Rect} from 'react-native-svg';
 import {inkSegments,type InkStroke,type StampLayout} from './printAnnotations';
 export default function AnnotationOverlay({strokes,stamp}:{strokes:InkStroke[];stamp:StampLayout|null}){
- return <View pointerEvents="none" style={StyleSheet.absoluteFillObject}>
+ return <View pointerEvents="none" style={StyleSheet.absoluteFill}>
   <Svg width="100%" height="100%" viewBox="0 0 600 800" preserveAspectRatio="none">
     {strokes.map((stroke,i)=>{
       const groups:{width:number;opacity:number;paths:string[]}[]=[];

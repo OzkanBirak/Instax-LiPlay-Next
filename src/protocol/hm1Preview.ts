@@ -149,7 +149,7 @@ export async function runHm1Preview(link:ReadOnlyLink,options:PreviewOptions,tim
    const photo:CompletedHm1Postview=Object.freeze({width:800,height:600,shutterTimeMs});
    completedPostviews.set(photo,jpeg);
    return photo;
-  }catch(e){throw Error('Shutter/post-view failed; the camera may already have taken a photo. Do not automatically retry. '+String(e));}
+  }catch(e){throw Error('Shutter/post-view failed; the camera may already have taken a photo. Do not automatically retry. '+String(e),{cause:e});}
  }
  try{
   ack(await exchange(O.LIVE_VIEW_START,Uint8Array.of(0)),O.LIVE_VIEW_START);
@@ -164,7 +164,7 @@ export async function runHm1Preview(link:ReadOnlyLink,options:PreviewOptions,tim
     if(signal.aborted)break;
     if(flash!=='auto'&&flash!=='on'&&flash!=='off')throw Error('Unsupported HM1 flash setting.');
     try{ack(await exchange(O.CAMERA_SETTINGS,Uint8Array.of(FLASH_VALUES[flash],0,0,0)),O.CAMERA_SETTINGS);}
-    catch(e){throw Error('Flash setting not confirmed; reconnect before retrying. '+String(e));}
+    catch(e){throw Error('Flash setting not confirmed; reconnect before retrying. '+String(e),{cause:e});}
     if(!signal.aborted)options.onFlashApplied?.(flash);
     // Return to preview polling before considering a second user action.
     if(signal.aborted)break;

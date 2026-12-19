@@ -291,119 +291,24 @@ export const CREDIT_GROUPS: CreditGroup[] = [
     "title": "Runtime dependencies",
     "entries": [
       {
-        "name": "expo-audio",
-        "detail": "~1.1.1 - MIT - Gallery audio playback.",
-        "url": "https://www.npmjs.com/package/expo-audio"
-      },
-      {
-        "name": "expo-image",
-        "detail": "~3.0.11 - MIT - Gallery thumbnail loading and caching.",
-        "url": "https://www.npmjs.com/package/expo-image"
-      },
-      {
-        "name": "expo-haptics",
-        "detail": "~15.0.8 - MIT - Gallery selection feedback.",
-        "url": "https://www.npmjs.com/package/expo-haptics"
-      },
-      {
-        "name": "expo-media-library",
-        "detail": "~18.2.1 - SDK 54 photo-library saving of finished PNG compositions.",
-        "url": "https://www.npmjs.com/package/expo-media-library"
-      },
-      {
-        "name": "react-native-svg",
-        "url": "https://www.npmjs.com/package/react-native-svg",
-        "detail": "15.12.1 - SDK 54 vector annotation preview."
-      },
-      {
-        "name": "@react-native-community/slider",
-        "url": "https://www.npmjs.com/package/@react-native-community/slider",
-        "detail": "5.0.1 - SDK 54 accessible brush and date stamp sliders."
+        "name": "@expo-google-fonts/google-sans-flex",
+        "detail": "0.4.9 - MIT package; Google Sans Flex font under SIL Open Font License 1.1. Bundled offline typography.",
+        "url": "https://www.npmjs.com/package/@expo-google-fonts/google-sans-flex"
       },
       {
         "name": "@expo/metro-runtime",
         "url": "https://www.npmjs.com/package/@expo/metro-runtime",
-        "detail": "~6.1.2 - SDK 54 web bundler runtime."
-      },
-      {
-        "name": "react-native-safe-area-context",
-        "url": "https://www.npmjs.com/package/react-native-safe-area-context",
-        "detail": "~5.6.0 - SDK 54 safe-area layout and system inset handling."
-      },
-      {
-        "name": "expo-asset",
-        "detail": "~12.0.14 - SDK 54-compatible Expo native dependency.",
-        "url": "https://www.npmjs.com/package/expo-asset"
-      },
-      {
-        "name": "@expo-google-fonts/google-sans-flex",
-        "detail": "0.4.6 - MIT package; Google Sans Flex font under SIL Open Font License 1.1. Bundled offline typography.",
-        "url": "https://www.npmjs.com/package/@expo-google-fonts/google-sans-flex"
-      },
-      {
-        "name": "expo-keep-awake",
-        "detail": "~15.0.8 - MIT - keeps the screen awake during the printed-photo receive trial.",
-        "url": "https://www.npmjs.com/package/expo-keep-awake"
-      },
-      {
-        "name": "expo-font",
-        "detail": "~14.0.12 - SDK 54-compatible Expo native dependency.",
-        "url": "https://www.npmjs.com/package/expo-font"
-      },
-      {
-        "name": "expo-system-ui",
-        "detail": "~6.0.9 - SDK 54-compatible Expo native dependency.",
-        "url": "https://www.npmjs.com/package/expo-system-ui"
-      },
-      {
-        "name": "expo-share-intent",
-        "url": "https://www.npmjs.com/package/expo-share-intent",
-        "detail": "^5.0.0 - npm package; upstream license and package metadata."
-      },
-      {
-        "name": "expo-linking",
-        "url": "https://www.npmjs.com/package/expo-linking",
-        "detail": "~8.0.12 - npm package; upstream license and package metadata."
-      },
-      {
-        "name": "expo-constants",
-        "url": "https://www.npmjs.com/package/expo-constants",
-        "detail": "~18.0.14 - npm package; upstream license and package metadata."
-      },
-      {
-        "name": "@noble/hashes",
-        "detail": "2.5.0 - npm package; upstream license and package metadata.",
-        "url": "https://www.npmjs.com/package/@noble/hashes"
-      },
-      {
-        "name": "exifreader",
-        "detail": "4.58.0 - MPL-2.0; reads original photo metadata locally.",
-        "url": "https://www.npmjs.com/package/exifreader"
-      },
-      {
-        "name": "expo-location",
-        "detail": "19.0.8 - MIT; foreground photo geotag permission.",
-        "url": "https://www.npmjs.com/package/expo-location"
-      },
-      {
-        "name": "fflate",
-        "detail": "^0.8.2 - npm package; upstream license and package metadata.",
-        "url": "https://www.npmjs.com/package/fflate"
-      },
-      {
-        "name": "qrcode",
-        "detail": "^1.5.4 - npm package; upstream license and package metadata.",
-        "url": "https://www.npmjs.com/package/qrcode"
-      },
-      {
-        "name": "jsqr",
-        "detail": "^1.4.0 - npm package; upstream license and package metadata.",
-        "url": "https://www.npmjs.com/package/jsqr"
+        "detail": "58.0.19 - See upstream package metadata and license."
       },
       {
         "name": "@expo/vector-icons",
-        "detail": "^15.0.3 - SDK 54-compatible icon library.",
+        "detail": "15.1.1 - See upstream package metadata and license.",
         "url": "https://www.npmjs.com/package/@expo/vector-icons"
+      },
+      {
+        "name": "@noble/hashes",
+        "detail": "2.5.1 - npm package; upstream license and package metadata.",
+        "url": "https://www.npmjs.com/package/@noble/hashes"
       },
       {
         "name": "@react-native-async-storage/async-storage",
@@ -411,73 +316,153 @@ export const CREDIT_GROUPS: CreditGroup[] = [
         "url": "https://www.npmjs.com/package/@react-native-async-storage/async-storage"
       },
       {
+        "name": "@react-native-community/slider",
+        "url": "https://www.npmjs.com/package/@react-native-community/slider",
+        "detail": "5.2.1 - See upstream package metadata and license."
+      },
+      {
+        "name": "exifreader",
+        "detail": "4.58.0 - MPL-2.0; reads original photo metadata locally.",
+        "url": "https://www.npmjs.com/package/exifreader"
+      },
+      {
         "name": "expo",
-        "detail": "~54.0.0 - npm package; see upstream package metadata and license.",
+        "detail": "58.1.4 - npm package; see upstream package metadata and license.",
         "url": "https://www.npmjs.com/package/expo"
       },
       {
+        "name": "expo-audio",
+        "detail": "58.0.12 - MIT - Gallery audio playback.",
+        "url": "https://www.npmjs.com/package/expo-audio"
+      },
+      {
+        "name": "expo-constants",
+        "url": "https://www.npmjs.com/package/expo-constants",
+        "detail": "58.0.16 - npm package; upstream license and package metadata."
+      },
+      {
         "name": "expo-document-picker",
-        "detail": "~14.0.0 - npm package; see upstream package metadata and license.",
+        "detail": "58.0.5 - npm package; see upstream package metadata and license.",
         "url": "https://www.npmjs.com/package/expo-document-picker"
       },
       {
+        "name": "expo-file-system",
+        "detail": "58.0.18 - npm package; see upstream package metadata and license.",
+        "url": "https://www.npmjs.com/package/expo-file-system"
+      },
+      {
+        "name": "expo-font",
+        "detail": "58.0.12 - See upstream package metadata and license.",
+        "url": "https://www.npmjs.com/package/expo-font"
+      },
+      {
+        "name": "expo-haptics",
+        "detail": "58.0.8 - MIT - Gallery selection feedback.",
+        "url": "https://www.npmjs.com/package/expo-haptics"
+      },
+      {
+        "name": "expo-image",
+        "detail": "58.0.19 - MIT - Gallery thumbnail loading and caching.",
+        "url": "https://www.npmjs.com/package/expo-image"
+      },
+      {
+        "name": "expo-image-manipulator",
+        "detail": "58.0.16 - npm package; see upstream package metadata and license.",
+        "url": "https://www.npmjs.com/package/expo-image-manipulator"
+      },
+      {
         "name": "expo-image-picker",
-        "detail": "~17.0.0 - npm package; see upstream package metadata and license.",
+        "detail": "58.0.10 - npm package; see upstream package metadata and license.",
         "url": "https://www.npmjs.com/package/expo-image-picker"
       },
       {
+        "name": "expo-keep-awake",
+        "detail": "58.0.4 - MIT - keeps the screen awake during the printed-photo receive trial.",
+        "url": "https://www.npmjs.com/package/expo-keep-awake"
+      },
+      {
+        "name": "expo-linking",
+        "url": "https://www.npmjs.com/package/expo-linking",
+        "detail": "58.0.17 - npm package; upstream license and package metadata."
+      },
+      {
+        "name": "expo-location",
+        "detail": "58.0.24 - MIT; foreground photo geotag permission.",
+        "url": "https://www.npmjs.com/package/expo-location"
+      },
+      {
+        "name": "expo-media-library",
+        "detail": "58.0.15 - See upstream package metadata and license.",
+        "url": "https://www.npmjs.com/package/expo-media-library"
+      },
+      {
+        "name": "expo-share-intent",
+        "url": "https://www.npmjs.com/package/expo-share-intent",
+        "detail": "9.0.0 - npm package; upstream license and package metadata."
+      },
+      {
         "name": "expo-sharing",
-        "detail": "~14.0.0 - npm package; see upstream package metadata and license.",
+        "detail": "58.0.24 - npm package; see upstream package metadata and license.",
         "url": "https://www.npmjs.com/package/expo-sharing"
       },
       {
-        "name": "expo-status-bar",
-        "detail": "~3.0.0 - npm package; see upstream package metadata and license.",
-        "url": "https://www.npmjs.com/package/expo-status-bar"
+        "name": "expo-system-ui",
+        "detail": "58.0.7 - See upstream package metadata and license.",
+        "url": "https://www.npmjs.com/package/expo-system-ui"
+      },
+      {
+        "name": "fflate",
+        "detail": "0.8.4 - npm package; upstream license and package metadata.",
+        "url": "https://www.npmjs.com/package/fflate"
+      },
+      {
+        "name": "jsqr",
+        "detail": "1.4.0 - npm package; upstream license and package metadata.",
+        "url": "https://www.npmjs.com/package/jsqr"
+      },
+      {
+        "name": "qrcode",
+        "detail": "1.5.4 - npm package; upstream license and package metadata.",
+        "url": "https://www.npmjs.com/package/qrcode"
       },
       {
         "name": "react",
-        "detail": "19.1.0 - npm package; see upstream package metadata and license.",
+        "detail": "19.3.0 - npm package; see upstream package metadata and license.",
         "url": "https://www.npmjs.com/package/react"
       },
       {
         "name": "react-dom",
-        "detail": "19.1.0 - npm package; see upstream package metadata and license.",
+        "detail": "19.3.0 - npm package; see upstream package metadata and license.",
         "url": "https://www.npmjs.com/package/react-dom"
       },
       {
         "name": "react-native",
-        "detail": "0.81.5 - npm package; see upstream package metadata and license.",
+        "detail": "0.88.2 - npm package; see upstream package metadata and license.",
         "url": "https://www.npmjs.com/package/react-native"
       },
       {
-        "name": "react-native-bluetooth-classic",
-        "detail": "1.73.0-rc.17 - npm package; see upstream package metadata and license.",
-        "url": "https://www.npmjs.com/package/react-native-bluetooth-classic"
+        "name": "react-native-safe-area-context",
+        "url": "https://www.npmjs.com/package/react-native-safe-area-context",
+        "detail": "5.11.1 - See upstream package metadata and license."
+      },
+      {
+        "name": "react-native-svg",
+        "url": "https://www.npmjs.com/package/react-native-svg",
+        "detail": "15.16.0 - See upstream package metadata and license."
       },
       {
         "name": "react-native-view-shot",
-        "detail": "4.0.3 - npm package; see upstream package metadata and license.",
+        "detail": "6.1.1 - npm package; see upstream package metadata and license.",
         "url": "https://www.npmjs.com/package/react-native-view-shot"
       },
       {
         "name": "react-native-web",
-        "detail": "^0.21.0 - npm package; see upstream package metadata and license.",
+        "detail": "0.21.4 - npm package; see upstream package metadata and license.",
         "url": "https://www.npmjs.com/package/react-native-web"
       },
       {
-        "name": "expo-image-manipulator",
-        "detail": "~14.0.8 - npm package; see upstream package metadata and license.",
-        "url": "https://www.npmjs.com/package/expo-image-manipulator"
-      },
-      {
-        "name": "expo-file-system",
-        "detail": "~19.0.23 - npm package; see upstream package metadata and license.",
-        "url": "https://www.npmjs.com/package/expo-file-system"
-      },
-      {
         "name": "upng-js",
-        "detail": "^2.1.0 - npm package; see upstream package metadata and license.",
+        "detail": "2.1.0 - npm package; see upstream package metadata and license.",
         "url": "https://www.npmjs.com/package/upng-js"
       }
     ]
@@ -486,44 +471,69 @@ export const CREDIT_GROUPS: CreditGroup[] = [
     "title": "Development and testing dependencies",
     "entries": [
       {
-        "name": "playwright",
-        "url": "https://playwright.dev/",
-        "detail": "1.56.1 - browser-based responsive layout and PNG export smoke tests."
+        "name": "@eslint/js",
+        "url": "https://www.npmjs.com/package/@eslint/js",
+        "detail": "10.0.1 - See upstream package metadata and license."
       },
       {
         "name": "@types/qrcode",
-        "detail": "^1.5.5 - npm type declarations.",
+        "detail": "1.5.6 - npm type declarations.",
         "url": "https://www.npmjs.com/package/@types/qrcode"
       },
       {
         "name": "@types/react",
-        "detail": "~19.1.10 - npm package; see upstream package metadata and license.",
+        "detail": "19.3.4 - npm package; see upstream package metadata and license.",
         "url": "https://www.npmjs.com/package/@types/react"
       },
       {
+        "name": "@types/upng-js",
+        "detail": "2.1.5 - npm package; see upstream package metadata and license.",
+        "url": "https://www.npmjs.com/package/@types/upng-js"
+      },
+      {
         "name": "concurrently",
-        "detail": "^9.0.0 - npm package; see upstream package metadata and license.",
+        "detail": "10.1.0 - npm package; see upstream package metadata and license.",
         "url": "https://www.npmjs.com/package/concurrently"
       },
       {
         "name": "electron",
-        "detail": "^36.0.0 - npm package; see upstream package metadata and license.",
+        "detail": "45.8.2 - npm package; see upstream package metadata and license.",
         "url": "https://www.npmjs.com/package/electron"
       },
       {
+        "name": "eslint",
+        "url": "https://www.npmjs.com/package/eslint",
+        "detail": "10.17.0 - See upstream package metadata and license."
+      },
+      {
+        "name": "eslint-plugin-react-hooks",
+        "url": "https://www.npmjs.com/package/eslint-plugin-react-hooks",
+        "detail": "7.1.1 - See upstream package metadata and license."
+      },
+      {
+        "name": "playwright",
+        "url": "https://playwright.dev/",
+        "detail": "1.66.1 - browser-based responsive layout and PNG export smoke tests."
+      },
+      {
+        "name": "prettier",
+        "url": "https://www.npmjs.com/package/prettier",
+        "detail": "3.10.3 - See upstream package metadata and license."
+      },
+      {
         "name": "typescript",
-        "detail": "~5.9.2 - npm package; see upstream package metadata and license.",
+        "detail": "6.0.3 - npm package; see upstream package metadata and license.",
         "url": "https://www.npmjs.com/package/typescript"
       },
       {
-        "name": "wait-on",
-        "detail": "^8.0.0 - npm package; see upstream package metadata and license.",
-        "url": "https://www.npmjs.com/package/wait-on"
+        "name": "typescript-eslint",
+        "url": "https://www.npmjs.com/package/typescript-eslint",
+        "detail": "8.76.0 - See upstream package metadata and license."
       },
       {
-        "name": "@types/upng-js",
-        "detail": "^2.1.5 - npm package; see upstream package metadata and license.",
-        "url": "https://www.npmjs.com/package/@types/upng-js"
+        "name": "wait-on",
+        "detail": "9.5.1 - npm package; see upstream package metadata and license.",
+        "url": "https://www.npmjs.com/package/wait-on"
       }
     ]
   },

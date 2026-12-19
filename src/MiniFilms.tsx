@@ -65,7 +65,7 @@ export default function MiniFilms() {
     </View>}
     <Modal visible={!!selected} transparent animationType={reducedMotion?"none":"fade"} onRequestClose={()=>setSelected(null)}>
       <View style={s.scrim}>
-        <Pressable accessibilityLabel="Dismiss film details" accessibilityRole="button" style={StyleSheet.absoluteFillObject} onPress={()=>setSelected(null)}/>
+        <Pressable accessibilityLabel="Dismiss film details" accessibilityRole="button" style={StyleSheet.absoluteFill} onPress={()=>setSelected(null)}/>
         {selected&&<View accessibilityViewIsModal style={[s.sheet,{maxHeight:height*0.9,width:Math.min(width-24,500)}]}>
           <View style={s.handle}/>
           <View style={s.sheetTop}><Text style={s.kicker}>INSTAX MINI FILM</Text><Pressable accessibilityLabel="Close" accessibilityRole="button" onPress={()=>setSelected(null)} style={s.close}><Ionicons name="close" size={24} color={p.text}/></Pressable></View>

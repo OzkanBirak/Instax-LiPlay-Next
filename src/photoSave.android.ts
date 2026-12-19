@@ -1,5 +1,6 @@
 import {Platform} from 'react-native';
 import {File,Paths} from 'expo-file-system';
+import {getAssetInfoAsync} from 'expo-media-library/legacy';
 import * as MediaLibrary from 'expo-media-library';
 export async function saveEditedPhoto(uri:string,name:string):Promise<void>{
   // Newer Android uses scoped storage; older Android and iOS may need write-only permission.
@@ -11,7 +12,7 @@ export async function saveEditedPhoto(uri:string,name:string):Promise<void>{
   if(target.exists)throw Error('A temporary export with this name already exists. Try saving again.');
   try{
     new File(uri).copy(target);
-    await MediaLibrary.saveToLibraryAsync(target.uri);
+    await MediaLibrary.Asset.create(target.uri);
   }finally{try{if(target.exists)target.delete();}catch{}}
 }
 
@@ -20,7 +21,8 @@ export async function readLibraryPhotoDate(assetId:string):Promise<number|undefi
   try{
     const permission=await MediaLibrary.getPermissionsAsync(false,['photo']);
     if(!permission.granted)return undefined;
-    const info=await MediaLibrary.getAssetInfoAsync(assetId,{shouldDownloadFromNetwork:false});
-    return Number.isFinite(info.creationTime)&&info.creationTime>0?info.creationTime:undefined;
+    // ImagePicker supplies legacy asset identifiers and expects milliseconds.
+    const {creationTime}=await getAssetInfoAsync(assetId,{shouldDownloadFromNetwork:false});
+    return creationTime&&Number.isFinite(creationTime)&&creationTime>0?creationTime:undefined;
   }catch{return undefined;}
 }

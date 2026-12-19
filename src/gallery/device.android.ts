@@ -2,7 +2,7 @@ import {File,Paths} from 'expo-file-system';
 import * as LegacyFileSystem from 'expo-file-system/legacy';
 import {Platform} from 'react-native';
 import {nativePhotoMetadata} from './metadata';
-import * as MediaLibrary from 'expo-media-library';
+import * as MediaLibrary from 'expo-media-library/legacy';
 import type {DevicePhoto,MediaInput} from './model';
 export type DevicePermission = 'all' | 'limited' | 'denied' | 'blocked' | 'unsupported';
 type Permission = Awaited<ReturnType<typeof MediaLibrary.getPermissionsAsync>>;

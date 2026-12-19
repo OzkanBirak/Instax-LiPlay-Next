@@ -1,5 +1,7 @@
 # Instax LiPlay Next
 
+See the [SDK 58 migration and native verification report](docs/SDK58.md) before updating an installed development build.
+
 An independent React Native + Expo app for Android, with React Native Web and Electron desktop interfaces for Windows and Linux.
 
 > **Prototype status:** Android includes binary RFCOMM, a physically tested read-only status path and capture-backed experimental HM1 3.09 live preview and digital shutter/post-view; Linux Electron also offers a one-shot status read, but the official-app HM1 3.09 direct-print capture and successful physical print support an experimental Android-only Print Studio flow now physically demonstrated by the owner. An official-app capture also supports an experimental single-slot printed-photo retrieval trial, now owner-reported working in Next (corrected view orientation awaits confirmation). Hardware shortcut protocols remain unverified.
@@ -214,55 +216,57 @@ Thank you to the open-source maintainers, researchers and authors listed below. 
 
 ### Runtime dependencies
 
-- [expo-audio](https://www.npmjs.com/package/expo-audio) - ~1.1.1 - MIT - Gallery audio playback.
-- [expo-image](https://www.npmjs.com/package/expo-image) - ~3.0.11 - MIT - Gallery thumbnail loading and caching.
-- [expo-haptics](https://www.npmjs.com/package/expo-haptics) - ~15.0.8 - MIT - Gallery selection feedback.
-- [expo-media-library](https://www.npmjs.com/package/expo-media-library) - ~18.2.1 - SDK 54 photo-library saving of finished PNG compositions.
-- [react-native-svg](https://www.npmjs.com/package/react-native-svg) - 15.12.1 - SDK 54 vector annotation preview.
-- [@react-native-community/slider](https://www.npmjs.com/package/@react-native-community/slider) - 5.0.1 - SDK 54 accessible brush and date stamp sliders.
-- [@expo/metro-runtime](https://www.npmjs.com/package/@expo/metro-runtime) - ~6.1.2 - SDK 54 web bundler runtime.
-- [react-native-safe-area-context](https://www.npmjs.com/package/react-native-safe-area-context) - ~5.6.0 - SDK 54 safe-area layout and system inset handling.
-- [expo-asset](https://www.npmjs.com/package/expo-asset) - ~12.0.14 - SDK 54-compatible Expo native dependency.
-- [@expo-google-fonts/google-sans-flex](https://www.npmjs.com/package/@expo-google-fonts/google-sans-flex) - 0.4.6 - MIT package, SIL OFL 1.1 font.
-- [expo-keep-awake](https://www.npmjs.com/package/expo-keep-awake) - ~15.0.8 - MIT.
-- [expo-font](https://www.npmjs.com/package/expo-font) - ~14.0.12 - SDK 54-compatible Expo native dependency.
-- [expo-system-ui](https://www.npmjs.com/package/expo-system-ui) - ~6.0.9 - SDK 54-compatible Expo native dependency.
-- [expo-share-intent](https://www.npmjs.com/package/expo-share-intent) - ^5.0.0 - npm package; upstream license and package metadata.
-- [expo-linking](https://www.npmjs.com/package/expo-linking) - ~8.0.12 - npm package; upstream license and package metadata.
-- [expo-constants](https://www.npmjs.com/package/expo-constants) - ~18.0.14 - npm package; upstream license and package metadata.
-- [exifreader](https://www.npmjs.com/package/exifreader) - 4.58.0 - MPL-2.0; local EXIF metadata inspection.
-- [expo-location](https://www.npmjs.com/package/expo-location) - 19.0.8 - MIT; foreground location tags.
-- [@noble/hashes](https://www.npmjs.com/package/@noble/hashes) - 2.5.0 - npm package; upstream license and package metadata.
-- [fflate](https://www.npmjs.com/package/fflate) - ^0.8.2 - npm package; upstream license and package metadata.
-- [qrcode](https://www.npmjs.com/package/qrcode) - ^1.5.4 - npm package; upstream license and package metadata.
-- [jsqr](https://www.npmjs.com/package/jsqr) - ^1.4.0 - npm package; upstream license and package metadata.
-- [@expo/vector-icons](https://www.npmjs.com/package/@expo/vector-icons) - ^15.0.3 - SDK 54-compatible icon library.
+- [@expo-google-fonts/google-sans-flex](https://www.npmjs.com/package/@expo-google-fonts/google-sans-flex) - 0.4.9 - MIT package; Google Sans Flex font under SIL Open Font License 1.1. Bundled offline typography.
+- [@expo/metro-runtime](https://www.npmjs.com/package/@expo/metro-runtime) - 58.0.19 - See upstream package metadata and license.
+- [@expo/vector-icons](https://www.npmjs.com/package/@expo/vector-icons) - 15.1.1 - See upstream package metadata and license.
+- [@noble/hashes](https://www.npmjs.com/package/@noble/hashes) - 2.5.1 - npm package; upstream license and package metadata.
 - [@react-native-async-storage/async-storage](https://www.npmjs.com/package/@react-native-async-storage/async-storage) - 2.2.0 - npm package; see upstream package metadata and license.
-- [expo](https://www.npmjs.com/package/expo) - ~54.0.0 - npm package; see upstream package metadata and license.
-- [expo-document-picker](https://www.npmjs.com/package/expo-document-picker) - ~14.0.0 - npm package; see upstream package metadata and license.
-- [expo-image-picker](https://www.npmjs.com/package/expo-image-picker) - ~17.0.0 - npm package; see upstream package metadata and license.
-- [expo-sharing](https://www.npmjs.com/package/expo-sharing) - ~14.0.0 - npm package; see upstream package metadata and license.
-- [expo-status-bar](https://www.npmjs.com/package/expo-status-bar) - ~3.0.0 - npm package; see upstream package metadata and license.
-- [react](https://www.npmjs.com/package/react) - 19.1.0 - npm package; see upstream package metadata and license.
-- [react-dom](https://www.npmjs.com/package/react-dom) - 19.1.0 - npm package; see upstream package metadata and license.
-- [react-native](https://www.npmjs.com/package/react-native) - 0.81.5 - npm package; see upstream package metadata and license.
-- [react-native-bluetooth-classic](https://www.npmjs.com/package/react-native-bluetooth-classic) - 1.73.0-rc.17 - npm package; see upstream package metadata and license.
-- [react-native-view-shot](https://www.npmjs.com/package/react-native-view-shot) - 4.0.3 - npm package; see upstream package metadata and license.
-- [react-native-web](https://www.npmjs.com/package/react-native-web) - ^0.21.0 - npm package; see upstream package metadata and license.
-- [expo-image-manipulator](https://www.npmjs.com/package/expo-image-manipulator) - ~14.0.8 - npm package; see upstream package metadata and license.
-- [expo-file-system](https://www.npmjs.com/package/expo-file-system) - ~19.0.23 - npm package; see upstream package metadata and license.
-- [upng-js](https://www.npmjs.com/package/upng-js) - ^2.1.0 - npm package; see upstream package metadata and license.
+- [@react-native-community/slider](https://www.npmjs.com/package/@react-native-community/slider) - 5.2.1 - See upstream package metadata and license.
+- [exifreader](https://www.npmjs.com/package/exifreader) - 4.58.0 - MPL-2.0; reads original photo metadata locally.
+- [expo](https://www.npmjs.com/package/expo) - 58.1.4 - npm package; see upstream package metadata and license.
+- [expo-audio](https://www.npmjs.com/package/expo-audio) - 58.0.12 - MIT - Gallery audio playback.
+- [expo-constants](https://www.npmjs.com/package/expo-constants) - 58.0.16 - npm package; upstream license and package metadata.
+- [expo-document-picker](https://www.npmjs.com/package/expo-document-picker) - 58.0.5 - npm package; see upstream package metadata and license.
+- [expo-file-system](https://www.npmjs.com/package/expo-file-system) - 58.0.18 - npm package; see upstream package metadata and license.
+- [expo-font](https://www.npmjs.com/package/expo-font) - 58.0.12 - See upstream package metadata and license.
+- [expo-haptics](https://www.npmjs.com/package/expo-haptics) - 58.0.8 - MIT - Gallery selection feedback.
+- [expo-image](https://www.npmjs.com/package/expo-image) - 58.0.19 - MIT - Gallery thumbnail loading and caching.
+- [expo-image-manipulator](https://www.npmjs.com/package/expo-image-manipulator) - 58.0.16 - npm package; see upstream package metadata and license.
+- [expo-image-picker](https://www.npmjs.com/package/expo-image-picker) - 58.0.10 - npm package; see upstream package metadata and license.
+- [expo-keep-awake](https://www.npmjs.com/package/expo-keep-awake) - 58.0.4 - MIT - keeps the screen awake during the printed-photo receive trial.
+- [expo-linking](https://www.npmjs.com/package/expo-linking) - 58.0.17 - npm package; upstream license and package metadata.
+- [expo-location](https://www.npmjs.com/package/expo-location) - 58.0.24 - MIT; foreground photo geotag permission.
+- [expo-media-library](https://www.npmjs.com/package/expo-media-library) - 58.0.15 - See upstream package metadata and license.
+- [expo-share-intent](https://www.npmjs.com/package/expo-share-intent) - 9.0.0 - npm package; upstream license and package metadata.
+- [expo-sharing](https://www.npmjs.com/package/expo-sharing) - 58.0.24 - npm package; see upstream package metadata and license.
+- [expo-system-ui](https://www.npmjs.com/package/expo-system-ui) - 58.0.7 - See upstream package metadata and license.
+- [fflate](https://www.npmjs.com/package/fflate) - 0.8.4 - npm package; upstream license and package metadata.
+- [jsqr](https://www.npmjs.com/package/jsqr) - 1.4.0 - npm package; upstream license and package metadata.
+- [qrcode](https://www.npmjs.com/package/qrcode) - 1.5.4 - npm package; upstream license and package metadata.
+- [react](https://www.npmjs.com/package/react) - 19.3.0 - npm package; see upstream package metadata and license.
+- [react-dom](https://www.npmjs.com/package/react-dom) - 19.3.0 - npm package; see upstream package metadata and license.
+- [react-native](https://www.npmjs.com/package/react-native) - 0.88.2 - npm package; see upstream package metadata and license.
+- [react-native-safe-area-context](https://www.npmjs.com/package/react-native-safe-area-context) - 5.11.1 - See upstream package metadata and license.
+- [react-native-svg](https://www.npmjs.com/package/react-native-svg) - 15.16.0 - See upstream package metadata and license.
+- [react-native-view-shot](https://www.npmjs.com/package/react-native-view-shot) - 6.1.1 - npm package; see upstream package metadata and license.
+- [react-native-web](https://www.npmjs.com/package/react-native-web) - 0.21.4 - npm package; see upstream package metadata and license.
+- [upng-js](https://www.npmjs.com/package/upng-js) - 2.1.0 - npm package; see upstream package metadata and license.
 
 ### Development and testing dependencies
 
-- [playwright](https://playwright.dev/) - 1.56.1 - browser-based responsive layout and PNG export smoke tests.
-- [@types/qrcode](https://www.npmjs.com/package/@types/qrcode) - ^1.5.5 - npm type declarations.
-- [@types/react](https://www.npmjs.com/package/@types/react) - ~19.1.10 - npm package; see upstream package metadata and license.
-- [concurrently](https://www.npmjs.com/package/concurrently) - ^9.0.0 - npm package; see upstream package metadata and license.
-- [electron](https://www.npmjs.com/package/electron) - ^36.0.0 - npm package; see upstream package metadata and license.
-- [typescript](https://www.npmjs.com/package/typescript) - ~5.9.2 - npm package; see upstream package metadata and license.
-- [wait-on](https://www.npmjs.com/package/wait-on) - ^8.0.0 - npm package; see upstream package metadata and license.
-- [@types/upng-js](https://www.npmjs.com/package/@types/upng-js) - ^2.1.5 - npm package; see upstream package metadata and license.
+- [@eslint/js](https://www.npmjs.com/package/@eslint/js) - 10.0.1 - See upstream package metadata and license.
+- [@types/qrcode](https://www.npmjs.com/package/@types/qrcode) - 1.5.6 - npm type declarations.
+- [@types/react](https://www.npmjs.com/package/@types/react) - 19.3.4 - npm package; see upstream package metadata and license.
+- [@types/upng-js](https://www.npmjs.com/package/@types/upng-js) - 2.1.5 - npm package; see upstream package metadata and license.
+- [concurrently](https://www.npmjs.com/package/concurrently) - 10.1.0 - npm package; see upstream package metadata and license.
+- [electron](https://www.npmjs.com/package/electron) - 45.8.2 - npm package; see upstream package metadata and license.
+- [eslint](https://www.npmjs.com/package/eslint) - 10.17.0 - See upstream package metadata and license.
+- [eslint-plugin-react-hooks](https://www.npmjs.com/package/eslint-plugin-react-hooks) - 7.1.1 - See upstream package metadata and license.
+- [playwright](https://playwright.dev/) - 1.66.1 - browser-based responsive layout and PNG export smoke tests.
+- [prettier](https://www.npmjs.com/package/prettier) - 3.10.3 - See upstream package metadata and license.
+- [typescript](https://www.npmjs.com/package/typescript) - 6.0.3 - npm package; see upstream package metadata and license.
+- [typescript-eslint](https://www.npmjs.com/package/typescript-eslint) - 8.76.0 - See upstream package metadata and license.
+- [wait-on](https://www.npmjs.com/package/wait-on) - 9.5.1 - npm package; see upstream package metadata and license.
 
 ### Build infrastructure
 

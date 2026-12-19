@@ -6,7 +6,6 @@
     "version": "0.1.0",
     "orientation": "default",
     "userInterfaceStyle": "automatic",
-    "newArchEnabled": false,
     "android": {
       "package": "dev.instax.liplaynext",
       "permissions": [

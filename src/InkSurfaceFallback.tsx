@@ -6,7 +6,7 @@ export type InkSurfaceProps={width:number;height:number;penOnly:boolean;onInk:(e
 export default function InkSurface({width,height,penOnly,onInk}:InkSurfaceProps){
  const active=useRef(false);
  const point=(e:GestureResponderEvent)=>{const t=e.nativeEvent as typeof e.nativeEvent&{force?:number};return pointFromSurface(t.locationX,t.locationY,width,height,t.force||0.5);};
- return <View testID="ink-surface" accessibilityLabel="Draw on print" style={StyleSheet.absoluteFillObject}
+ return <View testID="ink-surface" accessibilityLabel="Draw on print" style={StyleSheet.absoluteFill}
   onStartShouldSetResponder={()=>!penOnly} onMoveShouldSetResponder={()=>!penOnly}
   onResponderGrant={e=>{active.current=true;onInk({phase:'start',points:[point(e)]});}}
   onResponderMove={e=>{if(active.current&&e.nativeEvent.touches.length===1)onInk({phase:'move',points:[point(e)]});}}
