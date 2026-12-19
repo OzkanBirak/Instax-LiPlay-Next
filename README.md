@@ -224,6 +224,7 @@ Thank you to the open-source maintainers, researchers and authors listed below. 
 - [@react-native-community/slider](https://www.npmjs.com/package/@react-native-community/slider) - 5.2.1 - See upstream package metadata and license.
 - [exifreader](https://www.npmjs.com/package/exifreader) - 4.58.0 - MPL-2.0; reads original photo metadata locally.
 - [expo](https://www.npmjs.com/package/expo) - 58.1.4 - npm package; see upstream package metadata and license.
+- [expo-asset](https://www.npmjs.com/package/expo-asset) - 58.0.21 - MIT - Native asset loading.
 - [expo-audio](https://www.npmjs.com/package/expo-audio) - 58.0.12 - MIT - Gallery audio playback.
 - [expo-constants](https://www.npmjs.com/package/expo-constants) - 58.0.16 - npm package; upstream license and package metadata.
 - [expo-document-picker](https://www.npmjs.com/package/expo-document-picker) - 58.0.5 - npm package; see upstream package metadata and license.

@@ -331,6 +331,11 @@ export const CREDIT_GROUPS: CreditGroup[] = [
         "url": "https://www.npmjs.com/package/expo"
       },
       {
+        "name": "expo-asset",
+        "detail": "58.0.21 - MIT - Native asset loading.",
+        "url": "https://www.npmjs.com/package/expo-asset"
+      },
+      {
         "name": "expo-audio",
         "detail": "58.0.12 - MIT - Gallery audio playback.",
         "url": "https://www.npmjs.com/package/expo-audio"
