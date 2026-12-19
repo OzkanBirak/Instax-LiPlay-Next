@@ -43,7 +43,7 @@ Installed versions are from the starting workspace. Registry latest is the npm l
 | eslint-plugin-react-hooks | — | 7.1.1 | 7.1.1 |
 | exifreader | 4.58.0 | 4.58.0 | 4.58.0 |
 | expo | 54.0.38 | 58.1.4 | 58.1.4 |
-| expo-asset | 12.0.14 | 58.0.21 | transitive via Expo |
+| expo-asset | 12.0.14 | 58.0.21 | 58.0.21 (direct native peer of expo-audio) |
 | expo-audio | 1.1.1 | 58.0.12 | 58.0.12 |
 | expo-constants | 18.0.14 | 58.0.16 | 58.0.16 |
 | expo-document-picker | 14.0.8 | 58.0.5 | 58.0.5 |
@@ -88,7 +88,7 @@ Installed versions are from the starting workspace. Registry latest is the npm l
 
 ## Validation and retest
 
-Clean npm ci --strict-peer-deps, npm ls --all, Expo template prebuild for Android and iOS, Expo autolinking, 133 Node tests and four Chromium browser suites passed. The Expo dependency check initially passed online and passed against the bundled local matrix after a network interruption. The browser tests cover responsive layout, export pixels, Gallery gestures, playback, permissions fallback, themes and connectivity navigation. The local Gradle 9.4.1 Android assembleDebug attempt stopped resolving the Foojay resolver plugin 1.0.0. Linux cannot run Xcode. Check both native CI jobs before merging. A successful JavaScript export does not establish native startup or camera compatibility.
+Clean npm ci --strict-peer-deps, npm ls --all, TypeScript, ESLint, Expo Doctor (20/20 after declaring expo-asset directly), Android/iOS/web production exports, two Python tests, the Linux diagnostic self-test, Expo template prebuild for Android and iOS, Expo autolinking, 133 Node tests and four Chromium browser suites passed. The Expo dependency check initially passed online and passed against the bundled local matrix after a network interruption. The browser tests cover responsive layout, export pixels, Gallery gestures, playback, permissions fallback, themes and connectivity navigation. The local Gradle 9.4.1 Android assembleDebug attempt stopped resolving the Foojay resolver plugin 1.0.0. Linux cannot run Xcode. Check both native CI jobs before merging. A successful JavaScript export does not establish native startup or camera compatibility.
 
 Use a separate worktree so the SDK 54 generated projects, keystore and settings are untouched.
 

@@ -18,10 +18,20 @@ async function main(){
       for(let i=1;i<=10;i++){await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x1+(x2-x1)*i/10,y}]});await page.waitForTimeout(16);}
       await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
     }
+    const settled=async(tab)=>{
+      await page.getByRole('tab',{name:tab,selected:true}).waitFor();
+      await page.waitForFunction(tab=>{
+        const outer=document.querySelector('[data-testid="gallery-pager"]').getBoundingClientRect();
+        const selected=document.querySelector('[data-testid="gallery-'+tab.toLowerCase()+'-page"]').getBoundingClientRect();
+        const other=document.querySelector('[data-testid="gallery-'+(tab==='Instax'?'device':'instax')+'-page"]').getBoundingClientRect();
+        return Math.abs(outer.width-selected.width)<2&&Math.abs(outer.left-selected.left)<2&&(other.right<=outer.left+2||other.left>=outer.right-2);
+      },tab);
+    };
     await swipe(345,45,310);
-    await page.getByRole('tab',{name:'Device',selected:true}).waitFor();
+    await settled('Device');
     await page.getByText('Browse your files').waitFor();
     await page.getByRole('tab',{name:'Instax'}).click();
+    await settled('Instax');
     const photo=Buffer.from(await page.evaluate(()=>{const c=document.createElement('canvas');c.width=180;c.height=240;const ctx=c.getContext('2d');ctx.fillStyle='#56795a';ctx.fillRect(0,0,180,240);ctx.fillStyle='#e7b89c';ctx.fillRect(40,40,120,150);return c.toDataURL('image/jpeg',1).split(',')[1];}),'base64');
     await page.getByRole('button',{name:'Import',exact:true}).click();
     const choose=page.waitForEvent('filechooser');
@@ -52,15 +62,6 @@ async function main(){
     await page.screenshot({path:'gallery-populated.png'});
     await page.reload();await goGallery();
     await page.getByRole('button',{name:'DSCF0001.JPG, Printed image, Sound-recorded image, Transferred image'}).waitFor();
-    const settled=async(tab)=>{
-      await page.getByRole('tab',{name:tab,selected:true}).waitFor();
-      await page.waitForFunction(tab=>{
-        const outer=document.querySelector('[data-testid="gallery-pager"]').getBoundingClientRect();
-        const selected=document.querySelector('[data-testid="gallery-'+tab.toLowerCase()+'-page"]').getBoundingClientRect();
-        const other=document.querySelector('[data-testid="gallery-'+(tab==='Instax'?'device':'instax')+'-page"]').getBoundingClientRect();
-        return Math.abs(outer.width-selected.width)<2&&Math.abs(outer.left-selected.left)<2&&(other.right<=outer.left+2||other.left>=outer.right-2);
-      },tab);
-    };
     await page.setViewportSize({width:820,height:1000});await page.emulateMedia({colorScheme:'dark'});
     await settled('Instax');
     await page.screenshot({path:'gallery-tablet-dark.png'});
