@@ -87,8 +87,23 @@ function ZoomPhoto({photo,onPrevious,onNext,busy:operationBusy,canPrevious,canNe
   }
   const midpoint=(e:GestureResponderEvent)=>{const t=e.nativeEvent.touches;return t.length>=2?{mx:(t[0].pageX+t[1].pageX)/2,my:(t[0].pageY+t[1].pageY)/2}:{mx:0,my:0};};
   const gesture=useRef(PanResponder.create({
-    onStartShouldSetPanResponderCapture:e=>{if(e.nativeEvent.touches.length===1){wasPinch.current=false;swipeOrigin.current=remember(e);swipeLast.current=swipeOrigin.current;}else if(e.nativeEvent.touches.length>1)wasPinch.current=true;return e.nativeEvent.touches.length>=2;},
-    onStartShouldSetPanResponder:e=>e.nativeEvent.touches.length>=2,
+    // Native Modal claims unhandled starts. Own the image surface on DOWN
+    // so even a quick flick with no MOVE reaches our release handler.
+    onStartShouldSetPanResponderCapture:e=>{
+      const count=e.nativeEvent.touches.length;
+      if(count===1){
+        wasPinch.current=false;
+        swipeOrigin.current=swipeLast.current=remember(e);
+      }else if(count>1)wasPinch.current=true;
+      return Platform.OS==='web'?count>=2:count>0;
+    },
+    onStartShouldSetPanResponder:e=>Platform.OS!=='web'||e.nativeEvent.touches.length>=2,
+    onPanResponderStart:(e,g)=>{
+      // A second finger can land and lift without a move event.
+      if(e.nativeEvent.touches.length<2)return;
+      wasPinch.current=true;
+      start.current={...current.current,d:distance(e),...midpoint(e),dx:g.dx,dy:g.dy};
+    },
     onMoveShouldSetPanResponderCapture:(e,g)=>e.nativeEvent.touches.length>=2||Math.abs(g.dx)>8||Math.abs(g.dy)>8,
     onMoveShouldSetPanResponder:(e,g)=>e.nativeEvent.touches.length>=2||Math.abs(g.dx)>8||Math.abs(g.dy)>8,
     onPanResponderTerminationRequest:()=>false,
@@ -101,7 +116,12 @@ function ZoomPhoto({photo,onPrevious,onNext,busy:operationBusy,canPrevious,canNe
       else if(!wasPinch.current&&!startedZoomed.current)x.setValue(g.dx*.35);
     },
     onPanResponderRelease:(e,g)=>{
-      const end=e.nativeEvent.changedTouches?.[0];const from=swipeOrigin.current,last=swipeLast.current;const dx=from&&last?(end?.pageX??last.x)-from.x:g.dx,dy=from&&last?(end?.pageY??last.y)-from.y:g.dy;swipeOrigin.current=null;swipeLast.current=null;
+      const released=e.nativeEvent.changedTouches?.[0];
+      const end=released?{x:released.pageX,y:released.pageY}:swipeLast.current;
+      const from=swipeOrigin.current;
+      const dx=from&&end?end.x-from.x:g.dx;
+      const dy=from&&end?end.y-from.y:g.dy;
+      swipeOrigin.current=swipeLast.current=null;
       if(current.current.scale<=1){
         if(!wasPinch.current&&!startedZoomed.current&&Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy)*1.15&&!callbacks.current.operationBusy){if(dx>0&&callbacks.current.canPrevious)callbacks.current.onPrevious();else if(dx<0&&callbacks.current.canNext)callbacks.current.onNext();}
         apply(1,0,0,true);

@@ -251,3 +251,41 @@ test('transfer GPS preserves original EXIF, scan bytes and existing GPS',()=>{
  assert.equal(combineMetadata(m,native).iso,'400');
  assert.equal(combineMetadata(m,native).gps.latitude,m.gps.latitude);
 });
+
+test('photo takes first touch inside native Modal, pages both ways and ignores pinch, zoom and cancellation',()=>{
+ // Exercise the viewer callbacks with native-shaped events, including a fast
+ // swipe without intermediate move events. Modal claims unhandled starts.
+ const js=ts.transpileModule(fs.readFileSync(path.join(root,'GalleryViewer.tsx'),'utf8')+'\nexport {ZoomPhoto};',{
+   compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.React,esModuleInterop:true}
+ }).outputText;
+ const react={createElement:()=>null,useMemo:f=>f(),useRef:current=>({current}),useState:v=>[v,()=>{}],useEffect:()=>{}};
+ let handlers;
+ const rn={Platform:{OS:'android'},StyleSheet:{create:s=>s},PanResponder:{create:h=>{handlers=h;return {panHandlers:{}};}},
+   Animated:{Value:class{setValue(){} stopAnimation(){}},spring:()=>({}),parallel:()=>({start(){}})}};
+ const m={exports:{}};
+ new Function('module','exports','require',js)(m,m.exports,n=>n==='react'?react:n==='react-native'?rn:n==='../AppTheme'?{useAppTheme:()=>({palette:{}})}:{});
+ const moves=[];
+ const mount=(props={})=>m.exports.ZoomPhoto({photo:{id:'1',uri:'file:///1.jpg',name:'1.jpg'},canNext:true,canPrevious:true,busy:false,onNext:()=>moves.push(1),onPrevious:()=>moves.push(-1),...props});
+ const point=(pageX,pageY=100)=>({pageX,pageY});
+ const event=(...touches)=>({nativeEvent:{touches,changedTouches:touches}});
+ const g={dx:0,dy:0,x0:140,y0:100};
+ function start(){
+   const e=event(point(140));
+   assert.equal(handlers.onStartShouldSetPanResponderCapture(e,g),true);
+   handlers.onPanResponderGrant(e,g);
+ }
+ function end(x,y=100){
+   handlers.onPanResponderRelease({nativeEvent:{touches:[],changedTouches:[point(x,y)]}},g);
+ }
+ mount();start();end(30);start();end(255);
+ assert.deepEqual(moves,[1,-1]);
+ start();end(144);start();end(200,300);
+ start();handlers.onPanResponderTerminate();
+ start();handlers.onPanResponderStart(event(point(140),point(180)),g);end(300);
+ start();handlers.onPanResponderMove(event(point(140),point(190)),g);
+ handlers.onPanResponderMove(event(point(140),point(240)),g);end(300);
+ start();end(25);
+ mount({busy:true});start();end(30);
+ mount({canPrevious:false});start();end(280);
+ assert.deepEqual(moves,[1,-1]);
+});
