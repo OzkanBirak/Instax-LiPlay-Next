@@ -1,19 +1,19 @@
 # SDK 58 migration and validation
 
-19 December 2026. Base main 297bbb6. The committed sources use Expo Continuous Native Generation. The original repository had no checked-in native application projects, CocoaPods lock, npm lock or signing settings. The npm lock now records the resolved tree. Keep existing signing files and local native customizations in the original checkout.
+Updated 24 December 2026. Base main 297bbb6. The committed sources use Expo Continuous Native Generation. The original repository had no checked-in native application projects, CocoaPods lock, npm lock or signing settings. The npm lock now records the resolved tree. Keep existing signing files and local native customizations in the original checkout.
 
 ## Platform baseline
 
 | Component | Before | Migration |
 | --- | --- | --- |
-| Expo / React Native / React | 54.0.38 / 0.81.5 / 19.1.0 | 58.1.4 / 0.88.2 / 19.3.0 |
+| Expo / React Native / React | 54.0.38 / 0.81.5 / 19.1.0 | 58.1.5 / 0.88.2 / 19.3.0 |
 | Architecture | legacy default with opt-in switch | unconditional New Architecture, Hermes |
 | Node / npm | CI Node 22, npm unpinned | Node 24.24.0 tested, npm 11.21.3 |
 | TypeScript | 5.9.3 | 6.0.3 |
-| Expo CLI / modules core | 54.0.28 / 3.0.30 | 58.1.26 / 58.2.3 |
-| Metro / Babel core / Expo preset | 0.83.3 / 7.29.20 / 54.0.12 | 0.88.2 / 7.29.21 / 58.0.31 |
+| Expo CLI / modules core | 54.0.28 / 3.0.30 | 58.1.27 / 58.2.4 |
+| Metro / Babel core / Expo preset | 0.83.3 / 7.29.20 / 54.0.12 | 0.88.2 / 7.29.21 / 58.0.32 |
 | Gradle / Android Gradle Plugin | 8.14.3 / 8.11.0 | 9.4.1 / 9.2.1 |
-| Kotlin catalog / JDK in CI | 2.1.20 / 17 | 2.2.0 / 21 |
+| Kotlin build / JDK in CI | 2.1.20 / 17 | 2.2.10 / 21 |
 | Android min / compile / target / tools | 24 / 36 / 36 / 36.0.0 | 24 / 37 / 36 / 37.0.0 |
 | AndroidX core-ktx / window-java | 1.15.0 / 1.4.0 | 1.20.0 / 1.5.1 |
 | iOS template minimum | 15.1 | 16.4 |
@@ -42,7 +42,7 @@ Installed versions are from the starting workspace. Registry latest is the npm l
 | eslint | — | 10.17.0 | 10.17.0 |
 | eslint-plugin-react-hooks | — | 7.1.1 | 7.1.1 |
 | exifreader | 4.58.0 | 4.58.0 | 4.58.0 |
-| expo | 54.0.38 | 58.1.4 | 58.1.4 |
+| expo | 54.0.38 | 58.1.5 | 58.1.5 |
 | expo-asset | 12.0.14 | 58.0.21 | 58.0.21 (direct native peer of expo-audio) |
 | expo-audio | 1.1.1 | 58.0.12 | 58.0.12 |
 | expo-constants | 18.0.14 | 58.0.16 | 58.0.16 |
@@ -54,11 +54,11 @@ Installed versions are from the starting workspace. Registry latest is the npm l
 | expo-image-manipulator | 14.0.8 | 58.0.16 | 58.0.16 |
 | expo-image-picker | 17.0.11 | 58.0.10 | 58.0.10 |
 | expo-keep-awake | 15.0.8 | 58.0.4 | 58.0.4 |
-| expo-linking | 8.0.12 | 58.0.17 | 58.0.17 |
+| expo-linking | 8.0.12 | 58.0.18 | 58.0.18 |
 | expo-location | 19.0.8 | 58.0.24 | 58.0.24 |
 | expo-media-library | 18.2.1 | 58.0.15 | 58.0.15 |
 | expo-share-intent | 5.1.1 | 9.0.0 | 9.0.0 |
-| expo-sharing | 14.0.8 | 58.0.24 | 58.0.24 |
+| expo-sharing | 14.0.8 | 58.0.25 | 58.0.25 |
 | expo-status-bar | 3.0.9 | 58.0.6 | removed, unused |
 | expo-system-ui | 6.0.9 | 58.0.7 | 58.0.7 |
 | fflate | 0.8.4 | 0.8.4 | 0.8.4 |
@@ -84,7 +84,9 @@ Installed versions are from the starting workspace. Registry latest is the npm l
 - The previous Bluetooth package used getCurrentActivity on a legacy React module and included a Gradle 3.4.3 plugin. LiPlaySocketModule uses Android's secure paired RFCOMM SPP socket and the Expo Modules API. The JS adapter keeps existing packet encoders, deadlines, single-session ownership and no automatic print/shutter retries. A generation token filters stale events. Socket closure handles Bluetooth loss. Verify radio-off behavior on a real phone.
 - Keyboard sticker input, pen and fold observers remain Expo views. Android autolinking found all four classes. Native iOS Bluetooth and the iOS share extension were previously unavailable and remain so.
 - Migrated view refs, absolute fill styles, dynamic theme color types, animation style typing, error causes and media saving. The legacy MediaLibrary subpath deliberately preserves cursor pagination, device-photo IDs and millisecond EXIF lookups. Root imports of the old functions throw in SDK 58. The legacy FileSystem copy fallback remains for content URIs.
-- The initial npm audit found seven moderate entries around css-what and minimatch. No forced fixes or unsupported transitive major overrides. Recheck npm audit before distribution.
+- The December 24 audit reports two high and six moderate entries from the SVG selector and Expo fingerprint dependencies. No untrusted CSS or external SVG documents should be passed to the selector parser. npm proposes incompatible downgrades. Recheck upstream before release.
+- Android uses platform commitContent on API 25+ and the AndroidX receiver on API 24. Verify keyboard import and dismissal while decoding. The bounded GIF sampler retains Movie for timestamp seeking on older Android devices.
+- Exercise repeated connect taps and radio loss. The JS adapter reserves one connection generation and the Android socket performs blocking calls on the IO dispatcher. No automatic retries of print or shutter commands.
 
 ## Validation and retest
 

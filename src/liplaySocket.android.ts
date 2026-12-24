@@ -15,27 +15,37 @@ declare class CameraSocket extends NativeModule<Events> {
 }
 const socket=requireNativeModule<CameraSocket>('LiPlaySocket');
 let serial=0;
-let active:string|undefined;
+let active:{address:string;generation:string}|undefined;
 function wrap(peer:Peer){
   const {address}=peer;
   return {
     ...peer,
     isConnected:async()=>await socket.connected()===address,
     connect:async()=>{
+      // Reserve the generation before awaiting native connect. A second caller
+      // must never replace the token used by the live socket's event listeners.
+      if(active)throw Error('Camera socket already connecting or connected.');
       const generation=String(++serial);
-      active=generation;
+      const owner=active={address,generation};
       try {
         const connected=await socket.connect(address,generation);
-        return connected&&active===generation;
+        if(!connected&&active===owner)active=undefined;
+        return connected&&active===owner;
       } catch(error) {
-        if(active===generation)active=undefined;
+        if(active===owner)active=undefined;
         throw error;
       }
     },
-    disconnect:()=>socket.disconnect(address),
+    disconnect:async()=>{
+      const owner=active;
+      const disconnected=await socket.disconnect(address);
+      // Local closes do not emit a native "closed" event.
+      if(disconnected&&owner?.address===address&&active===owner)active=undefined;
+      return disconnected;
+    },
     write:(hex:string)=>socket.write(address,hex),
     onDataReceived:(receive:(e:{data:string})=>void)=>socket.addListener('data',e=>{
-      if(e.generation===active)receive(e);
+      if(active?.address===address&&e.generation===active.generation)receive(e);
     })
   };
 }
@@ -48,6 +58,6 @@ export default {
     return address?[wrap({address,name:''})]:[];
   },
   onDeviceDisconnected:(notify:(e:{device:{address:string}})=>void)=>socket.addListener('closed',e=>{
-    if(e.generation===active){active=undefined;notify({device:{address:e.address}});}
+    if(active?.address===e.address&&e.generation===active.generation){active=undefined;notify({device:{address:e.address}});}
   })
 };

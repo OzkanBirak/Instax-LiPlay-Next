@@ -223,7 +223,7 @@ Thank you to the open-source maintainers, researchers and authors listed below. 
 - [@react-native-async-storage/async-storage](https://www.npmjs.com/package/@react-native-async-storage/async-storage) - 2.2.0 - npm package; see upstream package metadata and license.
 - [@react-native-community/slider](https://www.npmjs.com/package/@react-native-community/slider) - 5.2.1 - See upstream package metadata and license.
 - [exifreader](https://www.npmjs.com/package/exifreader) - 4.58.0 - MPL-2.0; reads original photo metadata locally.
-- [expo](https://www.npmjs.com/package/expo) - 58.1.4 - npm package; see upstream package metadata and license.
+- [expo](https://www.npmjs.com/package/expo) - 58.1.5 - npm package; see upstream package metadata and license.
 - [expo-asset](https://www.npmjs.com/package/expo-asset) - 58.0.21 - MIT - Native asset loading.
 - [expo-audio](https://www.npmjs.com/package/expo-audio) - 58.0.12 - MIT - Gallery audio playback.
 - [expo-constants](https://www.npmjs.com/package/expo-constants) - 58.0.16 - npm package; upstream license and package metadata.
@@ -235,11 +235,11 @@ Thank you to the open-source maintainers, researchers and authors listed below. 
 - [expo-image-manipulator](https://www.npmjs.com/package/expo-image-manipulator) - 58.0.16 - npm package; see upstream package metadata and license.
 - [expo-image-picker](https://www.npmjs.com/package/expo-image-picker) - 58.0.10 - npm package; see upstream package metadata and license.
 - [expo-keep-awake](https://www.npmjs.com/package/expo-keep-awake) - 58.0.4 - MIT - keeps the screen awake during the printed-photo receive trial.
-- [expo-linking](https://www.npmjs.com/package/expo-linking) - 58.0.17 - npm package; upstream license and package metadata.
+- [expo-linking](https://www.npmjs.com/package/expo-linking) - 58.0.18 - npm package; upstream license and package metadata.
 - [expo-location](https://www.npmjs.com/package/expo-location) - 58.0.24 - MIT; foreground photo geotag permission.
 - [expo-media-library](https://www.npmjs.com/package/expo-media-library) - 58.0.15 - See upstream package metadata and license.
 - [expo-share-intent](https://www.npmjs.com/package/expo-share-intent) - 9.0.0 - npm package; upstream license and package metadata.
-- [expo-sharing](https://www.npmjs.com/package/expo-sharing) - 58.0.24 - npm package; see upstream package metadata and license.
+- [expo-sharing](https://www.npmjs.com/package/expo-sharing) - 58.0.25 - npm package; see upstream package metadata and license.
 - [expo-system-ui](https://www.npmjs.com/package/expo-system-ui) - 58.0.7 - See upstream package metadata and license.
 - [fflate](https://www.npmjs.com/package/fflate) - 0.8.4 - npm package; upstream license and package metadata.
 - [jsqr](https://www.npmjs.com/package/jsqr) - 1.4.0 - npm package; upstream license and package metadata.

@@ -3,10 +3,18 @@ package dev.instax.keyboard
 import android.content.Context
 import android.graphics.Color
 import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.text.InputType
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
+import android.view.inputmethod.InputConnectionWrapper
+import android.view.inputmethod.InputContentInfo
+import androidx.annotation.RequiresApi
+import androidx.core.view.ContentInfoCompat
+import androidx.core.view.ViewCompat
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import androidx.core.view.inputmethod.EditorInfoCompat
@@ -29,18 +37,41 @@ class KeyboardStickerView(context: Context, appContext: AppContext) : ExpoView(c
   private val cache = File(context.cacheDir, "ime-stickers/" + UUID.randomUUID())
   @Volatile private var generation = 0
   @Volatile var accepting = true
+  private val imageTypes = arrayOf("image/png", "image/webp", "image/gif", "image/jpeg", "image/*")
+  private val mainHandler = Handler(Looper.getMainLooper())
+
+  // Retain the platform permission through the worker copy and release it
+  // deterministically, even if the receiver leaves the screen during import.
+  @RequiresApi(25)
+  private fun platformConnection(connection: InputConnection): InputConnection =
+    object : InputConnectionWrapper(connection, false) {
+      override fun commitContent(inputContentInfo: InputContentInfo, flags: Int, opts: Bundle?): Boolean {
+        val info = InputContentInfoCompat.wrap(inputContentInfo) ?: return false
+        return receive(info, flags)
+      }
+    }
+
   private val editor = object : EditText(context) {
     override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? {
       val connection = super.onCreateInputConnection(outAttrs) ?: return null
       if (!accepting) return connection
-      EditorInfoCompat.setContentMimeTypes(outAttrs, arrayOf("image/png", "image/webp", "image/gif", "image/jpeg", "image/*"))
-      return InputConnectionCompat.createWrapper(connection, outAttrs) { content, flags, _ ->
-        receive(content, flags)
-      }
+      EditorInfoCompat.setContentMimeTypes(outAttrs, imageTypes)
+      return if (Build.VERSION.SDK_INT >= 25) platformConnection(connection)
+      else InputConnectionCompat.createWrapper(this, connection, outAttrs)
     }
   }
 
   init {
+    if (Build.VERSION.SDK_INT < 25) {
+      // Android 7.0 keyboards use the AndroidX private-command protocol.
+      ViewCompat.setOnReceiveContentListener(editor, imageTypes) { _, payload ->
+        val clip = payload.clip
+        val uri = if (clip.itemCount == 1) clip.getItemAt(0).uri else null
+        if (payload.source == ContentInfoCompat.SOURCE_INPUT_METHOD && uri != null &&
+          receive(InputContentInfoCompat(uri, clip.description, payload.linkUri), 0)) null
+        else payload
+      }
+    }
     editor.hint = "Tap here, then choose a keyboard sticker"
     editor.contentDescription = "Keyboard sticker receiver"
     editor.setSingleLine(true)
@@ -107,7 +138,9 @@ class KeyboardStickerView(context: Context, appContext: AppContext) : ExpoView(c
       }
       val prepared = frames
       val message = error ?: "The keyboard image could not be decoded. Try a still PNG or WebP."
-      val posted = post {
+      // View.post queues indefinitely on a detached view. Always run the
+      // generation check and cleanup, including after modal dismissal.
+      val posted = mainHandler.post {
         busy.set(false)
         if (ticket != generation || !isAttachedToWindow) {
           cache.deleteRecursively()

@@ -327,7 +327,7 @@ export const CREDIT_GROUPS: CreditGroup[] = [
       },
       {
         "name": "expo",
-        "detail": "58.1.4 - npm package; see upstream package metadata and license.",
+        "detail": "58.1.5 - npm package; see upstream package metadata and license.",
         "url": "https://www.npmjs.com/package/expo"
       },
       {
@@ -388,7 +388,7 @@ export const CREDIT_GROUPS: CreditGroup[] = [
       {
         "name": "expo-linking",
         "url": "https://www.npmjs.com/package/expo-linking",
-        "detail": "58.0.17 - npm package; upstream license and package metadata."
+        "detail": "58.0.18 - npm package; upstream license and package metadata."
       },
       {
         "name": "expo-location",
@@ -407,7 +407,7 @@ export const CREDIT_GROUPS: CreditGroup[] = [
       },
       {
         "name": "expo-sharing",
-        "detail": "58.0.24 - npm package; see upstream package metadata and license.",
+        "detail": "58.0.25 - npm package; see upstream package metadata and license.",
         "url": "https://www.npmjs.com/package/expo-sharing"
       },
       {

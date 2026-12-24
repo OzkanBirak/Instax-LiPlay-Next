@@ -4,7 +4,10 @@ import android.annotation.SuppressLint
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothSocket
 import android.util.Base64
+import expo.modules.kotlin.functions.Coroutine
 import expo.modules.kotlin.modules.Module
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import expo.modules.kotlin.modules.ModuleDefinition
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicReference
@@ -35,7 +38,7 @@ class LiPlaySocketModule : Module() {
     AsyncFunction("connected") {
       current.get()?.takeIf { it.isConnected }?.remoteDevice?.address
     }
-    AsyncFunction("connect") { address: String, generation: String ->
+    AsyncFunction("connect") Coroutine { address: String, generation: String ->
       val device = requireNotNull(adapter?.bondedDevices?.firstOrNull { it.address == address })
       val socket = device.createRfcommSocketToServiceRecord(spp)
       if (!current.compareAndSet(null, socket)) {
@@ -43,7 +46,7 @@ class LiPlaySocketModule : Module() {
         error("Camera socket already open")
       }
       try {
-        socket.connect()
+        withContext(Dispatchers.IO) { socket.connect() }
         check(current.get() === socket)
         thread(name = "LiPlay RFCOMM", isDaemon = true) {
           try {
@@ -72,14 +75,19 @@ class LiPlaySocketModule : Module() {
         throw e
       }
     }
-    AsyncFunction("write") { address: String, hex: String ->
+    AsyncFunction("write") Coroutine { address: String, hex: String ->
       val socket = requireNotNull(current.get())
       check(socket.remoteDevice.address == address && socket.isConnected)
       require(hex.length in 2..131070 && hex.length % 2 == 0)
       val bytes = ByteArray(hex.length / 2) { i ->
         ((hex[i*2].digitToInt(16) shl 4) or hex[i*2+1].digitToInt(16)).toByte()
       }
-      socket.outputStream.write(bytes)
+      // Do not block the Expo module queue. A timeout must be able to
+      // disconnect this socket even if the OS is still waiting on write.
+      withContext(Dispatchers.IO) {
+        check(current.get() === socket)
+        socket.outputStream.write(bytes)
+      }
       true
     }
     AsyncFunction("disconnect") { address: String ->

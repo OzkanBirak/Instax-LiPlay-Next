@@ -149,7 +149,14 @@ test('Keyboard sticker receiver is registered and uses bounded user-reviewed imp
   assert.deepEqual(config.platforms,['android']);assert.ok(config.android.modules.includes('dev.instax.keyboard.KeyboardStickerModule'));
   const native=fs.readFileSync(path.join(dir,'android/src/main/java/dev/instax/keyboard/KeyboardStickerView.kt'),'utf8');
   assert.ok(native.includes('EditorInfoCompat.setContentMimeTypes'));assert.ok(native.includes('InputConnectionCompat.createWrapper'));assert.ok(native.includes('info.requestPermission()'));assert.ok(native.includes('info.releasePermission()'));assert.ok(native.includes('MAX_BYTES'));
+  assert.ok(native.includes('override fun commitContent('));
+  assert.ok(native.includes('ContentInfoCompat.SOURCE_INPUT_METHOD'));
+  assert.ok(native.includes('mainHandler.post'));
   const ui=fs.readFileSync(path.join(root,'src/StickerLibrary.tsx'),'utf8');assert.ok(ui.includes('Import from Samsung Keyboard'));assert.ok(ui.includes('Save selected sticker'));assert.ok(ui.includes('importFiles([keyboardFrames[frameIndex]],source)'));
+  // Android resource colors must stay on the RN wrapper, outside the Expo prop converter.
+  const receiver=ui.match(/<KeyboardStickerReceiver\b[\s\S]*?\/>/);
+  assert.ok(receiver);
+  assert.doesNotMatch(receiver[0], /backgroundColor|p\.surface/);
   const frames=fs.readFileSync(path.join(dir,'android/src/main/java/dev/instax/keyboard/StickerFrames.kt'),'utf8');assert.ok(frames.includes('MAX_SAMPLES = 8'));assert.ok(frames.includes('MAX_FRAMES = 120'));
 });
 
