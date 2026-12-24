@@ -5,6 +5,9 @@ on:
     paths:
       - 'modules/keyboard-sticker-receiver/**'
       - 'package.json'
+      - 'package-lock.json'
+      - 'app.config.js'
+      - 'src/liplaySocket.android.ts'
       - 'app.json'
       - 'src/deviceTransport.android.ts'
       - '.github/workflows/android-keyboard.yml'
@@ -12,6 +15,9 @@ on:
     paths:
       - 'modules/keyboard-sticker-receiver/**'
       - 'package.json'
+      - 'package-lock.json'
+      - 'app.config.js'
+      - 'src/liplaySocket.android.ts'
       - 'app.json'
       - 'src/deviceTransport.android.ts'
       - '.github/workflows/android-keyboard.yml'
@@ -30,13 +36,13 @@ jobs:
           git checkout --detach FETCH_HEAD
       - uses: actions/setup-node@v5
         with:
-          node-version: '22'
+          node-version: '24'
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci --strict-peer-deps --no-audit --no-fund
       - name: Check local Expo module registration
         run: |
           npx expo-modules-autolinking resolve --platform android --json > /tmp/expo-autolinking.json
@@ -44,15 +50,17 @@ jobs:
           grep -q 'dev.instax.keyboard.KeyboardStickerModule' /tmp/expo-autolinking.json
           grep -q 'dev.instax.keyboard.FoldLayoutModule' /tmp/expo-autolinking.json
           grep -q 'dev.instax.keyboard.InkInputModule' /tmp/expo-autolinking.json
+          grep -q 'dev.instax.keyboard.LiPlaySocketModule' /tmp/expo-autolinking.json
       - name: Generate Android project
         run: npx expo prebuild --platform android --no-install
-      - name: Compile native receiver and Bluetooth Classic
+      - run: grep -q '^newArchEnabled=true' android/gradle.properties
+      - name: Assemble Android application
         working-directory: android
         shell: bash
         run: |
           set -o pipefail
           for attempt in 1 2 3; do
-            if ./gradlew :keyboard-sticker-receiver:compileDebugKotlin :react-native-bluetooth-classic:compileDebugJavaWithJavac --no-daemon 2>&1 | tee /tmp/instax-gradle.log; then
+            if ./gradlew :app:assembleDebug --no-daemon 2>&1 | tee /tmp/instax-gradle.log; then
               exit 0
             fi
             if [ "$attempt" -eq 3 ] || ! grep -q 'Received status code 429' /tmp/instax-gradle.log; then

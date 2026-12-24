@@ -6,6 +6,7 @@
     "modules": [
       "dev.instax.keyboard.KeyboardStickerModule",
       "dev.instax.keyboard.FoldLayoutModule",
+      "dev.instax.keyboard.LiPlaySocketModule",
       "dev.instax.keyboard.InkInputModule"
     ]
   }

@@ -1,5 +1,5 @@
 import { PermissionsAndroid, Platform } from 'react-native';
-import BluetoothClassic,{type BluetoothDevice} from 'react-native-bluetooth-classic';
+import BluetoothClassic,{type BluetoothDevice} from './liplaySocket.android';
 import type { DeviceProfile } from './theme';
 import {readLiPlayStatus,decodeBinaryChunk,packetHex,type LiPlayStatus,type ReadOnlyLink} from './protocol/liplayStatusSession';
 
@@ -16,7 +16,6 @@ function invalidate(address:string|null,error:Error){
  for(const listener of listeners)listener(address);
 }
 BluetoothClassic.onDeviceDisconnected(event=>invalidate(event.device?.address||null,Error('Camera disconnected.')));
-BluetoothClassic.onBluetoothDisabled(()=>invalidate(null,Error('Bluetooth disabled.')));
 let idleClosing:Promise<unknown>|null=null;
 let reading=false;
 let previewing=false;
@@ -50,7 +49,7 @@ export async function connectDevice(profile:DeviceProfile,quiet=false):Promise<v
   const device = bonded.find(d=> d.address === profile.address);
   if (!device) throw new Error('Complete camera pairing registration first; use the official app if required.');
   if(session){if(session.device.address===profile.address&&await device.isConnected())return;throw Error('Disconnect the previous camera first.');}
-  const connected = await device.connect({connectionType:'binary',secureSocket:true,SECURE_SOCKET:true});
+  const connected = await device.connect();
   if (!connected) throw new Error('Could not establish an RFCOMM connection.');
   binaryAddress=profile.address;
   const current:{device:BluetoothDevice;data?:{remove:()=>void};handler?:Handler}={device};
@@ -94,7 +93,7 @@ async function binaryLink(profile:DeviceProfile):Promise<ReadOnlyLink>{
  const current=session;
  if(!current||binaryAddress!==profile.address||!await current.device.isConnected()||session!==current)throw Error('Camera socket closed. Reconnect first.');
  return {
-   write:bytes=>{if(session!==current||!current.handler)throw Error('Camera session closed.');return current.device.write(packetHex(bytes),'hex');},
+   write:bytes=>{if(session!==current||!current.handler)throw Error('Camera session closed.');return current.device.write(packetHex(bytes));},
    subscribe:(receive,fail)=>{
      if(session!==current||current.handler)throw Error('Camera session is unavailable or busy.');
      const handler={receive,fail};current.handler=handler;

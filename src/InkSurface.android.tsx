@@ -7,5 +7,5 @@ const Native=requireOptionalNativeModule('InstaxInkInput')?requireNativeView<Vie
 export const INK_PEN_ONLY_SUPPORTED=Native!==null;
 export default function InkSurface(props:InkSurfaceProps){
  if(!Native)return <Fallback {...props}/>;
- return <Native testID="ink-surface" style={StyleSheet.absoluteFillObject} penOnly={props.penOnly} onInkEvent={e=>props.onInk(e.nativeEvent)}/>;
+ return <Native testID="ink-surface" style={StyleSheet.absoluteFill} penOnly={props.penOnly} onInkEvent={e=>props.onInk(e.nativeEvent)}/>;
 }

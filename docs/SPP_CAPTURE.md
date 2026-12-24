@@ -21,7 +21,7 @@ No image upload/download, print commit, remote live view/shutter, frame or short
 
 ## Implementation
 
-Android binary secure RFCOMM, native dependency explicitly pinned to 1.73.0-rc.17 (the newer upstream release retains binary mode and removes the obsolete Java `hasConstants()` override that failed to compile against React Native 0.81; the old non-dotted rc6 lacks binary mode). On-device status is explicit and read-only; connect sends no app requests by itself. The session sends 11 allowlisted selectors, validates manufacturer/model, framing/checksum, reply opcode/selector/length and response status, and stops without automatic retry on failure. The diagnostic omits 0001/02 and 8010/00; it is not a byte-for-byte reproduction of the official handshake. No universal capability is marked verified; this diagnostic is read-only. Other restricted Android trials have separate allowlists. A subsequent capture supports the separate experimental preview path described in REMOTE_SHOOTING.md. The native library may internally fall back to a secure channel-1 socket if SDP connection fails; do not manually force unsupported channels. Android APK build and an initial live read-only hardware test have succeeded on the owner's Galaxy A55; see the results below.
+SDK 58 uses the local Android LiPlaySocket Expo module for secure binary RFCOMM. Connecting through Devices triggers a read-only status check. The session sends 11 allowlisted selectors, validates manufacturer/model, framing/checksum, reply opcode/selector/length and response status, and stops without automatic retry on failure. The diagnostic omits 0001/02 and 8010/00; it is not a byte-for-byte reproduction of the official handshake. No universal capability is marked verified; this diagnostic is read-only. Other restricted Android trials have separate allowlists. A subsequent capture supports the separate experimental preview path described in REMOTE_SHOOTING.md. The native library may internally fall back to a secure channel-1 socket if SDP connection fails; do not manually force unsupported channels. Android APK build and an initial live read-only hardware test have succeeded on the owner's Galaxy A55; see the results below.
 
 Nobara uses a narrow Electron IPC to a Python Bluetooth Classic socket. It requires an already paired device named Instax/LiPlay, confirmed SPP service and matching SDP server channel. It sends the same query allowlist and closes the socket after a single read. No raw shell or command interface is exposed, no addresses or replies persisted by this diagnostic. This implementation must still be tried against the actual BlueZ adapter and camera. Normal web browsers and Windows/iOS do not gain Classic access from this change.
 
@@ -49,14 +49,14 @@ This observation is deliberately documented rather than changing the generic ver
 1. On Nobara update the existing PR checkout without overwriting local edits:
    ```bash
    git fetch origin
-   git switch main
-   git pull --ff-only origin main
-   npm install
-   npm ls react-native-bluetooth-classic
+   git worktree add --detach ../liplay-hm1-test origin/upgrade/sdk58-new-architecture
+   cd ../liplay-hm1-test
+   npm ci --strict-peer-deps
    npm run typecheck
+   npx expo install --check
    npx expo run:android --device
    ```
-   Verify version 1.73.0-rc.17. If upgrading from the previous commit, use `npm install` rather than `npm ci` initially so the existing local lockfile is updated. Rebuild because native connection behavior changed; Expo Go is unsuitable. If Android prebuild is stale, preserve native changes and private Gallery data before regenerating.
+   SDK 58 uses the local LiPlaySocket Expo module. Back up Gallery data and verify signing keys before installing over a working APK. Expo Go lacks this module.
 2. Turn on LiPlay and pair normally via camera MENU/OK > Bluetooth SETTINGS > PAIRING REGISTRATION, official app + Galaxy Nearby devices permission. Confirm camera code on both devices; close/disconnect the official app. Keep the camera awake.
 3. In Next open Devices > Scan Paired Devices > Connect. Tap Read camera status once. Compare firmware, battery indicator, film remaining, charging state with the camera display. The battery codes are raw and the possible film count is tentative. No film is used.
 4. If timeout/invalid response, stop, disconnect, reopen the camera connection, and send a sanitized Next-only SPP trace plus the exact error. Do not change flags or retry a mutation. Disconnect before switching to the official app.

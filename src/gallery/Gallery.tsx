@@ -35,7 +35,7 @@ const PhotoTile=React.memo(function PhotoTile({item,p,size,onOpen,reduced}:{item
   useEffect(()=>setFailed(false),[item.uri]);
   const label=[item.name,...item.kinds.map(k=>KIND_LABEL[k])].join(', ');
   return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={()=>onOpen(item.id)} style={({pressed})=>[styles.tile,{width:size,height:size,backgroundColor:p.surfaceHigh,opacity:pressed?.82:1}]}>
-    {!failed?<Image source={{uri:item.uri,cacheKey:'thumbnail-'+item.id+':'+item.uri}} style={StyleSheet.absoluteFillObject} contentFit="cover" cachePolicy="memory-disk" recyclingKey={item.id} transition={reduced?0:120} allowDownscaling onError={()=>setFailed(true)}/>:<Ionicons name="image-outline" color={p.muted} size={30}/>}
+    {!failed?<Image source={{uri:item.uri,cacheKey:'thumbnail-'+item.id+':'+item.uri}} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" recyclingKey={item.id} transition={reduced?0:120} allowDownscaling onError={()=>setFailed(true)}/>:<Ionicons name="image-outline" color={p.muted} size={30}/>}
     <Indicators kinds={item.kinds}/>
   </Pressable>;
 });
@@ -49,7 +49,7 @@ function Grid({data,width,p,onOpen,reduced,empty,header,onEnd,footer}:{data:Gall
 export default function Gallery({onBack,onEdit,onCameraTransfer}:Props){
   const p=useGalleryPalette();
   const [width,setWidth]=useState(0),[page,setPage]=useState<0|1>(0),[reduced,setReduced]=useState(false);
-  const pager=useRef<ScrollView>(null),pageRef=useRef<0|1>(0),resizePending=useRef(false);
+  const pager=useRef<React.ComponentRef<typeof ScrollView>>(null),pageRef=useRef<0|1>(0),resizePending=useRef(false);
   const measuredWidth=useRef(0);
   const [filter,setFilter]=useState<Filter>('all'),[local,setLocal]=useState<GalleryItem[]>([]),[localLoading,setLocalLoading]=useState(true),[localError,setLocalError]=useState('');
   const [permission,setPermission]=useState<DevicePermission|null>(Platform.OS==='web'?'unsupported':null),[photos,setPhotos]=useState<DevicePhoto[]>([]),[total,setTotal]=useState(0),[deviceLoading,setDeviceLoading]=useState(false),[deviceError,setDeviceError]=useState('');
@@ -194,7 +194,7 @@ export default function Gallery({onBack,onEdit,onCameraTransfer}:Props){
       <Button p={p} icon="add" label="Import" primary onPress={()=>setMenu(true)} disabled={busy}/>
     </View>
     <Modal visible={menu} transparent animationType={reduced?'none':'fade'} onRequestClose={()=>setMenu(false)}>
-      <View style={styles.overlay}><Pressable accessibilityLabel="Close import options" style={StyleSheet.absoluteFillObject} onPress={()=>setMenu(false)}/>
+      <View style={styles.overlay}><Pressable accessibilityLabel="Close import options" style={StyleSheet.absoluteFill} onPress={()=>setMenu(false)}/>
         <View style={[styles.sheet,{backgroundColor:p.background}]}><ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{gap:10}}><View style={[styles.handle,{backgroundColor:p.outline}]}/><View style={styles.countRow}><Text style={[styles.emptyTitle,{color:p.text}]}>Import memories</Text><IconButton icon="close" label="Close import menu" palette={p} onPress={()=>setMenu(false)}/></View>
           {onCameraTransfer&&<Button p={p} icon="bluetooth-outline" label="Receive from LiPlay camera" onPress={()=>{setMenu(false);onCameraTransfer();}}/>}
           {([{mode:'camera',icon:'swap-horizontal-outline',title:'Printed camera transfers',detail:'Use Transfer Printed Images to Phone, then select the saved originals.'},

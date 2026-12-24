@@ -88,7 +88,11 @@ export default function StickerLibrary({visible,ready,library,onChange,onClose,o
             <Text style={s.note}>{KeyboardStickerReceiver?'Select an installed Galaxy Store sticker using your active keyboard. Other image-capable keyboards may also work.':'Requires a native Android build with the keyboard receiver. Expo Go is not supported.'}</Text>
             {keyboardOpen&&KeyboardStickerReceiver&&<>
               <Text style={s.body}>Tap the field, open the keyboard sticker tab and choose a sticker. Only image content sent to this field is received.</Text>
-              <KeyboardStickerReceiver key={receiverKey} accepting={!busy&&keyboardFrames.length===0} style={{height:58,backgroundColor:p.surface,borderRadius:16}} onStickerReceived={e=>{const frames=e.nativeEvent.frames;if(!Array.isArray(frames)||!frames.length||frames.length>8){setStatus('No usable image frames received.');resetKeyboard();return;}setKeyboardFrames(frames);setFrameIndex(0);setStatus('Review the selected sticker before saving.');}} onStickerError={e=>setStatus(e.nativeEvent.message)}/>
+              {/* Android PlatformColor is a resource map. Let Fabric style the wrapper
+                  and pass only layout to the Expo view. Its EditText uses dark ink. */}
+              <View style={{height:58,backgroundColor:p.dark?'#f5f5f5':p.surface,borderRadius:16,overflow:'hidden'}}>
+                <KeyboardStickerReceiver key={receiverKey} accepting={!busy&&keyboardFrames.length===0} style={{flex:1}} onStickerReceived={e=>{const frames=e.nativeEvent.frames;if(!Array.isArray(frames)||!frames.length||frames.length>8){setStatus('No usable image frames received.');resetKeyboard();return;}setKeyboardFrames(frames);setFrameIndex(0);setStatus('Review the selected sticker before saving.');}} onStickerError={e=>setStatus(e.nativeEvent.message)}/>
+              </View>
               {keyboardFrames.length>0&&<View style={{gap:8}}>
                 <Text style={s.heading}>{keyboardFrames.length>1?'Choose a still frame':'Review sticker'}</Text>
                 <Image source={{uri:keyboardFrames[frameIndex].uri}} resizeMode="contain" style={{height:144,backgroundColor:p.surface,borderRadius:18}} accessibilityLabel="Selected sticker preview"/>

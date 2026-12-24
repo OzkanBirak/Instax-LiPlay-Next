@@ -125,7 +125,7 @@ function ShortcutThumbnail({slot,preset,library,onPress}:{slot:number;preset?:Fr
  </TouchableOpacity>;
 }
 function FilmPreview({ photo, border, color, caption, filter, stickers, textLayers=[], layout=DEFAULT_PRINT_LAYOUT, qr=null, full=false, previewWidth=246, shotRef, ink=[], stamp=null, drawing=false, penOnly=false, onInk }: {
-  photo:string|null; border:BorderName; color:string; caption:string;filter:FilterName;stickers:Sticker[];textLayers?:FrameTextLayer[];layout?:PrintLayout;qr?:QrLayout|null;full?:boolean;previewWidth?:number;shotRef?:React.Ref<View>;ink?:InkStroke[];stamp?:StampLayout|null;drawing?:boolean;penOnly?:boolean;onInk?:(e:InkEvent)=>void;
+  photo:string|null; border:BorderName; color:string; caption:string;filter:FilterName;stickers:Sticker[];textLayers?:FrameTextLayer[];layout?:PrintLayout;qr?:QrLayout|null;full?:boolean;previewWidth?:number;shotRef?:React.Ref<React.ComponentRef<typeof View>>;ink?:InkStroke[];stamp?:StampLayout|null;drawing?:boolean;penOnly?:boolean;onInk?:(e:InkEvent)=>void;
 }) {
   const w=full?600:previewWidth, h=w*800/600, s=w/600;
   const g=printGeometry(layout,border,caption);
@@ -135,8 +135,8 @@ function FilmPreview({ photo, border, color, caption, filter, stickers, textLaye
   return <View style={{width:w,height:h,position:'relative',overflow:'hidden'}}><View ref={shotRef} testID="print-composition" collapsable={false} style={{width:w,height:h,backgroundColor:g.digital?C.white:'#EAEAEA',overflow:'hidden'}}>
     {g.borderWidth>0&&<View pointerEvents="none" style={[rect(g.frame),{backgroundColor:frameColor}]}/>}
     <View testID="print-composition-image" style={[rect(g.image),{overflow:'hidden',backgroundColor:'#EAEAEA'}]}>
-      {photo ? <Image source={{uri:photo}} resizeMode="cover" style={[StyleSheet.absoluteFillObject,filter==='mono' && Platform.OS==='web'?({filter:'grayscale(100%)'} as any):null]}/> : <View style={[StyleSheet.absoluteFillObject,{alignItems:'center',justifyContent:'center'}]}><Ionicons name="image-outline" color="#B0B0B0" size={38*s}/></View>}
-      <View pointerEvents="none" style={[StyleSheet.absoluteFillObject,{backgroundColor:tint}]}/>
+      {photo ? <Image source={{uri:photo}} resizeMode="cover" style={[StyleSheet.absoluteFill,filter==='mono' && Platform.OS==='web'?({filter:'grayscale(100%)'} as any):null]}/> : <View style={[StyleSheet.absoluteFill,{alignItems:'center',justifyContent:'center'}]}><Ionicons name="image-outline" color="#B0B0B0" size={38*s}/></View>}
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill,{backgroundColor:tint}]}/>
       {g.doubleLine&&<View pointerEvents="none" style={[rect({x:g.doubleLine.x-g.image.x,y:g.doubleLine.y-g.image.y,width:g.doubleLine.width,height:g.doubleLine.height}),{borderWidth:2*s,borderColor:color}]}/>}
       {stickers.map(st=><Image key={st.id} source={{uri:st.uri}} resizeMode="contain" style={{position:'absolute',left:st.x*s,top:st.y*s,width:st.size*s,height:st.size*s}}/>)}
     </View>
@@ -356,7 +356,7 @@ function Workspace() {
   const [tourVisible,setTourVisible]=useState(false);
   useEffect(()=>{let active=true;AsyncStorage.getItem(ONBOARDING_KEY).then(v=>{if(active)setTourVisible(shouldShowOnboarding(v));}).catch(()=>{if(active)setTourVisible(true);});return()=>{active=false;};},[]);
   const finishTour=()=>{setTourVisible(false);AsyncStorage.setItem(ONBOARDING_KEY,ONBOARDING_DONE).catch(()=>setMessage('Could not save onboarding preference. The tour may appear again.'));};
-  const previewRef=useRef<View>(null);
+  const previewRef=useRef<React.ComponentRef<typeof View>>(null);
   const windowSize=useWindowDimensions();
   const [rootSize,setRootSize]=useState<{width:number;height:number}|null>(null);
   const [reportedFold,setReportedFold]=useState<FoldInfo|null>(null);
@@ -634,7 +634,7 @@ function Workspace() {
 
   </View>;
   return <SafeAreaView style={{flex:1,backgroundColor:p.background}}><View testID="app-root" style={styles.outer} onLayout={e=>{const {width,height}=e.nativeEvent.layout;setRootSize(old=>old?.width===width&&old?.height===height?old:{width,height});}}>
-    {FoldObserver&&<FoldObserver pointerEvents="none" style={StyleSheet.absoluteFillObject} onFoldChanged={e=>setReportedFold(e.nativeEvent.fold||null)}/>}
+    {FoldObserver&&<FoldObserver pointerEvents="none" style={StyleSheet.absoluteFill} onFoldChanged={e=>setReportedFold(e.nativeEvent.fold||null)}/>}
     <StatusBar barStyle={p.dark?'light-content':'dark-content'}/>
     {railWidth>0&&<ScrollView style={[styles.desktopRail,{width:railWidth},screen==='gallery'&&{backgroundColor:p.surface}]} contentContainerStyle={{padding:railWidth<200?8:16,gap:6}} showsVerticalScrollIndicator={false}>
       {railWidth>=200&&<><Text style={{fontSize:14,fontWeight:'700',letterSpacing:2,color:p.text}}>INSTAX / NEXT</Text>

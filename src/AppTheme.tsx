@@ -1,10 +1,10 @@
 import React,{createContext,useContext,useEffect,useMemo,useState,useRef} from 'react';
-import {AccessibilityInfo,AppState,Platform,PlatformColor,useColorScheme,type ColorValue} from 'react-native';
+import {AccessibilityInfo,AppState,Platform,PlatformColor,useColorScheme} from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {useFonts,GoogleSansFlex_400Regular,GoogleSansFlex_500Medium,GoogleSansFlex_600SemiBold,GoogleSansFlex_700Bold,GoogleSansFlex_800ExtraBold,GoogleSansFlex_900Black} from '@expo-google-fonts/google-sans-flex';
 import * as SystemUI from 'expo-system-ui';
 import {COLOR_CHOICES,DEFAULT_THEME,THEME_KEY,readTheme,seasonalTheme,tonalPalette,type ThemePreferences} from './themeModel';
-export type ThemePalette={ [K in keyof ReturnType<typeof tonalPalette>]:K extends 'dark'?boolean:ColorValue };
+export type ThemePalette={ [K in keyof ReturnType<typeof tonalPalette>]:K extends 'dark'?boolean:string|ReturnType<typeof PlatformColor> };
 type Context={palette:ThemePalette;preferences:ThemePreferences;update:(next:Partial<ThemePreferences>)=>void;ready:boolean;fontsReady:boolean;reducedMotion:boolean;season:string;dynamicAvailable:boolean};
 const fallback=tonalPalette('#B1B800',false);
 const ThemeContext=createContext<Context>({palette:fallback,preferences:DEFAULT_THEME,update:()=>{},ready:false,fontsReady:false,reducedMotion:true,season:'Signature lime',dynamicAvailable:false});

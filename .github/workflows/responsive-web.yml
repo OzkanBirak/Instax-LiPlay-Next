@@ -22,8 +22,8 @@ jobs:
           git checkout --detach FETCH_HEAD
       - uses: actions/setup-node@v5
         with:
-          node-version: '22'
-      - run: npm install --no-audit --no-fund
+          node-version: '24'
+      - run: npm ci --strict-peer-deps --no-audit --no-fund
       - run: npm run build:web
       - run: npx playwright install --with-deps chromium
         if: runner.os == 'Linux'

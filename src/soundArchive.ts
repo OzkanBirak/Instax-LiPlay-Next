@@ -110,7 +110,7 @@ export function buildQr(value:string):QrLayout{
 /** New user-hosted sound links; never fetch the link or alter legacy Fujifilm QRs. */
 export function buildSoundLinkQr(value:string):QrLayout{
  const input=value.trim();let url:URL;try{url=new URL(input);}catch{throw Error('Enter a public HTTPS playback or sharing link.');}
- if(url.protocol!=='https:'||url.username||url.password||!url.hostname.includes('.')||input.length>240||/[\s\x00-\x1f]/.test(input))throw Error('Enter a short HTTPS link without credentials.');
+ if(url.protocol!=='https:'||url.username||url.password||!url.hostname.includes('.')||input.length>240||/\s/.test(input)||Array.from(input).some(c=>c.charCodeAt(0)<32))throw Error('Enter a short HTTPS link without credentials.');
  return buildLinkQr(url.href);
 }
 function buildLinkQr(url:string):QrLayout{

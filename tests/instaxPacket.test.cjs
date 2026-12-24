@@ -663,7 +663,7 @@ test('Android transport keeps one acknowledged socket across operations and fail
  const js=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText;
  new Function('module','exports','require',js)(m,m.exports,n=>{
   if(n==='react-native')return {Platform:{Version:35},PermissionsAndroid:{PERMISSIONS:{BLUETOOTH_CONNECT:'c',BLUETOOTH_SCAN:'s'},RESULTS:{GRANTED:'granted'},requestMultiple:async()=>({c:'granted',s:'granted'})}};
-  if(n==='react-native-bluetooth-classic')return native;
+  if(n==='./liplaySocket.android')return native;
   if(n.endsWith('liplayStatusSession'))return {...load('liplayStatusSession'),readLiPlayStatus:clean};
   if(n.endsWith('hm1Preview'))return {runHm1Preview:clean};
   if(n.endsWith('hm1Print'))return {runHm1Print:clean};
@@ -679,4 +679,44 @@ test('Android transport keeps one acknowledged socket across operations and fail
  await t.connectDevice(profile);state.fail=true;
  await assert.rejects(()=>t.runCameraPrint(profile,bytes(1),{}),/mock uncertain/);assert.equal(state.disconnects,2);
  unsubscribe();
+});
+
+test('Expo RFCOMM adapter preserves hex bytes and ignores stale disconnects and chunks',async()=>{
+ const listeners={},writes=[],tokens=[];
+ const socket={paired:async()=>[{name:'INSTAX',address:'camera'}],
+  enabled:async()=>true,connected:async()=>'camera',
+  connect:async(_,token)=>{tokens.push(token);return true;},disconnect:async()=>true,
+  addListener:(name,fn)=>{listeners[name]=fn;return {remove(){delete listeners[name];}};},
+  write:async(address,hex)=>{writes.push([address,hex]);return true;}};
+ const file=path.join(root,'../liplaySocket.android.ts'),m={exports:{}};
+ const js=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+ new Function('module','exports','require',js)(m,m.exports,n=>{
+   assert.equal(n,'expo');return {requireNativeModule:name=>{assert.equal(name,'LiPlaySocket');return socket;}};
+ });
+ const api=m.exports.default, [device]=await api.getBondedDevices(),events=[];
+ api.onDeviceDisconnected(e=>events.push(e.device.address));
+ const first=device.connect();
+ await assert.rejects(device.connect(),/already connecting/);
+ assert.equal(await first,true);
+ await device.disconnect();
+ assert.equal(await device.connect(),true);
+ await assert.rejects(device.connect(),/already connecting/);
+ assert.equal(tokens.length,2);
+ device.onDataReceived(e=>events.push(e.data));
+ listeners.closed({generation:tokens[0],address:'camera'});
+ listeners.data({generation:tokens[0],data:'old'});
+ listeners.data({generation:tokens[1],data:'AP8='});
+ await device.write('00ff');
+ assert.deepEqual(writes,[['camera','00ff']]);
+ listeners.closed({generation:tokens[1],address:'other'});
+ listeners.data({generation:tokens[1],data:'still active'});
+ listeners.closed({generation:tokens[1],address:'camera'});
+ listeners.data({generation:tokens[1],data:'late'});
+ assert.deepEqual(events,['AP8=','still active','camera']);
+ socket.connect=async()=>false;
+ assert.equal(await device.connect(),false);
+ socket.connect=async()=>{throw Error('radio off');};
+ await assert.rejects(device.connect(),/radio off/);
+ socket.connect=async()=>true;
+ assert.equal(await device.connect(),true);
 });

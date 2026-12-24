@@ -17,9 +17,11 @@ jobs:
           git checkout --detach FETCH_HEAD
       - uses: actions/setup-node@v5
         with:
-          node-version: '22'
+          node-version: '24'
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci --strict-peer-deps --no-audit --no-fund
+      - run: npm run lint
+      - run: npx expo install --check
       - name: Typecheck
         run: npm run typecheck
       - name: Test theme preferences and color contrast

@@ -440,3 +440,10 @@ FPUPDATE*.dat
 btsnoop_hci.log*
 *.pcap
 *.pcapng
+
+# Expo Continuous Native Generation and exports
+/android/
+/ios/
+/.expo/
+/dist/
+/modules/*/android/build/

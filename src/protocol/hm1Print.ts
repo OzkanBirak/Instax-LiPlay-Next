@@ -108,6 +108,6 @@ export async function runHm1Print(link:ReadOnlyLink,input:Uint8Array,options:Pri
   }
   throw Error('Print completion was not confirmed within the polling limit.');
  }catch(e){
-  throw Error(committed?'Print may have occurred. Check the camera and film before another attempt; no automatic retry. '+String(e):'No print command sent. Check the camera before starting again. '+String(e));
+  throw Error(committed?'Print may have occurred. Check the camera and film before another attempt; no automatic retry. '+String(e):'No print command sent. Check the camera before starting again. '+String(e),{cause:e});
  }finally{release();parser.reset();}
 }
